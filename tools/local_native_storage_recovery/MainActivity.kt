@@ -7,6 +7,10 @@ import com.it_nomads.fluttersecurestorage.FlutterSecureStorage
 import com.it_nomads.fluttersecurestorage.FlutterSecureStorageConfig
 import com.it_nomads.fluttersecurestorage.FlutterSecureStoragePlugin
 import com.it_nomads.fluttersecurestorage.SecurePreferencesCallback
+import android.content.pm.PackageManager
+import android.os.UserManager
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -91,6 +95,29 @@ class MainActivity : FlutterActivity() {
                             values.forEach { (key, value) -> editor.putString(config.sharedPreferencesKeyPrefix + "_" + key, value as String) }
                             check(editor.commit())
                             result.success(true)
+                        }
+                        "recoveryEnvironment" -> {
+                            check(packageName == "dev.lifeos.recovery.life_os.custody")
+                            val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                            val signer = info.signingInfo!!.apkContentsSigners.single()
+                            result.success(mapOf(
+                                "package" to packageName,
+                                "signer" to digest(signer.toByteArray()),
+                                "versionCode" to info.longVersionCode,
+                                "credentialEncrypted" to !isDeviceProtectedStorage,
+                                "userUnlocked" to getSystemService(UserManager::class.java).isUserUnlocked,
+                            ))
+                        }
+                        "syncRecoveryPath" -> {
+                            check(packageName == "dev.lifeos.recovery.life_os.custody")
+                            val relative = call.arguments as String
+                            check(relative.matches(Regex("stage27-(capture|prepare|validation|publish|complete|restore)(/[a-z0-9_\\.-]+){0,2}")))
+                            val root = File(filesDir, "stage19").canonicalFile
+                            val file = File(root, relative)
+                            check(file.canonicalFile == file.absoluteFile && (file.isDirectory || file.isFile))
+                            val fd = Os.open(file.path, OsConstants.O_RDONLY, 0)
+                            try { Os.fsync(fd) } finally { Os.close(fd) }
+                            result.success(null)
                         }
                         "effective" -> {
                             val info = mapOf("boundary" to "lifeos-preserving-v1")

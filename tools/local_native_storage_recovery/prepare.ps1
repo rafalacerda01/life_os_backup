@@ -80,6 +80,8 @@ if ($UidSnapshot) {
 "@ | Set-Content -LiteralPath "$probe/android/app/src/profile/AndroidManifest.xml" -Encoding utf8
 }
 if ($UidMigrationPreparation) {
+  Copy-Library 'core/database/user_database_storage_destroyer.dart'
+  Copy-Item -LiteralPath "$PSScriptRoot/recovery_journal.dart" -Destination "$probe/lib"
   Copy-Item -LiteralPath "$PSScriptRoot/uid_migration_preparation.dart","$PSScriptRoot/uid_migration_probe.dart" -Destination "$probe/lib"
   Copy-Item -LiteralPath "$PSScriptRoot/uid_migration_profile_manifest.xml" -Destination "$probe/android/app/src/profile/AndroidManifest.xml"
   $writerDirectory="$probe/android/app/src/profile/kotlin/dev/lifeos/recovery/life_os"

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -9,7 +10,9 @@ import 'package:life_os/core/database/database_encryption.dart';
 import 'package:life_os/core/database/database_sync_policy.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/core/database/local_profile_admission.dart';
+import 'package:life_os/core/database/local_mutation_gate.dart';
 import 'package:life_os/core/database/user_database_factory.dart';
+import 'package:life_os/core/database/user_database_storage_destroyer.dart';
 import 'package:life_os/core/db/user_db_key_manager.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -18,6 +21,7 @@ import 'package:uuid/uuid.dart';
 import 'fixture_support.dart' as fixture;
 import 'recovery_probe.dart' show same;
 import 'uid_migration_preparation.dart';
+import 'recovery_journal.dart';
 
 const _issuer = 'stage19_synthetic_custody_issuer';
 const _task = 'SYNTHETIC-CUSTODY-TASK';
@@ -406,8 +410,9 @@ final class _Lab {
     String label,
     FixtureCustody custody,
     Map<String, String> hashes,
-    bool resumed,
-  ) async {
+    bool resumed, {
+    Future<void> Function()? afterPrepare,
+  }) async {
     final originKey = await keys.getEncryptionKey(
       custody.id,
       allowCreate: false,
@@ -502,6 +507,7 @@ final class _Lab {
     } finally {
       dest.dispose();
     }
+    await afterPrepare?.call();
     final validate = openCopy(file, destKey, queryOnly: false);
     try {
       requireIntegrity(validate, AppDatabase.currentLocalSchemaVersion);
@@ -618,10 +624,361 @@ final class _Lab {
     }
     return {
       'file': '$label-destination/${local.fileName}',
+      'localUid': local.uid,
       'databaseHash': await fileDigest(file),
       'keyFingerprint': keyDigest(destKey),
       'entities': entityProof(entities),
     };
+  }
+
+  Future<Map<String, Object?>> stage27Binding() async {
+    final environment = await fixture.control.invokeMapMethod<String, Object?>(
+      'recoveryEnvironment',
+    );
+    check(
+      environment?['package'] == 'dev.lifeos.recovery.life_os.custody' &&
+          environment?['credentialEncrypted'] == true &&
+          environment?['userUnlocked'] == true &&
+          RegExp(r'^[0-9a-f]{64}$').hasMatch('${environment?['signer']}'),
+      'stage27-native-lab-binding',
+    );
+    return {'environment': environment, 'source': await sourceEvidence()};
+  }
+
+  Future<void> stage27Sync(FileSystemEntity path) async {
+    final relative = path.path.substring(root.path.length + 1);
+    await fixture.control.invokeMethod<void>('syncRecoveryPath', relative);
+  }
+
+  Future<void> stage27Pause(String phase) async {
+    check(
+      !await File('${root.path}/stage27-$phase/ready.json').exists(),
+      'stage27-$phase-not-published',
+    );
+    await report('stage27-pause-$phase');
+    await waitForMarker('never-release-stage27-$phase');
+    throw StateError('STAGE27_PAUSE_MUST_BE_INTERRUPTED');
+  }
+
+  Future<void> stage27Recover(String phase) async {
+    await authorize();
+    final binding = await stage27Binding();
+    final issuer = await issuerKey();
+    final attempt = Directory('${root.path}/stage27-$phase');
+    if (await attempt.exists())
+      throw StateError('STAGE27_ATTEMPT_ALREADY_EXISTS');
+    await attempt.create();
+    final journal = RecoveryJournal(attempt, issuer, binding);
+    final families = <String, Map<String, String>>{};
+    final partials = <String, Map<String, String>>{};
+    if (phase == 'complete') {
+      for (final point in ['capture', 'prepare', 'validation', 'publish']) {
+        final partial = Directory('${root.path}/stage27-$point');
+        check(
+          await refuses(() async {
+            await RecoveryJournal(partial, issuer, binding).read('ready');
+          }, 'RECOVERY_RECORD_UNPUBLISHED'),
+          'stage27-$point-remained-unpublished',
+        );
+        partials[point] = await _treeHashes(partial);
+      }
+    }
+    if (phase == 'restore') {
+      final complete = Directory('${root.path}/stage27-complete');
+      final validated = await stage27Read(complete, binding, issuer, attempt);
+      final archives = validated['families']! as Map<String, Object?>;
+      for (final entry in identities.entries) {
+        final expected = Map<String, String>.from(archives[entry.key]! as Map);
+        final original = entry.value.id.fileIn(
+          Directory('${complete.path}/${entry.key}-sealed'),
+        );
+        final archive = Directory('${attempt.path}/${entry.key}-sealed');
+        await archive.create();
+        final destination = entry.value.id.fileIn(archive);
+        for (final part in expected.keys) {
+          final suffix = part == 'main' ? '' : '-$part';
+          await File(
+            '${original.path}$suffix',
+          ).copy('${destination.path}$suffix');
+        }
+        await verifySealed(destination, expected);
+        families[entry.key] = expected;
+      }
+    } else {
+      await admission().run(() async {
+        for (final entry in identities.entries) {
+          final key = await keys.getEncryptionKey(
+            entry.value.id,
+            allowCreate: false,
+          );
+          families[entry.key] = await sealSource(
+            source: sources,
+            archive: Directory('${attempt.path}/${entry.key}-sealed'),
+            custody: entry.value,
+            receipt: jsonDecode(await receipt(entry.key).readAsString()),
+            issuerKey: issuer,
+            sourceKey: key,
+          );
+          check(
+            families[entry.key]!.length == 3,
+            'stage27-${entry.key}-captured-wal-shm',
+          );
+        }
+        if (phase == 'capture') await stage27Pause(phase);
+      });
+    }
+    for (final entry in identities.entries) {
+      final archive = Directory('${attempt.path}/${entry.key}-sealed');
+      for (final file in archive.listSync().whereType<File>()) {
+        await stage27Sync(file);
+      }
+      await stage27Sync(archive);
+    }
+    await journal.publish(
+      'backup',
+      families,
+      syncDirectory: () => stage27Sync(attempt),
+    );
+    final destinations = <String, Object?>{};
+    for (final entry in identities.entries) {
+      destinations[entry.key] = await _candidate(
+        attempt,
+        entry.key,
+        entry.value,
+        families[entry.key]!,
+        phase == 'complete',
+        afterPrepare: phase == 'prepare' && entry.key == 'uid'
+            ? () => stage27Pause(phase)
+            : null,
+      );
+      final folder = Directory('${attempt.path}/${entry.key}-destination');
+      final proof = destinations[entry.key]! as Map<String, Object?>;
+      await stage27Sync(File('${attempt.path}/${proof['file']}'));
+      await stage27Sync(folder);
+    }
+    if (phase == 'validation') await stage27Pause(phase);
+    check(
+      same(binding['source'], await sourceEvidence()),
+      'stage27-preserved-source-files-keys-and-receipts',
+    );
+    for (final entry in partials.entries) {
+      check(
+        same(
+          entry.value,
+          await _treeHashes(Directory('${root.path}/stage27-${entry.key}')),
+        ),
+        'stage27-${entry.key}-partial-preserved',
+      );
+    }
+    await journal.publish(
+      'ready',
+      {
+        'backupSha256': await fileDigest(journal.record('backup')),
+        'destinations': destinations,
+      },
+      syncDirectory: () => stage27Sync(attempt),
+      beforeRename: phase == 'publish' ? () => stage27Pause(phase) : null,
+    );
+    await report(
+      'stage27-$phase',
+      extra: {
+        'binding': binding,
+        'families': families,
+        'destinations': destinations,
+      },
+    );
+  }
+
+  Future<void> requireDestination(File file, String expectedHash) async {
+    if (await FileSystemEntity.type(file.path, followLinks: false) !=
+            FileSystemEntityType.file ||
+        await fileDigest(file) != expectedHash ||
+        (await fileFamily(file)).length != 1) {
+      throw StateError('RECOVERY_DESTINATION_HASH_MISMATCH');
+    }
+  }
+
+  Future<Map<String, Object?>> stage27Read(
+    Directory attempt,
+    Map<String, Object?> binding,
+    String issuer,
+    Directory queryParent,
+  ) async {
+    final journal = RecoveryJournal(attempt, issuer, binding);
+    final ready = await journal.read('ready');
+    final families = await journal.read('backup');
+    final evidence = ready['destinations'];
+    if (ready.length != 2 ||
+        ready['backupSha256'] != await fileDigest(journal.record('backup')) ||
+        evidence is! Map<String, Object?> ||
+        evidence.length != identities.length ||
+        families.length != identities.length) {
+      throw StateError('RECOVERY_PUBLICATION_INVALID');
+    }
+    for (final entry in identities.entries) {
+      final label = entry.key;
+      final hash = Map<String, String>.from(families[label]! as Map);
+      final archive = entry.value.id.fileIn(
+        Directory('${attempt.path}/$label-sealed'),
+      );
+      await verifySealed(archive, hash);
+      final child = evidence[label]! as Map<String, Object?>;
+      final local = LocalDatabaseIdentity(child['localUid']! as String);
+      if (!local.isLocalInstallation ||
+          child['file'] != '$label-destination/${local.fileName}') {
+        throw StateError('RECOVERY_DESTINATION_NAMESPACE_MISMATCH');
+      }
+      final file = File('${attempt.path}/${child['file']}');
+      await requireDestination(file, child['databaseHash']! as String);
+      final key = await keys.getEncryptionKey(local, allowCreate: false);
+      if (child['keyFingerprint'] != keyDigest(key))
+        throw StateError('RECOVERY_DESTINATION_KEY_MISMATCH');
+      final copy = await queryCopy(
+        file,
+        Directory('${queryParent.path}/verified-$label'),
+        includeWal: false,
+      );
+      final db = openCopy(copy, key, queryOnly: true);
+      try {
+        requireIntegrity(db, AppDatabase.currentLocalSchemaVersion);
+        check(
+          same(child['entities'], entityProof(comparableDestination(db))),
+          'stage27-$label-complete-entities-read-after-publication',
+        );
+      } finally {
+        db.dispose();
+      }
+      await requireDestination(file, child['databaseHash']! as String);
+    }
+    return {'families': families, 'destinations': evidence};
+  }
+
+  Future<void> stage27VerifyAndDelete() async {
+    await authorize();
+    final binding = await stage27Binding();
+    final issuer = await issuerKey();
+    final restore = Directory('${root.path}/stage27-restore');
+    final scratch = Directory('${root.path}/stage27-check');
+    await scratch.create();
+    final complete = Directory('${root.path}/stage27-complete');
+    final preDeleteComplete = await _treeHashes(complete);
+    final preDeleteRestore = await _treeHashes(restore);
+    final primary = await stage27Read(complete, binding, issuer, scratch);
+    final proof = Directory('${scratch.path}/restored');
+    await proof.create();
+    final recovered = await stage27Read(restore, binding, issuer, proof);
+    for (final label in identities.keys) {
+      final a = (primary['destinations']! as Map)[label] as Map;
+      final b = (recovered['destinations']! as Map)[label] as Map;
+      check(
+        a['localUid'] != b['localUid'] &&
+            a['keyFingerprint'] != b['keyFingerprint'] &&
+            same(a['entities'], b['entities']),
+        'stage27-$label-restored-new-identity-and-key',
+      );
+    }
+    final wrong = RecoveryJournal(restore, issuer, {
+      ...binding,
+      'source': 'synthetic-other-identity',
+    });
+    check(
+      await refuses(() async {
+        await wrong.read('ready');
+      }, 'RECOVERY_RECORD_BINDING_MISMATCH'),
+      'stage27-mismatched-restore-binding-refused',
+    );
+    final row = (recovered['destinations']! as Map)['uid'] as Map;
+    final copy = await File(
+      '${restore.path}/${row['file']}',
+    ).copy('${scratch.path}/corruption.sqlite');
+    await copy.writeAsBytes([0], mode: FileMode.append, flush: true);
+    check(
+      await refuses(
+        () => requireDestination(copy, row['databaseHash'] as String),
+        'RECOVERY_DESTINATION_HASH_MISMATCH',
+      ),
+      'stage27-corruption-refused-before-opening',
+    );
+
+    final disposable = Directory('${scratch.path}/disposable');
+    await disposable.create();
+    final local = LocalDatabaseIdentity('local-v1-${const Uuid().v4()}');
+    final file = local.fileIn(disposable);
+    final alias = local.keyAlias;
+    final missingBefore = await fixture.proposed.read(key: alias);
+    check(
+      missingBefore == null &&
+          await refuses(() async {
+            await keys.getEncryptionKey(local, allowCreate: false);
+          }, 'USER_DATABASE_KEY_UNAVAILABLE') &&
+          await fixture.proposed.read(key: alias) == null,
+      'stage27-missing-key-refused-without-creation',
+    );
+    final key = await keys.getEncryptionKey(local, allowCreate: true);
+    final db = AppDatabase.forUser(
+      identity: local,
+      executor: NativeDatabase(
+        file,
+        setup: (raw) =>
+            DatabaseEncryptionBootstrap.configureEncryptedConnection(raw, key),
+      ),
+      syncPolicy: DatabaseSyncPolicy.localOnly,
+    );
+    db.localMutations.bindSessionReader(() => local.uid);
+    db.localMutations.openPreparedSession();
+    await db.customSelect('SELECT 1').getSingle();
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final live = db.transaction(() async {
+      entered.complete();
+      await release.future;
+    });
+    await entered.future;
+    final quiescence = db.localMutations.beginQuiesce(local.uid);
+    var drained = false;
+    final drain = quiescence.drain().then((_) => drained = true);
+    try {
+      var refused = false;
+      try {
+        await db.transaction(() async {}, waitForReopen: false);
+      } on LocalMutationUnavailable {
+        refused = true;
+      }
+      check(
+        !drained &&
+            refused &&
+            await file.exists() &&
+            await fixture.proposed.read(key: alias) != null,
+        'stage27-writer-pending-prevents-destruction',
+      );
+    } finally {
+      release.complete();
+      await live;
+      await drain;
+      quiescence.finish(signOutConfirmed: false, keepSealed: true);
+      await db.closeDatabase();
+    }
+    check(drained, 'stage27-admitted-writer-drained');
+    await LocalProfileAdmission(disposable).run(() async {
+      await UserDatabaseStorageDestroyer(
+        directoryProvider: () async => disposable,
+        keyManager: keys,
+      ).destroy(local);
+    });
+    check(
+      !await file.exists() && await fixture.proposed.read(key: alias) == null,
+      'stage27-only-disposable-db-and-key-removed',
+    );
+    check(
+      same(preDeleteComplete, await _treeHashes(complete)) &&
+          same(preDeleteRestore, await _treeHashes(restore)) &&
+          same(binding['source'], await sourceEvidence()),
+      'stage27-deletion-preserved-source-backup-candidates-and-queue',
+    );
+    await report(
+      'stage27-verify',
+      extra: {'complete': primary, 'restored': recovered, 'binding': binding},
+    );
   }
 
   Future<void> negativeCustody(Directory attempt) async {
@@ -732,6 +1089,15 @@ Future<void> main() async {
         await lab.waitForMarker('never-publish-interrupted-attempt');
       case 'resume':
         await lab.report('resume', extra: await lab.prepare(resumed: true));
+      case 'stage27-capture':
+      case 'stage27-prepare':
+      case 'stage27-validation':
+      case 'stage27-publish':
+      case 'stage27-complete':
+      case 'stage27-restore':
+        await lab.stage27Recover(scenario!.substring('stage27-'.length));
+      case 'stage27-verify':
+        await lab.stage27VerifyAndDelete();
       default:
         throw StateError('UNKNOWN_SCENARIO');
     }

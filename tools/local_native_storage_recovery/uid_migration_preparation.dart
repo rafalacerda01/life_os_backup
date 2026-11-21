@@ -61,6 +61,13 @@ final class FixtureCustody {
   }
 
   void authorize(Object? receipt, String issuerKey, String fingerprint) {
+    if (authenticatedPayload(receipt, issuerKey) !=
+        jsonEncode(claims(fingerprint))) {
+      throw StateError('CUSTODY_CLAIMS_MISMATCH');
+    }
+  }
+
+  static String authenticatedPayload(Object? receipt, String issuerKey) {
     if (receipt is! Map || receipt.length != 2)
       throw StateError('CUSTODY_RECEIPT_INVALID');
     final payload = receipt['payload'];
@@ -69,8 +76,7 @@ final class FixtureCustody {
       throw StateError('CUSTODY_RECEIPT_INVALID');
     final wanted = _mac(payload, issuerKey);
     if (!_equalMac(wanted, mac)) throw StateError('CUSTODY_SIGNATURE_INVALID');
-    if (payload != jsonEncode(claims(fingerprint)))
-      throw StateError('CUSTODY_CLAIMS_MISMATCH');
+    return payload;
   }
 
   static String _mac(String payload, String key) => Hmac(
