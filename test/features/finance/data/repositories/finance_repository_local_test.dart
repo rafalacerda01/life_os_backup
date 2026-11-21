@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:life_os/core/services/firebase_auth_provider.dart';
 import 'package:life_os/core/services/sync_manager_provider.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
 import 'package:life_os/features/finance/presentation/providers/finance_provider.dart';
+import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
 
 void main() {
@@ -109,23 +111,59 @@ void main() {
     expect(await db.select(db.syncQueueTable).get(), isEmpty);
   });
 
-  test('Free quota is atomic and deletion releases one slot', () async {
-    await add('one');
-    await add('two');
-    await add('three');
-    await expectLater(add('forbidden'), throwsA(isA<PlanQuotaExceeded>()));
-    final row = (await db.select(db.transactions).get()).first;
-    await repository.deleteTransaction(row.id);
-    await add('replacement');
-    expect((await db.select(db.transactions).get()).length, 3);
-    expect(await db.select(db.syncQueueTable).get(), isEmpty);
-  });
+  test(
+    'Free admits ten transactions and an in-place update uses no slot',
+    () async {
+      for (var number = 1; number <= 10; number++) {
+        await add('free-$number');
+        expect(await db.select(db.transactions).get(), hasLength(number));
+      }
+      final before = await db.select(db.transactions).get();
+      final quotaError = isA<PlanQuotaExceeded>()
+          .having(
+            (error) => error.resource,
+            'resource',
+            QuotaResource.transactions,
+          )
+          .having((error) => error.maximum, 'maximum', 10);
+      await expectLater(add('free-11'), throwsA(quotaError));
+      expect(await db.select(db.transactions).get(), before);
+
+      final id = before.first.id;
+      expect(
+        await (db.update(db.transactions)..where((row) => row.id.equals(id)))
+            .write(const TransactionsCompanion(amount: drift.Value(20))),
+        1,
+      );
+      final edited = await db.select(db.transactions).get();
+      expect(edited, hasLength(10));
+      expect(edited.singleWhere((row) => row.id == id).amount, 20);
+      await expectLater(add('still-full'), throwsA(quotaError));
+      expect(await db.select(db.transactions).get(), edited);
+
+      // Deleting the same transaction twice releases only one slot.
+      await repository.deleteTransaction(id);
+      await repository.deleteTransaction(id);
+      expect(await db.select(db.transactions).get(), hasLength(9));
+      await add('replacement');
+      await expectLater(add('no-second-slot'), throwsA(quotaError));
+      final retained = await db.select(db.transactions).get();
+      expect(
+        retained.map((row) => row.title),
+        unorderedEquals([
+          'replacement',
+          for (var number = 2; number <= 10; number++) 'free-$number',
+        ]),
+      );
+      expect(await db.select(db.syncQueueTable).get(), isEmpty);
+    },
+  );
 
   test(
-    'eight concurrent local creates commit exactly three transactions',
+    'eighteen concurrent local creates commit exactly ten transactions',
     () async {
       final results = await Future.wait(
-        List.generate(8, (index) async {
+        List.generate(18, (index) async {
           try {
             await add('concurrent-$index');
             return true;
@@ -134,8 +172,9 @@ void main() {
           }
         }),
       );
-      expect(results.where((value) => value).length, 3);
-      expect((await db.select(db.transactions).get()).length, 3);
+      expect(results.where((value) => value), hasLength(10));
+      expect(results.where((value) => !value), hasLength(8));
+      expect(await db.select(db.transactions).get(), hasLength(10));
       expect(await db.select(db.syncQueueTable).get(), isEmpty);
     },
   );

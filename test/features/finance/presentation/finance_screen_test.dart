@@ -9,7 +9,7 @@ import 'package:life_os/features/finance/data/repositories/finance_repository.da
 import 'package:life_os/features/finance/presentation/finance_screen.dart';
 import 'package:life_os/features/finance/presentation/providers/finance_provider.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
-import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
+import 'package:life_os/features/premium/domain/services/quota_service.dart';
 
 class _RecordingFinanceRepository extends Fake implements FinanceRepository {
   final Completer<void>? completer;
@@ -49,7 +49,6 @@ void main() {
             (ref) => Stream.value(const <Transaction>[]),
           ),
           financeRepositoryProvider.overrideWithValue(repository),
-          planLimitsProvider.overrideWithValue(PlanLimits.premium),
         ],
         child: const MaterialApp(home: FinanceScreen()),
       ),
@@ -82,6 +81,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nova transação'), findsNothing);
+  });
+
+  testWidgets('recusa transacional mostra a quota dentro do formulário', (
+    tester,
+  ) async {
+    final completer = Completer<void>();
+    final repository = _RecordingFinanceRepository(completer);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          financeStreamProvider.overrideWith(
+            (ref) => Stream.value(const <Transaction>[]),
+          ),
+          financeRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(home: FinanceScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Décima primeira');
+    await tester.enterText(find.byType(TextField).at(1), '11,00');
+    final category = find.byKey(const ValueKey('create-category-Alimentação'));
+    await tester.ensureVisible(category);
+    await tester.tap(category);
+    await tester.pump();
+    final confirm = find.text('Confirmar lançamento');
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pump();
+    completer.completeError(
+      const PlanQuotaExceeded(QuotaResource.transactions, 10),
+    );
+    await tester.pumpAndSettle();
+    expect(repository.addCalls, 1);
+    expect(
+      find.text('Você atingiu o limite de 10 transações do seu plano.'),
+      findsOneWidget,
+    );
+    expect(confirm, findsOneWidget);
   });
 
   testWidgets('erro do stream usa mensagem genérica sem detalhe interno', (

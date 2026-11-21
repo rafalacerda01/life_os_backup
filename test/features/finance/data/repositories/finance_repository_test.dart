@@ -14,6 +14,9 @@ import 'package:life_os/core/services/sync_operation_result.dart';
 import 'package:life_os/core/services/sync_queue_store.dart';
 import 'package:life_os/core/services/sync_remote_data_source.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
+import 'package:life_os/features/premium/domain/entities/premium_status_entity.dart';
+import 'package:life_os/features/premium/domain/services/plan_limits.dart';
+import 'package:life_os/features/premium/domain/services/quota_service.dart';
 
 class _FakeUser extends Fake implements User {
   @override
@@ -157,6 +160,41 @@ class _FakeSyncManager extends SyncManager {
 }
 
 void main() {
+  test('the approved finance quota leaves the other plan limits unchanged', () {
+    final free = PlanLimits.free;
+    final premium = PlanLimits.premium;
+    expect(
+      [
+        free.habits,
+        free.subjects,
+        free.circles,
+        free.medications,
+        free.goals,
+        free.tasks,
+      ].map((limit) => (limit.mode, limit.maximum)),
+      everyElement((QuotaMode.limited, 3)),
+    );
+    expect(
+      [
+        premium.habits,
+        premium.subjects,
+        premium.circles,
+        premium.medications,
+        premium.goals,
+      ].map((limit) => (limit.mode, limit.maximum)),
+      everyElement((QuotaMode.limited, 30)),
+    );
+    expect(free.aiRequests.mode, QuotaMode.disabled);
+    expect(premium.tasks.mode, QuotaMode.unlimited);
+    expect(premium.aiRequests.mode, QuotaMode.notConfigured);
+    expect(free.analyticsAdvanced, false);
+    expect(premium.analyticsAdvanced, true);
+    expect(
+      (free.transactions.mode, free.transactions.maximum),
+      (QuotaMode.limited, 10),
+    );
+    expect(premium.transactions.mode, QuotaMode.unlimited);
+  });
   late AppDatabase db;
   late _FakeAuth auth;
   late _FakeFirestore firestore;
@@ -170,6 +208,46 @@ void main() {
     syncManager = _FakeSyncManager();
     repository = FinanceRepository(db, firestore, auth, syncManager);
   });
+
+  test(
+    'verified Premium creation is unlimited and downgrade preserves existing rows',
+    () async {
+      var tier = PremiumTier.annual;
+      final finance = FinanceRepository(
+        db,
+        firestore,
+        auth,
+        syncManager,
+        readTransactionLimit: () => PlanLimits.fromTier(tier).transactions,
+      );
+      Future<void> add(int number) => finance.addTransaction(
+        title: 'transaction-$number',
+        amount: 10,
+        type: 'expense',
+        category: 'Outros',
+      );
+      for (var number = 1; number <= 12; number++) {
+        await add(number);
+      }
+      final rows = await db.select(db.transactions).get();
+      final queue = await db.select(db.syncQueueTable).get();
+      expect(rows, hasLength(12));
+      expect(queue, hasLength(12));
+      tier = PremiumTier.free;
+      await expectLater(
+        add(13),
+        throwsA(
+          isA<PlanQuotaExceeded>().having(
+            (error) => error.maximum,
+            'maximum',
+            10,
+          ),
+        ),
+      );
+      expect(await db.select(db.transactions).get(), rows);
+      expect(await db.select(db.syncQueueTable).get(), queue);
+    },
+  );
 
   tearDown(() async {
     await db.closeDatabase();

@@ -104,7 +104,7 @@ void main() {
     'quota failure preserves the selection and allows purchase without expense',
     () async {
       final finance = FinanceRepository.local(database);
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 10; i++) {
         await finance.addLocalExpense(
           title: 'Sintético $i',
           amount: 1,
@@ -112,10 +112,18 @@ void main() {
         );
       }
       final coffee = await checkItem('Café');
+      final before = await database.select(database.transactions).get();
       await expectLater(
         repository.checkout(totalCents: 1279, recordExpense: true),
-        throwsA(isA<PlanQuotaExceeded>()),
+        throwsA(
+          isA<PlanQuotaExceeded>().having(
+            (error) => error.maximum,
+            'maximum',
+            10,
+          ),
+        ),
       );
+      expect(await database.select(database.transactions).get(), before);
       expect(await repository.watchHistory().first, isEmpty);
       final retained = (await repository.watchList().first).single;
       expect(retained.id, coffee);
@@ -129,7 +137,60 @@ void main() {
             .financeTransactionId,
         isNull,
       );
-      expect(await database.select(database.transactions).get(), hasLength(3));
+      expect(await database.select(database.transactions).get(), before);
+      expect(await database.select(database.syncQueueTable).get(), isEmpty);
+    },
+  );
+
+  test(
+    'a manual transaction and a market checkout compete for the last slot',
+    () async {
+      final finance = FinanceRepository.local(database);
+      Future<int> expense(String title) =>
+          finance.addLocalExpense(title: title, amount: 1, category: 'Outros');
+      for (var number = 1; number < 10; number++) {
+        await expense('free-$number');
+      }
+      final item = await checkItem('Último item');
+
+      Future<bool> admitted(Future<int> attempt) async {
+        try {
+          await attempt;
+          return true;
+        } on PlanQuotaExceeded catch (error) {
+          expect(error.maximum, 10);
+          return false;
+        }
+      }
+
+      final result = await Future.wait([
+        admitted(repository.checkout(totalCents: 250, recordExpense: true)),
+        admitted(expense('manual-final-slot')),
+      ]);
+      expect(result.where((accepted) => accepted), hasLength(1));
+      final transactions = await database.select(database.transactions).get();
+      expect(transactions, hasLength(10));
+      final receipts = await repository.watchHistory().first;
+      if (result.first) {
+        expect(receipts.single.items.single.id, item);
+        expect(
+          transactions
+              .singleWhere(
+                (row) =>
+                    row.id == receipts.single.purchase.financeTransactionId,
+              )
+              .amount,
+          2.50,
+        );
+        expect(await repository.watchList().first, isEmpty);
+      } else {
+        expect(receipts, isEmpty);
+        expect((await repository.watchList().first).single.id, item);
+        expect(
+          transactions.where((row) => row.title == 'manual-final-slot'),
+          hasLength(1),
+        );
+      }
       expect(await database.select(database.syncQueueTable).get(), isEmpty);
     },
   );

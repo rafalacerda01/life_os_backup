@@ -198,30 +198,36 @@ void main() {
                 'SYNTHETIC-FINANCE-EXPENSE',
             'correct-ui-deletion',
           );
-          for (final title in [
-            'SYNTHETIC-FINANCE-QUOTA2',
-            'SYNTHETIC-FINANCE-QUOTA3',
-          ]) {
+          for (var number = 2; number <= 10; number++) {
             await repository.addTransaction(
-              title: title,
+              title: 'SYNTHETIC-FINANCE-QUOTA$number',
               amount: 1,
               type: 'expense',
               category: 'Outros',
             );
+            check(
+              (await db.select(db.transactions).get()).length == number,
+              'native-finance-free-slot-$number',
+            );
           }
+          final full = await db.select(db.transactions).get();
           var refused = false;
           try {
             await repository.addTransaction(
-              title: 'SYNTHETIC-FINANCE-FORBIDDEN4',
+              title: 'SYNTHETIC-FINANCE-FORBIDDEN11',
               amount: 1,
               type: 'expense',
               category: 'Outros',
             );
-          } on PlanQuotaExceeded {
-            refused = true;
+          } on PlanQuotaExceeded catch (error) {
+            refused = error.maximum == 10;
           }
+          final afterRefusal = await db.select(db.transactions).get();
           check(
-            refused && (await db.select(db.transactions).get()).length == 3,
+            refused &&
+                full.length == 10 &&
+                afterRefusal.length == full.length &&
+                full.every(afterRefusal.contains),
             'native-finance-free-limit',
           );
           final temporary = (await db.select(db.transactions).get())
