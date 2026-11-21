@@ -90,6 +90,54 @@ void main() {
     expect(retained.purchase.totalCents, 4875);
   });
 
+  test(
+    'a linked expense permits descriptive corrections and preserves its receipt',
+    () async {
+      await checkItem('Café sintético');
+      await repository.checkout(totalCents: 4875, recordExpense: true);
+      final finance = FinanceRepository.local(database);
+      final original = await database.select(database.transactions).getSingle();
+      final history = (await repository.watchHistory().first).single;
+      final draft = await finance.prepareLocalEdit(
+        owner: database.identity!,
+        original: original,
+      );
+      expect(draft.marketLinked, true);
+      Future<void> save(double amount, String type) =>
+          finance.updateLocalTransaction(
+            draft,
+            title: 'Compra corrigida',
+            amount: amount,
+            type: type,
+            category: 'Compras',
+          );
+      await expectLater(
+        save(48.76, 'expense'),
+        throwsA(isA<FinanceMarketExpenseEditRestricted>()),
+      );
+      await expectLater(
+        save(48.75, 'income'),
+        throwsA(isA<FinanceMarketExpenseEditRestricted>()),
+      );
+      expect(
+        await database.select(database.transactions).getSingle(),
+        original,
+      );
+      await save(48.75, 'expense');
+      final revised = await database.select(database.transactions).getSingle();
+      expect(revised.id, original.id);
+      expect(revised.firestoreId, original.firestoreId);
+      expect(revised.amount, original.amount);
+      expect(revised.type, original.type);
+      expect(revised.category, 'Compras');
+      expect(revised.title, 'Compra corrigida');
+      final retained = (await repository.watchHistory().first).single;
+      expect(retained.purchase, history.purchase);
+      expect(retained.items, history.items);
+      expect(await database.select(database.syncQueueTable).get(), isEmpty);
+    },
+  );
+
   test('two checkouts admit a single purchase for a selection', () async {
     await checkItem('Café');
     final first = repository.checkout(totalCents: 597, recordExpense: true);
