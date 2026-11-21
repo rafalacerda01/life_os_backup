@@ -58,6 +58,7 @@ class FinanceRepository {
   final FirebaseFirestore? _remoteFirestore;
   final FirebaseAuth? _remoteAuth;
   final SyncManager? _remoteSyncManager;
+  final QuotaLimit Function()? _readTransactionLimit;
   FirebaseFirestore get _firestore =>
       _remoteFirestore ?? (throw const LocalRemoteSyncDisabled());
   FirebaseAuth get _auth =>
@@ -73,6 +74,7 @@ class FinanceRepository {
     FirebaseAuth auth,
     SyncManager syncManager, {
     this.sessionLease,
+    this._readTransactionLimit,
   }) : _remoteFirestore = firestore,
        _remoteAuth = auth,
        _remoteSyncManager = syncManager;
@@ -81,15 +83,14 @@ class FinanceRepository {
     : _remoteFirestore = null,
       _remoteAuth = null,
       _remoteSyncManager = null,
+      _readTransactionLimit = null,
       sessionLease = null {
     if (!_db.isLocalOnly)
       throw ArgumentError('LOCAL_PROFILE_SYNC_POLICY_REQUIRED');
   }
 
-  Future<void> _enforceLocalFreeQuota() async {
-    if (!_db.isLocalOnly) return;
-    // Local development stays Free until a verified hybrid authority is wired.
-    final limit = PlanLimits.free.transactions;
+  Future<void> _enforceTransactionQuota(QuotaLimit limit) async {
+    if (limit.mode == QuotaMode.unlimited) return;
     final count = _db.transactions.id.count();
     final current =
         await (_db.selectOnly(_db.transactions)
@@ -153,6 +154,12 @@ class FinanceRepository {
 
     if (ownerUid == null) return null;
 
+    // Capture the plan for this submission before entering the async writer.
+    // Local-First stays Free until it has a verified entitlement authority.
+    final limit = _db.isLocalOnly
+        ? PlanLimits.free.transactions
+        : (_readTransactionLimit?.call() ?? PlanLimits.free.transactions);
+
     try {
       final transactionType = TransactionType.values.byName(cleanType);
 
@@ -163,7 +170,7 @@ class FinanceRepository {
       final localId = await _db.transactionWithSync(
         ownerUid: ownerUid,
         localOperation: () async {
-          await _enforceLocalFreeQuota();
+          await _enforceTransactionQuota(limit);
           return _db
               .into(_db.transactions)
               .insert(
@@ -191,6 +198,8 @@ class FinanceRepository {
 
       _schedulePendingFinanceSync();
       return localId;
+    } on PlanQuotaExceeded {
+      rethrow;
     } catch (error, stackTrace) {
       AppLogger.e('Erro ao inserir transação localmente', error, stackTrace);
       rethrow;

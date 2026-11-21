@@ -58,7 +58,7 @@ class PlanLimits {
     medications: QuotaLimit.limited(3),
     goals: QuotaLimit.limited(3),
     tasks: QuotaLimit.limited(3),
-    transactions: QuotaLimit.limited(3),
+    transactions: QuotaLimit.limited(10),
     aiRequests: QuotaLimit.disabled(),
     analyticsAdvanced: false,
   );

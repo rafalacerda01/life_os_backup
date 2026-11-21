@@ -8,9 +8,7 @@ import 'package:life_os/core/security/input_sanitizer.dart';
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/utils/app_logger.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
-import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
-import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
 
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
@@ -211,6 +209,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     String selectedType = 'expense';
     String? selectedCategory;
     bool isSubmitting = false;
+    String? quotaError;
 
     showModalBottomSheet(
       context: context,
@@ -538,56 +537,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                       return;
                                     }
 
-                                    final transactionsAsync = ref.read(
-                                      financeStreamProvider,
-                                    );
-
-                                    if (!transactionsAsync.hasValue) {
-                                      if (context.mounted) {
-                                        _showMessage(
-                                          context,
-                                          'Não foi possível verificar suas transações agora. Tente novamente.',
-                                        );
-                                      }
-                                      return;
-                                    }
-
-                                    final transactions =
-                                        transactionsAsync.requireValue;
-
-                                    final limits = ref.read(planLimitsProvider);
-                                    const quotaService = QuotaService();
-
-                                    final transactionLimit = limits.limitFor(
-                                      QuotaResource.transactions,
-                                    );
-
-                                    final canCreate = quotaService.canCreate(
-                                      limit: transactionLimit,
-                                      currentCount: transactions.length,
-                                    );
-
-                                    if (!canCreate) {
-                                      final message = switch (transactionLimit
-                                          .mode) {
-                                        QuotaMode.disabled =>
-                                          'Este recurso não está disponível no seu plano.',
-                                        QuotaMode.limited =>
-                                          'Você atingiu o limite de ${transactionLimit.maximum} transações do seu plano.',
-                                        QuotaMode.unlimited =>
-                                          'Você não possui limite de transações.',
-                                        QuotaMode.notConfigured =>
-                                          'O limite deste recurso ainda não está configurado.',
-                                      };
-
-                                      if (context.mounted) {
-                                        _showMessage(context, message);
-                                      }
-
-                                      return;
-                                    }
-
-                                    setModalState(() => isSubmitting = true);
+                                    setModalState(() {
+                                      isSubmitting = true;
+                                      quotaError = null;
+                                    });
 
                                     try {
                                       await ref
@@ -600,10 +553,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                           );
                                     } on PlanQuotaExceeded catch (error) {
                                       if (context.mounted) {
-                                        setModalState(
-                                          () => isSubmitting = false,
-                                        );
-                                        _showMessage(context, error.toString());
+                                        setModalState(() {
+                                          isSubmitting = false;
+                                          final maximum = error.maximum;
+                                          quotaError = maximum == null
+                                              ? error.toString()
+                                              : 'Você atingiu o limite de $maximum transações do seu plano.';
+                                        });
                                       }
                                       return;
                                     } catch (error, stackTrace) {
@@ -655,6 +611,18 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           ),
                         ),
                       ),
+                      if (quotaError != null) ...[
+                        const SizedBox(height: 12),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            quotaError!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                     ],
                   ),

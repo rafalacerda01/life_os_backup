@@ -8,6 +8,7 @@ import 'package:life_os/core/database/database_provider.dart';
 import 'package:drift/drift.dart';
 import 'package:life_os/core/services/sync_manager_provider.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
+import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
 
 part 'finance_provider.g.dart';
 
@@ -218,6 +219,7 @@ final financeRepositoryProvider = Provider.autoDispose((ref) {
     ref.watch(firebaseFirestoreProvider),
     ref.watch(firebaseAuthProvider),
     ref.watch(syncManagerProvider),
+    readTransactionLimit: () => ref.read(planLimitsProvider).transactions,
     sessionLease: ref.watch(localAccountSessionProvider).identity == null
         ? null
         : ref.read(localAccountSessionProvider.notifier).capture(),
