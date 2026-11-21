@@ -1,3 +1,6 @@
+import 'package:life_os/core/database/local_database_identity.dart';
+import 'package:life_os/core/database/local_mutation_gate.dart';
+import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -25,7 +28,12 @@ class _FinanceTransactionInputControllers extends StatefulWidget {
   )
   builder;
 
-  const _FinanceTransactionInputControllers({required this.builder});
+  const _FinanceTransactionInputControllers({
+    required this.builder,
+    this.original,
+  });
+
+  final Transaction? original;
 
   @override
   State<_FinanceTransactionInputControllers> createState() =>
@@ -34,9 +42,19 @@ class _FinanceTransactionInputControllers extends StatefulWidget {
 
 class _FinanceTransactionInputControllersState
     extends State<_FinanceTransactionInputControllers> {
-  final _titleController = TextEditingController();
-  final _amountController = TextEditingController();
-  final _customCategoryController = TextEditingController();
+  late final _titleController = TextEditingController(
+    text: widget.original?.title,
+  );
+  late final _amountController = TextEditingController(
+    text: widget.original?.amount.toString().replaceAll('.', ','),
+  );
+  late final _customCategoryController = TextEditingController(
+    text:
+        financeOfficialCategories.contains(widget.original?.category) &&
+            widget.original?.category != 'Outros'
+        ? null
+        : widget.original?.category,
+  );
 
   @override
   void dispose() {
@@ -60,6 +78,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   final ScrollController _scrollController = ScrollController();
 
   bool _isLoadingMore = false;
+  bool _openingEdit = false;
   FinanceTypeFilter _typeFilter = FinanceTypeFilter.all;
   String? _categoryFilter;
 
@@ -205,19 +224,61 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     }
   }
 
-  void _showAddTransactionDialog(BuildContext context, WidgetRef ref) {
-    String selectedType = 'expense';
-    String? selectedCategory;
-    bool isSubmitting = false;
-    String? quotaError;
+  Future<void> _openEdit(
+    LocalDatabaseIdentity owner,
+    Transaction original,
+  ) async {
+    if (_openingEdit) return;
+    _openingEdit = true;
+    try {
+      final edit = await ref
+          .read(financeRepositoryProvider)
+          .prepareLocalEdit(owner: owner, original: original);
+      if (mounted) await _showTransactionDialog(context, ref, edit: edit);
+    } catch (_) {
+      AppLogger.w('Não foi possível abrir a edição financeira.');
+      if (mounted)
+        _showMessage(
+          context,
+          'A transação mudou ou não está disponível. Atualize a lista para editar.',
+        );
+    } finally {
+      _openingEdit = false;
+    }
+  }
 
-    showModalBottomSheet(
+  Future<void> _showTransactionDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    FinanceTransactionEdit? edit,
+  }) async {
+    final original = edit?.original;
+    final marketLinked = edit?.marketLinked ?? false;
+    String selectedType = original?.type ?? 'expense';
+    String? selectedCategory = original == null
+        ? null
+        : (financeOfficialCategories.contains(original.category)
+              ? original.category
+              : 'Outros');
+    bool isSubmitting = false;
+    String? formError;
+
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _FinanceTransactionInputControllers(
+        original: original,
         builder: (titleController, amountController, customCategoryController) => StatefulBuilder(
           builder: (context, setModalState) {
+            void validationMessage(String message) {
+              if (edit == null) {
+                _showMessage(context, message);
+              } else {
+                setModalState(() => formError = message);
+              }
+            }
+
             return Container(
               decoration: const BoxDecoration(
                 color: Color(0xFF0A0F1E),
@@ -246,27 +307,31 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      const Row(
+                      Row(
                         children: [
-                          _SheetHeaderIcon(),
-                          SizedBox(width: 13),
+                          const _SheetHeaderIcon(),
+                          const SizedBox(width: 13),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Nova transação',
-                                  style: TextStyle(
+                                  edit == null
+                                      ? 'Nova transação'
+                                      : 'Editar transação',
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 23,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.4,
                                   ),
                                 ),
-                                SizedBox(height: 3),
+                                const SizedBox(height: 3),
                                 Text(
-                                  'Registre uma nova movimentação.',
-                                  style: TextStyle(
+                                  edit == null
+                                      ? 'Registre uma nova movimentação.'
+                                      : 'A data original será mantida.',
+                                  style: const TextStyle(
                                     color: Colors.white54,
                                     fontSize: 13,
                                   ),
@@ -309,6 +374,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       const SizedBox(height: 8),
                       TextField(
                         controller: amountController,
+                        readOnly: marketLinked,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
@@ -340,9 +406,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                               icon: Icons.arrow_upward_rounded,
                               color: _incomeColor,
                               selected: selectedType == 'income',
-                              onTap: () {
-                                setModalState(() => selectedType = 'income');
-                              },
+                              onTap: marketLinked
+                                  ? null
+                                  : () {
+                                      setModalState(
+                                        () => selectedType = 'income',
+                                      );
+                                    },
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -352,13 +422,24 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                               icon: Icons.arrow_downward_rounded,
                               color: _expenseColor,
                               selected: selectedType == 'expense',
-                              onTap: () {
-                                setModalState(() => selectedType = 'expense');
-                              },
+                              onTap: marketLinked
+                                  ? null
+                                  : () {
+                                      setModalState(
+                                        () => selectedType = 'expense',
+                                      );
+                                    },
                             ),
                           ),
                         ],
                       ),
+                      if (marketLinked) ...[
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Valor e tipo seguem o recibo de Mercado.',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ],
                       const SizedBox(height: 20),
                       const Text(
                         'Categoria',
@@ -472,16 +553,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                     );
 
                                     if (title.isEmpty) {
-                                      _showMessage(
-                                        context,
-                                        'Informe o título.',
-                                      );
+                                      validationMessage('Informe o título.');
                                       return;
                                     }
 
                                     if (title.length > 200) {
-                                      _showMessage(
-                                        context,
+                                      validationMessage(
                                         'O título deve ter no máximo 200 caracteres.',
                                       );
                                       return;
@@ -489,8 +566,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
                                     final selected = selectedCategory;
                                     if (selected == null) {
-                                      _showMessage(
-                                        context,
+                                      validationMessage(
                                         'Selecione uma categoria.',
                                       );
                                       return;
@@ -503,16 +579,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                         : selected;
 
                                     if (category.isEmpty) {
-                                      _showMessage(
-                                        context,
+                                      validationMessage(
                                         'Informe a categoria personalizada.',
                                       );
                                       return;
                                     }
 
                                     if (category.length > 100) {
-                                      _showMessage(
-                                        context,
+                                      validationMessage(
                                         'A categoria deve ter no máximo 100 caracteres.',
                                       );
                                       return;
@@ -530,8 +604,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                         !amount.isFinite ||
                                         amount <= 0 ||
                                         amount > 1000000000) {
-                                      _showMessage(
-                                        context,
+                                      validationMessage(
                                         'Informe um valor válido.',
                                       );
                                       return;
@@ -539,32 +612,67 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
                                     setModalState(() {
                                       isSubmitting = true;
-                                      quotaError = null;
+                                      formError = null;
                                     });
 
                                     try {
-                                      await ref
-                                          .read(financeRepositoryProvider)
-                                          .addTransaction(
-                                            title: title,
-                                            amount: amount,
-                                            type: selectedType,
-                                            category: category,
-                                          );
+                                      final repository = ref.read(
+                                        financeRepositoryProvider,
+                                      );
+                                      if (edit == null) {
+                                        await repository.addTransaction(
+                                          title: title,
+                                          amount: amount,
+                                          type: selectedType,
+                                          category: category,
+                                        );
+                                      } else {
+                                        await repository.updateLocalTransaction(
+                                          edit,
+                                          title: title,
+                                          amount: amount,
+                                          type: selectedType,
+                                          category: category,
+                                        );
+                                      }
                                     } on PlanQuotaExceeded catch (error) {
                                       if (context.mounted) {
                                         setModalState(() {
                                           isSubmitting = false;
                                           final maximum = error.maximum;
-                                          quotaError = maximum == null
+                                          formError = maximum == null
                                               ? error.toString()
                                               : 'Você atingiu o limite de $maximum transações do seu plano.';
                                         });
                                       }
                                       return;
+                                    } on FinanceMarketExpenseEditRestricted {
+                                      if (context.mounted)
+                                        setModalState(() {
+                                          isSubmitting = false;
+                                          formError =
+                                              'Valor e tipo seguem o recibo de Mercado.';
+                                        });
+                                      return;
+                                    } on FinanceTransactionEditUnavailable {
+                                      if (context.mounted)
+                                        setModalState(() {
+                                          isSubmitting = false;
+                                          formError =
+                                              'A transação mudou ou foi excluída. Feche o formulário e tente novamente.';
+                                        });
+                                      return;
+                                    } on LocalMutationUnavailable {
+                                      if (context.mounted)
+                                        setModalState(() {
+                                          isSubmitting = false;
+                                          formError =
+                                              'A sessão mudou. Feche o formulário e abra a transação novamente.';
+                                        });
+                                      return;
                                     } catch (error, stackTrace) {
                                       AppLogger.e(
-                                        'Falha ao criar transação.',
+                                        'Falha ao salvar transação.',
                                         error,
                                         stackTrace,
                                       );
@@ -599,9 +707,11 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                 ],
-                                const Text(
-                                  'Confirmar lançamento',
-                                  style: TextStyle(
+                                Text(
+                                  edit == null
+                                      ? 'Confirmar lançamento'
+                                      : 'Salvar alterações',
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -611,12 +721,21 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           ),
                         ),
                       ),
-                      if (quotaError != null) ...[
+                      if (edit != null)
+                        Center(
+                          child: TextButton(
+                            onPressed: isSubmitting
+                                ? null
+                                : () => Navigator.pop(context),
+                            child: const Text('Cancelar'),
+                          ),
+                        ),
+                      if (formError != null) ...[
                         const SizedBox(height: 12),
                         Semantics(
                           liveRegion: true,
                           child: Text(
-                            quotaError!,
+                            formError!,
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
                             ),
@@ -656,10 +775,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final allTransactionsAsync = ref.watch(financeStreamProvider);
-    final visibleTransactionsAsync = ref.watch(
-      financeVisibleTransactionsProvider(_filters),
-    );
+    final local =
+        ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
+    final AsyncValue<FinanceLedger> ledger = local
+        ? ref.watch(localFinanceLedgerProvider)
+        : ref
+              .watch(financeStreamProvider)
+              .whenData((rows) => (owner: null, transactions: rows));
+    final limit = ref.watch(transactionLimitProvider);
 
     return Scaffold(
       backgroundColor: _backgroundColor,
@@ -669,7 +792,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         focusElevation: 0,
         hoverElevation: 0,
         highlightElevation: 0,
-        onPressed: () => _showAddTransactionDialog(context, ref),
+        onPressed: () => _showTransactionDialog(context, ref),
         child: Container(
           width: 56,
           height: 56,
@@ -701,7 +824,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ),
         ),
         child: SafeArea(
-          child: allTransactionsAsync.when(
+          child: ledger.when(
+            skipLoadingOnRefresh: false,
             loading: () => const Center(
               child: CircularProgressIndicator(color: _primaryColor),
             ),
@@ -709,53 +833,45 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               AppLogger.e('Falha ao carregar transações.', error, stackTrace);
               return const _FinanceLoadError();
             },
-            data: (allTransactions) {
+            data: (value) {
+              final owner = value.owner;
+              final allTransactions = value.transactions;
               final summary = calculateFinanceSummary(allTransactions);
+              final visibleTransactions = visibleFinanceTransactions(
+                transactions: allTransactions,
+                filters: _filters,
+                limit: limit,
+              );
 
-              return visibleTransactionsAsync.when(
-                loading: () => const Center(
-                  child: CircularProgressIndicator(color: _primaryColor),
-                ),
-                error: (error, stackTrace) {
-                  AppLogger.e(
-                    'Falha ao filtrar transações.',
-                    error,
-                    stackTrace,
-                  );
-                  return const _FinanceLoadError();
-                },
-                data: (visibleTransactions) {
-                  return CustomScrollView(
-                    key: const PageStorageKey<String>(
-                      'finance_scroll_position',
-                    ),
-                    controller: _scrollController,
-                    cacheExtent: 500,
-                    physics: const BouncingScrollPhysics(),
-                    slivers: [
-                      _FinanceSummary(
-                        income: summary.income,
-                        expense: summary.expense,
-                        balance: summary.balance,
-                      ),
-                      _TransactionFilters(
-                        type: _typeFilter,
-                        category: _categoryFilter,
-                        onTypeChanged: _setTypeFilter,
-                        onCategoryChanged: _setCategoryFilter,
-                      ),
-                      _TransactionList(
-                        transactions: visibleTransactions,
-                        hasAnyTransactions: allTransactions.isNotEmpty,
-                        onDelete: (tx) =>
-                            _showDeleteConfirmation(context, ref, tx),
-                      ),
-                      if (_isLoadingMore)
-                        const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                      const SliverToBoxAdapter(child: SizedBox(height: 90)),
-                    ],
-                  );
-                },
+              return CustomScrollView(
+                key: const PageStorageKey<String>('finance_scroll_position'),
+                controller: _scrollController,
+                cacheExtent: 500,
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  _FinanceSummary(
+                    income: summary.income,
+                    expense: summary.expense,
+                    balance: summary.balance,
+                  ),
+                  _TransactionFilters(
+                    type: _typeFilter,
+                    category: _categoryFilter,
+                    onTypeChanged: _setTypeFilter,
+                    onCategoryChanged: _setCategoryFilter,
+                  ),
+                  _TransactionList(
+                    transactions: visibleTransactions,
+                    hasAnyTransactions: allTransactions.isNotEmpty,
+                    onEdit: owner == null
+                        ? null
+                        : (transaction) => _openEdit(owner, transaction),
+                    onDelete: (tx) => _showDeleteConfirmation(context, ref, tx),
+                  ),
+                  if (_isLoadingMore)
+                    const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                  const SliverToBoxAdapter(child: SizedBox(height: 90)),
+                ],
               );
             },
           ),
@@ -1310,13 +1426,15 @@ class _SummaryMetric extends StatelessWidget {
 // ============================================================================
 
 class _TransactionList extends StatelessWidget {
-  final List transactions;
+  final List<Transaction> transactions;
   final bool hasAnyTransactions;
-  final Function(Transaction) onDelete;
+  final ValueChanged<Transaction> onDelete;
+  final ValueChanged<Transaction>? onEdit;
 
   const _TransactionList({
     required this.transactions,
     required this.hasAnyTransactions,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -1441,6 +1559,18 @@ class _TransactionList extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (onEdit != null)
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      key: ValueKey('edit-finance-${tx.id}'),
+                      tooltip: 'Editar transação: ${tx.title}',
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.white54,
+                        size: 19,
+                      ),
+                      onPressed: () => onEdit!(tx),
+                    ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(
@@ -1541,7 +1671,7 @@ class _TransactionTypeButton extends StatelessWidget {
   final IconData icon;
   final Color color;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _TransactionTypeButton({
     required this.label,

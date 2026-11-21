@@ -1,3 +1,5 @@
+import 'package:life_os/core/database/local_database_identity.dart';
+import 'package:life_os/core/database/local_mutation_gate.dart';
 import 'package:life_os/core/database/local_account_session.dart';
 import 'package:life_os/core/database/database_sync_policy.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
@@ -34,6 +36,26 @@ class _RemoteFinanceTransaction {
     required this.category,
     required this.date,
   });
+}
+
+final class FinanceTransactionEdit {
+  const FinanceTransactionEdit._(
+    this._admission,
+    this.original,
+    this.marketLinked,
+  );
+
+  final LocalMutationTicket _admission;
+  final local_db.Transaction original;
+  final bool marketLinked;
+}
+
+final class FinanceTransactionEditUnavailable implements Exception {
+  const FinanceTransactionEditUnavailable();
+}
+
+final class FinanceMarketExpenseEditRestricted implements Exception {
+  const FinanceMarketExpenseEditRestricted();
 }
 
 class FinanceRepository {
@@ -139,16 +161,7 @@ class FinanceRepository {
     required String type,
     required String category,
   }) async {
-    final cleanTitle = InputSanitizer.sanitize(title);
-    final cleanCategory = InputSanitizer.sanitize(category);
-    final cleanType = InputSanitizer.sanitize(type);
-
-    _validateTransaction(
-      title: cleanTitle,
-      amount: amount,
-      type: cleanType,
-      category: cleanCategory,
-    );
+    final fields = _validatedFields(title, amount, type, category);
 
     final ownerUid = _ownerUid;
 
@@ -161,7 +174,7 @@ class FinanceRepository {
         : (_readTransactionLimit?.call() ?? PlanLimits.free.transactions);
 
     try {
-      final transactionType = TransactionType.values.byName(cleanType);
+      final transactionType = TransactionType.values.byName(fields.type);
 
       final firestoreId = const Uuid().v4();
 
@@ -176,10 +189,10 @@ class FinanceRepository {
               .insert(
                 local_db.TransactionsCompanion.insert(
                   firestoreId: Value(firestoreId),
-                  title: cleanTitle,
+                  title: fields.title,
                   amount: amount,
                   type: transactionType.name,
-                  category: cleanCategory,
+                  category: fields.category,
                   date: createdAt,
                 ),
               );
@@ -188,10 +201,10 @@ class FinanceRepository {
         docId: firestoreId,
         operationType: 'create',
         payloadJson: jsonEncode({
-          'title': cleanTitle,
+          'title': fields.title,
           'amount': amount,
           'type': transactionType.name,
-          'category': cleanCategory,
+          'category': fields.category,
           'date': createdAt.toIso8601String(),
         }),
       );
@@ -204,6 +217,87 @@ class FinanceRepository {
       AppLogger.e('Erro ao inserir transação localmente', error, stackTrace);
       rethrow;
     }
+  }
+
+  Future<FinanceTransactionEdit> prepareLocalEdit({
+    required LocalDatabaseIdentity owner,
+    required local_db.Transaction original,
+  }) {
+    if (!_db.isLocalOnly || _db.identity != owner) {
+      throw const LocalMutationUnavailable();
+    }
+    final admission = _db.localMutations.capture(expectedUid: owner.uid);
+    return _db.transaction(
+      () async {
+        final current = await _readActiveTransaction(original.id);
+        if (current != original)
+          throw const FinanceTransactionEditUnavailable();
+        return FinanceTransactionEdit._(
+          admission,
+          original,
+          await _hasMarketReceipt(original.id),
+        );
+      },
+      admission: admission,
+      waitForReopen: false,
+    );
+  }
+
+  Future<void> updateLocalTransaction(
+    FinanceTransactionEdit edit, {
+    required String title,
+    required double amount,
+    required String type,
+    required String category,
+  }) {
+    if (!_db.isLocalOnly) throw const LocalMutationUnavailable();
+    final fields = _validatedFields(title, amount, type, category);
+    final original = edit.original;
+
+    return _db.transaction(
+      () async {
+        if (await _readActiveTransaction(original.id) != original) {
+          throw const FinanceTransactionEditUnavailable();
+        }
+        if ((fields.amount != original.amount ||
+                fields.type != original.type) &&
+            await _hasMarketReceipt(original.id)) {
+          throw const FinanceMarketExpenseEditRestricted();
+        }
+        final changed =
+            await (_db.update(
+              _db.transactions,
+            )..where((_) => _activeTransaction(original.id))).write(
+              local_db.TransactionsCompanion(
+                title: Value(fields.title),
+                amount: Value(fields.amount),
+                type: Value(fields.type),
+                category: Value(fields.category),
+              ),
+            );
+        if (changed != 1) throw const FinanceTransactionEditUnavailable();
+      },
+      admission: edit._admission,
+      waitForReopen: false,
+    );
+  }
+
+  Expression<bool> _activeTransaction(int id) =>
+      _db.transactions.id.equals(id) & _db.transactions.isDeleted.equals(false);
+
+  Future<local_db.Transaction?> _readActiveTransaction(int id) => (_db.select(
+    _db.transactions,
+  )..where((_) => _activeTransaction(id))).getSingleOrNull();
+
+  Future<bool> _hasMarketReceipt(int id) async {
+    final purchases = _db.marketPurchases;
+    final linked =
+        await (_db.selectOnly(purchases)
+              ..addColumns([purchases.id])
+              ..where(purchases.financeTransactionId.equals(id))
+              ..limit(1))
+            .getSingleOrNull();
+    return linked != null;
   }
 
   Future<void> deleteTransaction(int localId) async {
@@ -463,6 +557,23 @@ class FinanceRepository {
     await (_db.delete(
       _db.transactions,
     )..where((table) => table.id.equals(localId))).go();
+  }
+
+  ({String title, double amount, String type, String category})
+  _validatedFields(String title, double amount, String type, String category) {
+    final fields = (
+      title: InputSanitizer.sanitize(title),
+      amount: amount,
+      type: InputSanitizer.sanitize(type),
+      category: InputSanitizer.sanitize(category),
+    );
+    _validateTransaction(
+      title: fields.title,
+      amount: fields.amount,
+      type: fields.type,
+      category: fields.category,
+    );
+    return fields;
   }
 
   void _validateTransaction({
