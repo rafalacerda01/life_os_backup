@@ -11,7 +11,7 @@ import 'package:life_os/features/health/presentation/providers/health_provider.d
 import 'package:life_os/features/health/services/cycle_reminder_action_bootstrap.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
-import 'package:life_os/main.dart';
+import 'package:life_os/main_legacy.dart';
 
 // Keep the real app root without starting native notification services.
 class _UnusedNotificationBootstrap implements CycleReminderActionBootstrap {

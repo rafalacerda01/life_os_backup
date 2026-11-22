@@ -1,143 +1,110 @@
 import 'dart:async';
-import 'package:life_os/core/services/emulator_account_runtime.dart';
-import 'dart:ui';
-import 'package:firebase_app_check/firebase_app_check.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:life_os/core/router/router.dart';
-import 'package:life_os/core/security/biometric_app_gate.dart';
-import 'package:life_os/core/services/analytics_service.dart';
-import 'package:life_os/core/services/firebase_sdk_bootstrap.dart';
-import 'package:life_os/core/utils/app_logger.dart';
-import 'package:life_os/features/health/services/cycle_reminder_action_bootstrap.dart';
-import 'package:life_os/firebase_options.dart';
+import 'package:flutter/services.dart';
+import 'package:life_os/core/database/local_database_identity.dart';
+import 'package:life_os/core/database/local_device_session.dart';
+import 'package:life_os/core/database/local_installation_storage_inspector.dart';
+import 'package:life_os/features/tasks/data/services/local_task_reminder.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import 'main_local.dart'
+    show LocalFirstDevelopmentApp, prepareLocalDeviceSession;
+
+const _host = MethodChannel('lifeos.official_local_candidate');
 
 void main() {
-  runZonedGuarded(
-    () async {
-      WidgetsFlutterBinding.ensureInitialized();
-      // 1. Inicialização síncrona obrigatória do núcleo do Firebase
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-
-      AppLogger.configureCrashReporting(
-        (report) => FirebaseCrashlytics.instance.recordError(
-          report.error,
-          report.stackTrace,
-          reason: report.reason,
-          fatal: report.fatal,
-        ),
-      );
-
-      if (!kIsWeb &&
-          (defaultTargetPlatform == TargetPlatform.android ||
-              defaultTargetPlatform == TargetPlatform.iOS)) {
-        configureFirestoreMemoryCache(Firebase.app());
-      }
-
-      await initializeAnalyticsCollection();
-
-      // 🚀 CÓDIGO ALTERADO: App Check agora é aguardado ANTES de construir a UI.
-      // Isso garante que nenhuma requisição do Riverpod bata no Firebase sem o token de segurança.
-      await _initAppCheckInBackground();
-
-      // 2. Configuração de coleta do Crashlytics
-      await FirebaseCrashlytics.instance
-          .setCrashlyticsCollectionEnabled(!kDebugMode)
-          .catchError((_) {});
-
-      // 3. Inicialização de localidade de datas
-      await initializeDateFormatting('pt_BR', null).catchError((error, stack) {
-        AppLogger.fatal('Falha no initializeDateFormatting', error, stack);
-      });
-
-      FlutterError.onError = (errorDetails) {
-        if (kDebugMode) {
-          FlutterError.dumpErrorToConsole(errorDetails);
-        } else {
-          AppLogger.fatal(
-            'Erro Flutter não tratado',
-            errorDetails.exception,
-            errorDetails.stack,
-          );
-        }
-      };
-
-      PlatformDispatcher.instance.onError = (error, stack) {
-        if (kDebugMode) {
-          debugPrint('Erro assíncrono não tratado: $error');
-        } else {
-          AppLogger.fatal('Erro assíncrono não tratado', error, stack);
-        }
-        return true;
-      };
-
-      // Inicia a interface de forma segura, com o App Check já ativo e validado
-      runApp(const ProviderScope(child: LifeOSApp()));
-    },
-    (error, stack) {
-      if (kDebugMode) {
-        debugPrint('Erro crítico capturado no Zone Guard: $error');
-      } else {
-        AppLogger.fatal('Erro crítico no Zone Guard', error, stack);
-      }
-    },
-  );
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const _StartupMessage('Verificando armazenamento local…'));
+  unawaited(_start());
 }
 
-Future<void> _initAppCheckInBackground() async {
+Future<void> _start() async {
+  LocalDeviceSession? session;
   try {
-    await FirebaseAppCheck.instance.activate(
-      androidProvider: kDebugMode
-          ? AndroidProvider.debug
-          : AndroidProvider.playIntegrity,
-      appleProvider: kDebugMode
-          ? AppleProvider.debug
-          : AppleProvider.deviceCheck,
+    if (!Platform.isAndroid) {
+      throw StateError('OFFICIAL_LOCAL_ANDROID_HOST_REQUIRED');
+    }
+    final admission = await _host.invokeMapMethod<String, Object?>('admission');
+    final epoch = admission?['epoch'];
+    final uid = admission?['uid'];
+    final namespace = admission?['namespace'];
+    if (epoch is! int ||
+        epoch < 1 ||
+        (uid == null && namespace != null) ||
+        (uid != null &&
+            (uid is! String ||
+                !LocalDatabaseIdentity.isValidLocalInstallationId(uid) ||
+                LocalDatabaseIdentity(uid).namespace != namespace))) {
+      throw StateError('OFFICIAL_LOCAL_ADMISSION_INVALID');
+    }
+    session = await prepareLocalDeviceSession(
+      inspector: LocalInstallationStorageInspector(
+        documentsDirectory: getApplicationDocumentsDirectory,
+        supportDirectory: getApplicationSupportDirectory,
+        allowOfficialStartupCoordinator: true,
+      ),
+      expectedInstallationId: uid as String?,
     );
-  } catch (e, stack) {
-    if (kDebugMode) {
-      debugPrint('Aviso App Check (Ignorado em Debug): $e');
-    } else {
-      AppLogger.e('Falha na inicialização do App Check', e, stack);
+    final identity = session.requirePrepared().identity!;
+    if (!identical(
+      await _host.invokeMethod<bool>('opened', {
+        'uid': identity.uid,
+        'namespace': identity.namespace,
+      }),
+      true,
+    )) {
+      throw StateError('OFFICIAL_LOCAL_ADMISSION_UNATTESTED');
+    }
+    runApp(
+      LocalFirstDevelopmentApp(
+        session: session,
+        taskReminder: const _NativeTaskReminder(),
+      ),
+    );
+  } catch (_) {
+    try {
+      await session?.dispose();
+    } finally {
+      debugPrint('LIFE_OS_DART_STARTUP_DENIED');
+      runApp(const _StartupMessage('Abertura local bloqueada.'));
     }
   }
 }
 
-class LifeOSApp extends ConsumerWidget {
-  const LifeOSApp({super.key});
+class _NativeTaskReminder implements TaskReminder {
+  const _NativeTaskReminder();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final localTasksOnly = ref.watch(emulatorAccountRuntimeProvider) != null;
-    if (!localTasksOnly) ref.watch(cycleReminderActionBootstrapProvider);
-    final router = ref.watch(routerProvider);
-
-    return MaterialApp.router(
-      title: 'Life OS',
-      locale: const Locale('pt', 'BR'),
-      supportedLocales: const [Locale('pt', 'BR')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF070B14),
-        useMaterial3: true,
-      ),
-      builder: (context, child) => localTasksOnly
-          ? (child ?? const SizedBox.shrink())
-          : BiometricAppGate(child: child ?? const SizedBox.shrink()),
-      routerConfig: router,
+  Future<TaskReminderStatus> status() async {
+    final status = await _host.invokeMapMethod<String, Object?>(
+      'reminderStatus',
+    );
+    return (
+      minuteOfDay: status!['minute'] as int?,
+      needsRecovery: status['needsRecovery'] as bool,
     );
   }
+
+  @override
+  Future<bool> create(int minuteOfDay) async {
+    if (!(await Permission.notification.request()).isGranted) return false;
+    return await _host.invokeMethod<bool>('createReminder', minuteOfDay) ==
+        true;
+  }
+
+  @override
+  Future<void> remove() => _host.invokeMethod<void>('cancelReminder');
+}
+
+class _StartupMessage extends StatelessWidget {
+  const _StartupMessage(this.message);
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    home: Scaffold(body: Center(child: Text(message))),
+  );
 }

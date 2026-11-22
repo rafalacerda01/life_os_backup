@@ -18,7 +18,7 @@ import 'package:life_os/core/services/emulator_account_runtime.dart';
 import 'package:life_os/core/services/trusted_account_access.dart';
 import 'package:life_os/core/services/local_homologation_environment.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:life_os/main.dart' show LifeOSApp;
+import 'package:life_os/main_legacy.dart' show LifeOSApp;
 import 'package:life_os/core/services/firebase_auth_provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 

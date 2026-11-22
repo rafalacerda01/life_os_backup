@@ -8,7 +8,7 @@ import 'package:life_os/core/router/router.dart';
 import 'package:life_os/features/auth/presentation/providers/auth_provider.dart';
 import 'package:life_os/features/auth/presentation/providers/auth_state.dart';
 import 'package:life_os/features/health/services/cycle_reminder_action_bootstrap.dart';
-import 'package:life_os/main.dart';
+import 'package:life_os/main_legacy.dart';
 
 // The root only watches this provider; no native notification startup is needed.
 class _UnusedNotificationBootstrap implements CycleReminderActionBootstrap {

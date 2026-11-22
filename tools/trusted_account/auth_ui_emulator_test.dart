@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:drift/native.dart';
-import 'package:life_os/main.dart';
+import 'package:life_os/main_legacy.dart';
 import 'package:life_os/features/auth/presentation/screens/register_screen.dart';
 import 'package:life_os/features/onboarding/presentation/onboarding_provider.dart';
 import 'package:life_os/features/settings/presentation/providers/analytics_provider.dart';

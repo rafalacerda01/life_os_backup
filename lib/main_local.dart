@@ -34,7 +34,7 @@ import 'package:life_os/features/study/presentation/study_screen.dart';
 
 const localLabChannel = MethodChannel('lifeos.local_lab');
 
-/// Development entrypoint only. The default main.dart remains unchanged.
+/// Entrypoint for the isolated Android development package.
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(_start());

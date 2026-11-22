@@ -7,7 +7,7 @@ import 'package:life_os/features/auth/presentation/providers/auth_provider.dart'
 import 'package:life_os/features/auth/presentation/providers/auth_state.dart';
 import 'package:life_os/features/onboarding/presentation/onboarding_provider.dart';
 import 'package:life_os/features/settings/presentation/providers/analytics_provider.dart';
-import 'package:life_os/main.dart';
+import 'package:life_os/main_legacy.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
