@@ -865,89 +865,98 @@ class FocusScreen extends ConsumerWidget {
     required bool hasTarget,
   }) {
     final canPlay = hasTarget || focusState.isBreak;
+    final controlLabel = focusState.saveFailed
+        ? 'Tentar salvar novamente'
+        : !canPlay
+        ? 'Selecione um alvo para começar'
+        : focusState.isRunning
+        ? 'Pausar sessão'
+        : 'Iniciar sessão';
 
     return Column(
       children: [
-        GestureDetector(
-          onTap: canPlay
-              ? () {
-                  final notifier = ref.read(focusProvider.notifier);
+        Semantics(
+          label: controlLabel,
+          button: true,
+          child: GestureDetector(
+            onTap: canPlay
+                ? () {
+                    final notifier = ref.read(focusProvider.notifier);
 
-                  if (focusState.isRunning) {
-                    notifier.pauseTimer();
-                  } else {
-                    notifier.startTimer();
+                    if (focusState.isRunning) {
+                      notifier.pauseTimer();
+                    } else {
+                      notifier.startTimer();
+                    }
                   }
-                }
-              : () {
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                : () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Row(
-                        children: [
-                          Icon(Icons.info_outline_rounded, color: Colors.white),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Selecione uma tarefa ou matéria primeiro.',
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: const Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline_rounded,
+                              color: Colors.white,
                             ),
-                          ),
-                        ],
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Selecione uma tarefa ou matéria primeiro.',
+                              ),
+                            ),
+                          ],
+                        ),
+                        backgroundColor: _surfaceElevated,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        duration: const Duration(seconds: 2),
                       ),
-                      backgroundColor: _surfaceElevated,
-                      behavior: SnackBarBehavior.floating,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: canPlay
-                  ? _purpleBright
-                  : Colors.white.withValues(alpha: 0.06),
-              boxShadow: canPlay
-                  ? [
-                      BoxShadow(
-                        color: _purpleBright.withValues(alpha: 0.28),
-                        blurRadius: 28,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Icon(
-              focusState.isRunning
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded,
-              color: canPlay ? Colors.white : Colors.white24,
-              size: 38,
+                    );
+                  },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: canPlay
+                    ? _purpleBright
+                    : Colors.white.withValues(alpha: 0.06),
+                boxShadow: canPlay
+                    ? [
+                        BoxShadow(
+                          color: _purpleBright.withValues(alpha: 0.28),
+                          blurRadius: 28,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Icon(
+                focusState.isRunning
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+                color: canPlay ? Colors.white : Colors.white24,
+                size: 38,
+              ),
             ),
           ),
         ),
-
         const SizedBox(height: 13),
 
-        Text(
-          focusState.saveFailed
-              ? 'TENTAR SALVAR NOVAMENTE'
-              : !canPlay
-              ? 'SELECIONE UM ALVO PARA COMEÇAR'
-              : focusState.isRunning
-              ? 'PAUSAR SESSÃO'
-              : 'INICIAR SESSÃO',
-          style: TextStyle(
-            color: hasTarget ? Colors.white54 : Colors.white30,
-            fontSize: 9,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.1,
+        ExcludeSemantics(
+          child: Text(
+            controlLabel.toUpperCase(),
+            style: TextStyle(
+              color: hasTarget ? Colors.white54 : Colors.white30,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.1,
+            ),
           ),
         ),
 
