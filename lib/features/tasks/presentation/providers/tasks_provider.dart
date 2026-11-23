@@ -285,7 +285,7 @@ class TasksRepository {
   // CRIAR TAREFA
   // ==========================================================================
 
-  Future<void> addTask(String title, String priority) async {
+  Future<void> addTask(String title, String priority, {DateTime? date}) async {
     final ownerUid = _ownerUid;
 
     if (ownerUid == null) {
@@ -293,16 +293,12 @@ class TasksRepository {
     }
 
     if (_db.isLocalOnly) {
-      title = title.trim();
-      if (title.isEmpty ||
-          !const {'low', 'medium', 'high'}.contains(priority)) {
-        throw ArgumentError('TASK_INPUT_INVALID');
-      }
+      title = _validateLocalTask(title, priority);
     }
 
     final id = const Uuid().v4();
 
-    final createdAt = DateTime.now();
+    final taskDate = date ?? DateTime.now();
 
     try {
       await _db.transactionWithSync(
@@ -317,7 +313,7 @@ class TasksRepository {
                   title: title,
                   priority: priority,
                   isCompleted: const Value(false),
-                  date: createdAt,
+                  date: taskDate,
                 ),
               );
         },
@@ -328,7 +324,7 @@ class TasksRepository {
           'title': title,
           'priority': priority,
           'isCompleted': false,
-          'date': createdAt.toIso8601String(),
+          'date': taskDate.toIso8601String(),
         }),
       );
     } catch (e, stack) {
@@ -336,6 +332,46 @@ class TasksRepository {
 
       rethrow;
     }
+  }
+
+  String _validateLocalTask(String title, String priority) {
+    final value = title.trim();
+    if (value.isEmpty || !const {'low', 'medium', 'high'}.contains(priority)) {
+      throw ArgumentError('TASK_INPUT_INVALID');
+    }
+    return value;
+  }
+
+  Future<void> editLocalTask(
+    String id, {
+    required String title,
+    required String priority,
+    required DateTime date,
+  }) async {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final taskTitle = _validateLocalTask(title, priority);
+    final owner = _db.identity?.uid;
+    if (owner == null) throw StateError('LOCAL_PROFILE_REQUIRED');
+    await _db.transactionWithSync(
+      ownerUid: owner,
+      localOperation: () async {
+        final edited =
+            await (_db.update(
+              _db.taskTable,
+            )..where((task) => task.id.equals(id))).write(
+              TaskTableCompanion(
+                title: Value(taskTitle),
+                priority: Value(priority),
+                date: Value(date),
+              ),
+            );
+        if (edited != 1) throw StateError('TASK_NOT_FOUND');
+      },
+      collection: 'tasks',
+      docId: id,
+      operationType: 'update',
+      payloadJson: '{}',
+    );
   }
 
   // ==========================================================================

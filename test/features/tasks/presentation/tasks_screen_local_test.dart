@@ -53,8 +53,18 @@ void main() {
         await tester.tap(find.text('Adicionar à Rotina'));
         await tester.pumpAndSettle();
         expect(find.text('Tarefa local sem login'), findsOneWidget);
-        await tester.ensureVisible(find.text('Tarefa local sem login'));
-        await tester.tap(find.text('Tarefa local sem login'));
+        final edit = find.byTooltip('Editar tarefa: Tarefa local sem login');
+        await tester.ensureVisible(edit);
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        expect(find.text('Tarefa local sem login'), findsWidgets);
+        await tester.enterText(find.byType(TextField), 'Tarefa local editada');
+        await tester.ensureVisible(find.text('Salvar alterações'));
+        await tester.tap(find.text('Salvar alterações'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tarefa local editada'), findsOneWidget);
+        await tester.ensureVisible(find.text('Tarefa local editada'));
+        await tester.tap(find.text('Tarefa local editada'));
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
           expect(
@@ -72,6 +82,29 @@ void main() {
           expect(await db.select(db.taskTable).get(), isEmpty);
         });
         await tester.runAsync(() async {
+          expect(await db.select(db.syncQueueTable).get(), isEmpty);
+        });
+        for (var index = 1; index <= 4; index++) {
+          await tester.tap(find.byTooltip('Nova tarefa'));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField), 'Tarefa $index');
+          final add = find.text('Adicionar à Rotina');
+          await tester.ensureVisible(add);
+          await tester.tap(add);
+          await tester.pumpAndSettle();
+        }
+        final quotaError = find.text(
+          'Você atingiu o limite de 3 tarefas do seu plano.',
+        );
+        expect(
+          find.ancestor(of: quotaError, matching: find.byType(BottomSheet)),
+          findsOneWidget,
+        );
+        await tester.runAsync(() async {
+          expect(
+            (await db.select(db.taskTable).get()).map((row) => row.title),
+            unorderedEquals(['Tarefa 1', 'Tarefa 2', 'Tarefa 3']),
+          );
           expect(await db.select(db.syncQueueTable).get(), isEmpty);
         });
         expect(syncReads, 0);

@@ -107,6 +107,54 @@ void main() {
       expect(await db.select(db.syncQueueTable).get(), isEmpty);
     },
   );
+  test(
+    'edit preserves task identity and completion at the Free quota',
+    () async {
+      final initialDate = DateTime(2026, 11, 22);
+      await repository.addTask('Primeira', 'medium', date: initialDate);
+      await repository.addTask('Segunda', 'low');
+      await repository.addTask('Terceira', 'high');
+      final rows = await db.select(db.taskTable).get();
+      final first = rows.singleWhere((row) => row.title == 'Primeira');
+      expect(first.date, initialDate);
+      await repository.toggleTaskStatus(first.id, false);
+      final newDate = DateTime(2026, 12, 12);
+      await repository.editLocalTask(
+        first.id,
+        title: '  Editada  ',
+        priority: 'high',
+        date: newDate,
+      );
+      final after = await db.select(db.taskTable).get();
+      final edited = after.singleWhere((row) => row.id == first.id);
+      expect(after, hasLength(3));
+      expect(edited.title, 'Editada');
+      expect(edited.priority, 'high');
+      expect(edited.date, newDate);
+      expect(edited.isCompleted, true);
+      await expectLater(
+        repository.editLocalTask(
+          first.id,
+          title: '  ',
+          priority: 'low',
+          date: newDate,
+        ),
+        throwsArgumentError,
+      );
+      await repository.deleteTask(first.id);
+      await expectLater(
+        repository.editLocalTask(
+          first.id,
+          title: 'Ausente',
+          priority: 'low',
+          date: newDate,
+        ),
+        throwsStateError,
+      );
+      expect(await db.select(db.taskTable).get(), hasLength(2));
+      expect(await db.select(db.syncQueueTable).get(), isEmpty);
+    },
+  );
   test('concurrent creates cannot overrun the Free quota', () async {
     final outcomes = await Future.wait(
       List.generate(8, (i) async {

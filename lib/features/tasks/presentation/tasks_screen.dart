@@ -27,7 +27,11 @@ class TasksScreen extends ConsumerStatefulWidget {
   ConsumerState<TasksScreen> createState() => _TasksScreenState();
 }
 
+enum _TaskFilter { all, pending, completed }
+
 class _TasksScreenState extends ConsumerState<TasksScreen> {
+  var _filter = _TaskFilter.all;
+
   @override
   void initState() {
     super.initState();
@@ -69,231 +73,307 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
-  // Modal para cadastrar tarefa com seletor de prioridade e design premium
-  void _showAddTaskDialog(BuildContext context, WidgetRef ref) {
-    final titleController = TextEditingController();
-    String selectedPriority = 'medium';
+  void _showTaskDialog({TaskModel? task}) {
+    final local = ref.read(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
+    var inputTitle = task?.title ?? '';
+    var selectedPriority = task?.priority ?? 'medium';
+    if (!const {'low', 'medium', 'high'}.contains(selectedPriority)) {
+      selectedPriority = 'medium';
+    }
+    DateTime? date = task?.date;
+    var saving = false;
+    String? formError;
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF11182E),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                left: 24,
-                right: 24,
-                top: 12,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    "Nova Tarefa Focada",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: titleController,
-                    style: const TextStyle(color: Colors.white, fontSize: 16),
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: 'O que você vai executar?',
-                      hintStyle: const TextStyle(color: Colors.white38),
-                      filled: true,
-                      fillColor: const Color(0xFF070B14),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 18,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: const BorderSide(
-                          color: Colors.purpleAccent,
-                          width: 1.5,
+            void showError(String message) {
+              if (!context.mounted) return;
+              setModalState(() {
+                saving = false;
+                formError = message;
+              });
+            }
+
+            void startSaving() => setModalState(() {
+              saving = true;
+              formError = null;
+            });
+
+            return SingleChildScrollView(
+              child: Container(
+                decoration: const BoxDecoration(
+                  color: Color(0xFF11182E),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                ),
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                  left: 24,
+                  right: 24,
+                  top: 12,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    "Nível de Prioridade",
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                    const SizedBox(height: 24),
+                    Text(
+                      task == null ? 'Nova Tarefa Focada' : 'Editar tarefa',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _buildPriorityChip(
-                        label: 'Baixa',
-                        value: 'low',
-                        color: Colors.blueAccent,
-                        selectedValue: selectedPriority,
-                        onSelected: (val) =>
-                            setModalState(() => selectedPriority = val),
-                      ),
-                      const SizedBox(width: 12),
-                      _buildPriorityChip(
-                        label: 'Média',
-                        value: 'medium',
-                        color: Colors.amberAccent,
-                        selectedValue: selectedPriority,
-                        onSelected: (val) =>
-                            setModalState(() => selectedPriority = val),
-                      ),
-                      const SizedBox(width: 12),
-                      _buildPriorityChip(
-                        label: 'Alta',
-                        value: 'high',
-                        color: Colors.redAccent,
-                        selectedValue: selectedPriority,
-                        onSelected: (val) =>
-                            setModalState(() => selectedPriority = val),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 32),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.purpleAccent,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      initialValue: inputTitle,
+                      onChanged: (value) => inputTitle = value,
+                      style: const TextStyle(color: Colors.white, fontSize: 16),
+                      autofocus: task == null,
+                      decoration: InputDecoration(
+                        hintText: 'O que você vai executar?',
+                        hintStyle: const TextStyle(color: Colors.white38),
+                        filled: true,
+                        fillColor: const Color(0xFF070B14),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 18,
+                        ),
+                        border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
                         ),
-                      ),
-                      onPressed: () async {
-                        FocusManager.instance.primaryFocus?.unfocus();
-
-                        final title = titleController.text.trim();
-
-                        if (title.isEmpty) {
-                          return;
-                        }
-
-                        final tasksAsync = ref.read(tasksStreamProvider);
-
-                        if (!tasksAsync.hasValue) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Não foi possível verificar suas tarefas agora. Tente novamente.',
-                                ),
-                              ),
-                            );
-                          }
-                          return;
-                        }
-
-                        final tasks = tasksAsync.requireValue;
-
-                        final limits = ref.read(planLimitsProvider);
-                        const quotaService = QuotaService();
-
-                        final taskLimit = limits.limitFor(QuotaResource.tasks);
-
-                        final canCreate = quotaService.canCreate(
-                          limit: taskLimit,
-                          currentCount: tasks.length,
-                        );
-
-                        if (!canCreate) {
-                          final message = switch (taskLimit.mode) {
-                            QuotaMode.disabled =>
-                              'Este recurso não está disponível no seu plano.',
-                            QuotaMode.limited =>
-                              'Você atingiu o limite de ${taskLimit.maximum} tarefas do seu plano.',
-                            QuotaMode.unlimited =>
-                              'Você não possui limite de tarefas.',
-                            QuotaMode.notConfigured =>
-                              'O limite deste recurso ainda não está configurado.',
-                          };
-
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(
-                              context,
-                            ).showSnackBar(SnackBar(content: Text(message)));
-                          }
-
-                          return;
-                        }
-
-                        try {
-                          await ref
-                              .read(tasksRepositoryProvider)
-                              .addTask(title, selectedPriority);
-                        } on PlanQuotaExceeded catch (error) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(error.toString())),
-                            );
-                          }
-                          return;
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Não foi possível salvar a tarefa. Tente novamente.',
-                                ),
-                              ),
-                            );
-                          }
-                          return;
-                        }
-
-                        _schedulePendingTaskSync();
-
-                        if (context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                      child: const Text(
-                        "Adicionar à Rotina",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: const BorderSide(
+                            color: Colors.purpleAccent,
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                    const Text(
+                      "Nível de Prioridade",
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        _buildPriorityChip(
+                          label: 'Baixa',
+                          value: 'low',
+                          color: Colors.blueAccent,
+                          selectedValue: selectedPriority,
+                          onSelected: (val) =>
+                              setModalState(() => selectedPriority = val),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildPriorityChip(
+                          label: 'Média',
+                          value: 'medium',
+                          color: Colors.amberAccent,
+                          selectedValue: selectedPriority,
+                          onSelected: (val) =>
+                              setModalState(() => selectedPriority = val),
+                        ),
+                        const SizedBox(width: 12),
+                        _buildPriorityChip(
+                          label: 'Alta',
+                          value: 'high',
+                          color: Colors.redAccent,
+                          selectedValue: selectedPriority,
+                          onSelected: (val) =>
+                              setModalState(() => selectedPriority = val),
+                        ),
+                      ],
+                    ),
+                    if (local)
+                      TextButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                FocusScope.of(context).unfocus();
+                                final today = DateTime.now();
+                                final initial = date ?? today;
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: initial,
+                                  firstDate: DateTime(
+                                    initial.year < 1900 ? initial.year : 1900,
+                                  ),
+                                  lastDate: DateTime(
+                                    initial.year > 2200 ? initial.year : 2200,
+                                    12,
+                                    31,
+                                  ),
+                                );
+                                if (picked != null && context.mounted) {
+                                  setModalState(() => date = picked);
+                                }
+                              },
+                        icon: const Icon(Icons.calendar_today_outlined),
+                        label: Text(
+                          'Data da tarefa: ${MaterialLocalizations.of(context).formatCompactDate(date ?? DateTime.now())}',
+                        ),
+                      ),
+                    const SizedBox(height: 24),
+                    if (formError case final message?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            message,
+                            style: const TextStyle(color: Colors.redAccent),
+                          ),
+                        ),
+                      ),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.purpleAccent,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                if (saving) return;
+                                FocusManager.instance.primaryFocus?.unfocus();
+
+                                final title = inputTitle.trim();
+
+                                if (title.isEmpty) {
+                                  showError('Informe o título da tarefa.');
+                                  return;
+                                }
+
+                                if (task != null) {
+                                  startSaving();
+                                  try {
+                                    await ref
+                                        .read(tasksRepositoryProvider)
+                                        .editLocalTask(
+                                          task.id,
+                                          title: title,
+                                          priority: selectedPriority,
+                                          date: date!,
+                                        );
+                                    if (context.mounted) Navigator.pop(context);
+                                  } catch (_) {
+                                    showError(
+                                      'Não foi possível editar a tarefa. Tente novamente.',
+                                    );
+                                  }
+                                  return;
+                                }
+
+                                final tasksAsync = ref.read(
+                                  tasksStreamProvider,
+                                );
+
+                                if (!tasksAsync.hasValue) {
+                                  showError(
+                                    'Não foi possível verificar suas tarefas agora. Tente novamente.',
+                                  );
+                                  return;
+                                }
+
+                                final tasks = tasksAsync.requireValue;
+
+                                final limits = ref.read(planLimitsProvider);
+                                const quotaService = QuotaService();
+
+                                final taskLimit = limits.limitFor(
+                                  QuotaResource.tasks,
+                                );
+
+                                final canCreate = quotaService.canCreate(
+                                  limit: taskLimit,
+                                  currentCount: tasks.length,
+                                );
+
+                                if (!canCreate) {
+                                  final message = switch (taskLimit.mode) {
+                                    QuotaMode.disabled =>
+                                      'Este recurso não está disponível no seu plano.',
+                                    QuotaMode.limited =>
+                                      'Você atingiu o limite de ${taskLimit.maximum} tarefas do seu plano.',
+                                    QuotaMode.unlimited =>
+                                      'Você não possui limite de tarefas.',
+                                    QuotaMode.notConfigured =>
+                                      'O limite deste recurso ainda não está configurado.',
+                                  };
+
+                                  showError(message);
+                                  return;
+                                }
+
+                                startSaving();
+                                try {
+                                  await ref
+                                      .read(tasksRepositoryProvider)
+                                      .addTask(
+                                        title,
+                                        selectedPriority,
+                                        date: date,
+                                      );
+                                } on PlanQuotaExceeded catch (error) {
+                                  showError(error.toString());
+                                  return;
+                                } catch (_) {
+                                  showError(
+                                    'Não foi possível salvar a tarefa. Tente novamente.',
+                                  );
+                                  return;
+                                }
+
+                                _schedulePendingTaskSync();
+
+                                if (context.mounted) {
+                                  Navigator.pop(context);
+                                }
+                              },
+                        child: Text(
+                          task == null
+                              ? 'Adicionar à Rotina'
+                              : 'Salvar alterações',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -496,6 +576,17 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                   decorationColor: AppColors.textSecondary,
                                 ),
                               ),
+                              if (ref.read(appRuntimeModeProvider) ==
+                                  AppRuntimeMode.localFirst)
+                                Text(
+                                  MaterialLocalizations.of(
+                                    context,
+                                  ).formatCompactDate(task.date),
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 11,
+                                  ),
+                                ),
                               const SizedBox(height: 7),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -522,6 +613,17 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             ],
                           ),
                         ),
+                        if (ref.read(appRuntimeModeProvider) ==
+                            AppRuntimeMode.localFirst)
+                          IconButton(
+                            tooltip: 'Editar tarefa: ${task.title}',
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              color: AppColors.textHint,
+                              size: 21,
+                            ),
+                            onPressed: () => _showTaskDialog(task: task),
+                          ),
                         IconButton(
                           tooltip: 'Excluir tarefa',
                           icon: const Icon(
@@ -547,6 +649,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     final tasksAsync = ref.watch(tasksStreamProvider);
+    final local =
+        ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
 
     return Scaffold(
       backgroundColor: const Color(0xFF070B14),
@@ -556,7 +660,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         foregroundColor: Colors.white,
         elevation: 6,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
-        onPressed: () => _showAddTaskDialog(context, ref),
+        onPressed: _showTaskDialog,
         child: const Icon(Icons.add_rounded, size: 28),
       ),
       body: SafeArea(
@@ -622,6 +726,25 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             completedCount: completedCount,
                             progress: progress,
                           ),
+                          if (local && tasks.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                for (final (filter, label) in const [
+                                  (_TaskFilter.all, 'Todas'),
+                                  (_TaskFilter.pending, 'Pendentes'),
+                                  (_TaskFilter.completed, 'Concluídas'),
+                                ])
+                                  ChoiceChip(
+                                    label: Text(label),
+                                    selected: _filter == filter,
+                                    onSelected: (_) =>
+                                        setState(() => _filter = filter),
+                                  ),
+                              ],
+                            ),
+                          ],
                           if (widget.showFocusShortcut) ...[
                             const SizedBox(height: 14),
                             _FocusCta(
@@ -640,17 +763,25 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       child: _TasksEmptyState(),
                     )
                   else ...[
-                    SliverToBoxAdapter(
-                      child: _TaskSectionHeader(
-                        title: 'PRÓXIMAS AÇÕES',
-                        count: pendingCount,
+                    if (_filter != _TaskFilter.completed) ...[
+                      SliverToBoxAdapter(
+                        child: _TaskSectionHeader(
+                          title: 'PRÓXIMAS AÇÕES',
+                          count: pendingCount,
+                        ),
                       ),
-                    ),
-                    if (pendingTasks.isEmpty)
-                      const SliverToBoxAdapter(child: _NoPendingTasksState())
-                    else
-                      _buildTaskList(pendingTasks),
-                    if (completedTasks.isNotEmpty) ...[
+                      if (pendingTasks.isEmpty)
+                        const SliverToBoxAdapter(child: _NoPendingTasksState())
+                      else
+                        _buildTaskList(pendingTasks),
+                    ],
+                    if (_filter == _TaskFilter.completed &&
+                        completedTasks.isEmpty)
+                      const SliverToBoxAdapter(
+                        child: Center(child: Text('Nenhuma tarefa concluída.')),
+                      ),
+                    if (_filter != _TaskFilter.pending &&
+                        completedTasks.isNotEmpty) ...[
                       SliverToBoxAdapter(
                         child: _TaskSectionHeader(
                           title: 'CONCLUÍDAS',
