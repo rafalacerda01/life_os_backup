@@ -163,7 +163,9 @@ class OfficialTaskAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: return
-        if (action !in setOf(DELIVERY, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
+        val clockChanged = action == Intent.ACTION_TIME_CHANGED || action == Intent.ACTION_TIMEZONE_CHANGED
+        val restore = action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (action != DELIVERY && action != HEALTH_DELIVERY && !clockChanged && !restore) return
         if (Build.VERSION.SDK_INT < 28 || Application.getProcessName() != "$OFFICIAL_PACKAGE:local_candidate_worker") return
         val completion = goAsync()
         val completed = AtomicBoolean(false)
@@ -177,14 +179,23 @@ class OfficialTaskAlarmReceiver : BroadcastReceiver() {
         }, 7, TimeUnit.SECONDS)
         if (!CandidateWork.submit {
             try {
-                val fence = OfficialStartupFence(context)
-                val applied = fence.readyWork { state ->
-                    val alarm = OfficialTaskAlarm(context, fence, state)
-                    if (action == DELIVERY) alarm.deliver(intent) else alarm.restore()
+                fun apply(prefix: String, work: (OfficialStartupFence, OfficialStartupFence.Admission) -> Boolean) {
+                    try {
+                        val fence = OfficialStartupFence(context)
+                        val applied = fence.readyWork { work(fence, it) }
+                        Log.i(STARTUP_LOG, "${prefix}_FINISHED $action effect=$applied")
+                    } catch (error: Exception) {
+                        Log.i(STARTUP_LOG, "${prefix}_DENIED $action ${(error as? StartupDenied)?.code ?: "STORAGE_UNAVAILABLE"}")
+                    }
                 }
-                Log.i(STARTUP_LOG, "CALLBACK_FINISHED $action effect=$applied")
-            } catch (error: Exception) {
-                Log.i(STARTUP_LOG, "CALLBACK_DENIED $action ${(error as? StartupDenied)?.code ?: "STORAGE_UNAVAILABLE"}")
+                if (action == DELIVERY || restore) apply("CALLBACK") { fence, state ->
+                    val alarm = OfficialTaskAlarm(context, fence, state)
+                    if (restore) alarm.restore() else alarm.deliver(intent)
+                }
+                if (action == HEALTH_DELIVERY || restore || clockChanged) apply("HEALTH_CALLBACK") { fence, state ->
+                    val alarm = OfficialHealthAlarm(context, fence, state)
+                    if (action == HEALTH_DELIVERY) alarm.deliver(intent) else alarm.restore(clockChanged)
+                }
             } finally {
                 if (completed.compareAndSet(false, true)) { timeout.cancel(false); completion.finish() }
             }

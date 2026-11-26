@@ -146,6 +146,14 @@ private object CandidateSession {
                                 admission = fence.attest(previous, call.argument<String>("uid") ?: throw StartupDenied("IDENTITY_MISSING"),
                                     call.argument<String>("namespace") ?: throw StartupDenied("IDENTITY_MISSING"))
                                 attested = true
+                                try {
+                                    fence.readyWork { state ->
+                                        if (state != admission) throw StartupDenied("STALE_SESSION")
+                                        OfficialHealthAlarm(context, fence, state).restore(false)
+                                    }
+                                } catch (error: Exception) {
+                                    Log.i(STARTUP_LOG, "HEALTH_RESTORE_DENIED ${(error as? StartupDenied)?.code ?: "STORAGE_UNAVAILABLE"}")
+                                }
                                 Log.i(STARTUP_LOG, "DART_SESSION_READY epoch=${admission!!.epoch}")
                                 true
                             }
@@ -161,6 +169,29 @@ private object CandidateSession {
                                             reminder.cancel()
                                             null
                                         }
+                                    }
+                                }
+                            }
+                            "healthReminderStatus", "scheduleHealthReminder", "cancelHealthReminder" -> {
+                                if (!attested) throw StartupDenied("DART_IDENTITY_UNATTESTED")
+                                fence.readyWork { state ->
+                                    if (state != admission) throw StartupDenied("STALE_SESSION")
+                                    val epoch = when (val value = call.argument<Any>("epoch")) {
+                                        is Int -> value.toLong()
+                                        is Long -> value
+                                        else -> null
+                                    }
+                                    if (epoch != state.epoch || call.argument<String>("namespace") != state.namespace) {
+                                        throw StartupDenied("HEALTH_REMINDER_IDENTITY_MISMATCH")
+                                    }
+                                    val id = call.argument<String>("id") ?: throw StartupDenied("HEALTH_REMINDER_ID_INVALID")
+                                    val reminder = OfficialHealthAlarm(context, fence, state)
+                                    when (call.method) {
+                                        "healthReminderStatus" -> reminder.status(id)
+                                        "scheduleHealthReminder" -> reminder.schedule(id,
+                                            call.argument<Int>("minute") ?: throw StartupDenied("HEALTH_REMINDER_TIME_INVALID"),
+                                            call.argument<Long>("expires"))
+                                        else -> { reminder.cancel(id); null }
                                     }
                                 }
                             }
