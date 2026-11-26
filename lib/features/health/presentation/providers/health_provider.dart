@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
 
 import 'package:life_os/core/services/firebase_auth_provider.dart';
 import 'package:life_os/core/database/local_account_session.dart';
@@ -33,7 +34,11 @@ DateTime nextHealthDayBoundary(DateTime now) {
 final healthRepositoryProvider = Provider<HealthRepository>((ref) {
   final db = ref.watch(databaseProvider);
   if (db.isLocalOnly) {
-    return HealthRepository.local(db, now: ref.watch(healthDayClockProvider));
+    return HealthRepository.local(
+      db,
+      now: ref.watch(healthDayClockProvider),
+      reminder: ref.watch(localMedicationReminderProvider),
+    );
   }
 
   final local = ref.watch(emulatorAccountRuntimeProvider) != null;

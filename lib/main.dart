@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/core/database/local_device_session.dart';
 import 'package:life_os/core/database/local_installation_storage_inspector.dart';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'package:life_os/features/tasks/data/services/local_task_reminder.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -45,6 +46,7 @@ Future<void> _start() async {
         documentsDirectory: getApplicationDocumentsDirectory,
         supportDirectory: getApplicationSupportDirectory,
         allowOfficialStartupCoordinator: true,
+        allowOfficialNotificationPermissionHistory: uid != null,
       ),
       expectedInstallationId: uid as String?,
     );
@@ -62,6 +64,10 @@ Future<void> _start() async {
       LocalFirstDevelopmentApp(
         session: session,
         taskReminder: const _NativeTaskReminder(),
+        medicationReminder: _NativeMedicationReminder(
+          identity.namespace,
+          epoch,
+        ),
       ),
     );
   } catch (_) {
@@ -97,6 +103,50 @@ class _NativeTaskReminder implements TaskReminder {
 
   @override
   Future<void> remove() => _host.invokeMethod<void>('cancelReminder');
+}
+
+class _NativeMedicationReminder implements MedicationReminder {
+  const _NativeMedicationReminder(this.namespace, this.epoch);
+
+  final String namespace;
+  final int epoch;
+
+  Map<String, Object> _arguments(String id) => {
+    'id': id,
+    'namespace': namespace,
+    'epoch': epoch,
+  };
+
+  @override
+  Future<MedicationReminderStatus> status(String id) async {
+    final value = (await _host.invokeMapMethod<String, Object?>(
+      'healthReminderStatus',
+      _arguments(id),
+    ))!;
+    return (
+      minuteOfDay: value['minute'] as int?,
+      armed: value['armed'] as bool,
+      allowed: value['allowed'] as bool,
+      exact: value['exact'] as bool,
+    );
+  }
+
+  @override
+  Future<bool> requestPermission() async =>
+      (await Permission.notification.request()).isGranted;
+
+  @override
+  Future<bool> schedule(String id, int minuteOfDay, DateTime? end) async =>
+      await _host.invokeMethod<bool>('scheduleHealthReminder', {
+        ..._arguments(id),
+        'minute': minuteOfDay,
+        'expires': end?.millisecondsSinceEpoch,
+      }) ==
+      true;
+
+  @override
+  Future<void> cancel(String id) =>
+      _host.invokeMethod<void>('cancelHealthReminder', _arguments(id));
 }
 
 class _StartupMessage extends StatelessWidget {

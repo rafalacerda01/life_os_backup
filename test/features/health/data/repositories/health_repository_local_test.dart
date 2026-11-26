@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import 'package:life_os/core/services/firebase_auth_provider.dart';
 import 'package:life_os/core/services/sync_manager_provider.dart';
 import 'package:life_os/core/services/water_v2_provider.dart';
 import 'package:life_os/features/health/data/repositories/health_repository.dart';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'package:life_os/features/health/presentation/cycle/cycle_reminder_preferences.dart';
 import 'package:life_os/features/health/presentation/health_screen.dart';
 import 'package:life_os/features/health/presentation/providers/health_provider.dart';
@@ -204,6 +207,77 @@ void main() {
     },
   );
 
+  test(
+    'local scheduling requires explicit permission and a current medication',
+    () async {
+      final alarm = _MedicationAlarm();
+      repository = HealthRepository.local(db, now: () => now, reminder: alarm);
+      await repository.addMedication('Synthetic medicine', now, 2);
+      final medication = (await db.select(db.medications).get()).single;
+      expect(alarm.scheduled, isEmpty);
+      alarm.allowed = false;
+      expect(
+        await repository.scheduleLocalMedicationReminder(
+          medication.firestoreId,
+          480,
+        ),
+        false,
+      );
+      expect(alarm.scheduled, isEmpty);
+      alarm.allowed = true;
+      await expectLater(
+        repository.scheduleLocalMedicationReminder('other', 480),
+        throwsStateError,
+      );
+      expect(
+        await repository.scheduleLocalMedicationReminder(
+          medication.firestoreId,
+          480,
+        ),
+        true,
+      );
+      expect(alarm.scheduled, [
+        (medication.firestoreId, 480, DateTime(2026, 11, 20, 12)),
+      ]);
+      expect(await db.select(db.syncQueueTable).get(), isEmpty);
+    },
+  );
+
+  test(
+    'deletion serializes with scheduling and rolls back on cancellation failure',
+    () async {
+      final alarm = _MedicationAlarm();
+      repository = HealthRepository.local(db, now: () => now, reminder: alarm);
+      await repository.addMedication('Synthetic medicine', now, null);
+      final medication = (await db.select(db.medications).get()).single;
+      final id = medication.firestoreId;
+      await repository.deleteMedication('different', medication.id);
+      expect(alarm.cancelled, isEmpty);
+      alarm.scheduler = Completer<void>();
+      final scheduling = repository.scheduleLocalMedicationReminder(id, 480);
+      await alarm.schedulerEntered.future;
+      alarm.failCancel = true;
+      final deletion = expectLater(
+        repository.deleteMedication(id, medication.id),
+        throwsStateError,
+      );
+      alarm.scheduler!.complete();
+      expect(await scheduling, true);
+      await deletion;
+      expect((await db.select(db.medications).get()).single, medication);
+      expect(alarm.cancelled, isEmpty);
+      alarm.failCancel = false;
+      await repository.deleteMedication(id, medication.id);
+      expect(alarm.cancelled, [id]);
+      expect(await db.select(db.medications).get(), isEmpty);
+      await expectLater(
+        repository.scheduleLocalMedicationReminder(id, 480),
+        throwsStateError,
+      );
+      expect(await db.select(db.syncQueueTable).get(), isEmpty);
+    },
+  );
+
   test('detached session cannot write any daily health data', () async {
     String? current = uid;
     db.localMutations.bindSessionReader(() => current);
@@ -229,4 +303,34 @@ void main() {
     expect((await db.select(db.healthEntries).get()).single, before);
     expect(await db.select(db.waterV2Preferences).get(), isEmpty);
   });
+}
+
+class _MedicationAlarm implements MedicationReminder {
+  bool allowed = true;
+  bool failCancel = false;
+  Completer<void>? scheduler;
+  final schedulerEntered = Completer<void>();
+  final scheduled = <(String, int, DateTime?)>[];
+  final cancelled = <String>[];
+
+  @override
+  Future<bool> requestPermission() async => allowed;
+
+  @override
+  Future<MedicationReminderStatus> status(String id) async =>
+      (minuteOfDay: null, armed: false, allowed: allowed, exact: false);
+
+  @override
+  Future<bool> schedule(String id, int minute, DateTime? end) async {
+    if (!schedulerEntered.isCompleted) schedulerEntered.complete();
+    await scheduler?.future;
+    scheduled.add((id, minute, end));
+    return true;
+  }
+
+  @override
+  Future<void> cancel(String id) async {
+    if (failCancel) throw StateError('CANCEL_FAILED');
+    cancelled.add(id);
+  }
 }

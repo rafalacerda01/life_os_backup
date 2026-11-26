@@ -1,4 +1,5 @@
 import 'package:life_os/core/database/local_account_session.dart';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'package:life_os/core/services/generational_read_policy.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -70,6 +71,7 @@ class HealthRepository {
   final DateTime Function() _now;
   final Future<void> Function()? _beforeCycleSyncEnqueue;
   final MedicationReminderLifecycle? _medicationLifecycle;
+  final MedicationReminder? _localReminder;
 
   final WaterV2Controller? _water;
   final Uuid _uuid = const Uuid();
@@ -116,20 +118,24 @@ class HealthRepository {
     this.sessionLease,
     this.medicationsOnly,
     this.nativeRemindersEnabled,
-  );
+  ) : _localReminder = null;
 
-  HealthRepository.local(this._db, {DateTime Function()? now})
-    : _remoteNotificationService = null,
-      _remoteFirestore = null,
-      _remoteAuth = null,
-      _remoteSyncManager = null,
-      _now = now ?? DateTime.now,
-      _beforeCycleSyncEnqueue = null,
-      _medicationLifecycle = null,
-      _water = null,
-      sessionLease = null,
-      medicationsOnly = false,
-      nativeRemindersEnabled = false {
+  HealthRepository.local(
+    this._db, {
+    DateTime Function()? now,
+    MedicationReminder? reminder,
+  }) : _remoteNotificationService = null,
+       _remoteFirestore = null,
+       _remoteAuth = null,
+       _remoteSyncManager = null,
+       _now = now ?? DateTime.now,
+       _beforeCycleSyncEnqueue = null,
+       _medicationLifecycle = null,
+       _localReminder = reminder,
+       _water = null,
+       sessionLease = null,
+       medicationsOnly = false,
+       nativeRemindersEnabled = false {
     if (!_db.isLocalOnly)
       throw ArgumentError('LOCAL_PROFILE_SYNC_POLICY_REQUIRED');
   }
@@ -657,6 +663,36 @@ class HealthRepository {
     }
   }
 
+  Future<bool> scheduleLocalMedicationReminder(
+    String id,
+    int minuteOfDay,
+  ) async {
+    final reminder =
+        _localReminder ??
+        (throw StateError('LOCAL_MEDICATION_REMINDER_UNAVAILABLE'));
+    if (minuteOfDay < 0 || minuteOfDay > 1439)
+      throw ArgumentError.value(minuteOfDay);
+    final ticket = _db.localMutations.capture(expectedUid: _db.identity!.uid);
+    if (!await reminder.requestPermission()) return false;
+    return _db.localMutations.run(
+      () => _db.transaction(() async {
+        final medication = await (_db.select(
+          _db.medications,
+        )..where((row) => row.firestoreId.equals(id))).getSingleOrNull();
+        final now = _now();
+        if (medication == null ||
+            medication.startDate.isAfter(now) ||
+            medication.endDate?.isAfter(now) == false) {
+          throw StateError('LOCAL_MEDICATION_NOT_ACTIVE');
+        }
+        _db.localMutations.validateCurrentLease();
+        return reminder.schedule(id, minuteOfDay, medication.endDate);
+      }),
+      ticket: ticket,
+      waitForReopen: false,
+    );
+  }
+
   Future<void> deleteMedication(String docId, int localId) async {
     final userId = _getUserId();
 
@@ -676,7 +712,11 @@ class HealthRepository {
                     : id;
               }))
               .go();
-      if (_db.isLocalOnly && deleted == 0) return;
+      if (_db.isLocalOnly) {
+        if (deleted == 0) return;
+        // A failed cancellation must roll back deletion to avoid an orphaned alarm.
+        await _localReminder?.cancel(cleanDocId);
+      }
 
       await (_db.delete(
         _db.notificationsTable,

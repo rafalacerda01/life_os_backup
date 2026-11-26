@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'dart:async';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
@@ -18,6 +19,7 @@ import 'package:life_os/features/health/data/repositories/health_repository.dart
 import 'package:life_os/features/health/presentation/cycle/cycle_daily_pill_control.dart';
 import 'package:life_os/features/health/presentation/cycle/cycle_reminder_preferences.dart';
 import 'package:life_os/features/health/presentation/providers/health_provider.dart';
+import 'package:life_os/features/health/presentation/local_medication_reminder_dialog.dart';
 
 typedef MedicationAdder =
     Future<void> Function(String name, DateTime startDate, int? durationDays);
@@ -1070,6 +1072,15 @@ class HealthScreen extends ConsumerWidget {
                     _MedicationCard(
                       key: ValueKey(medications[index].id),
                       medication: medications[index],
+                      onReminder:
+                          ref.watch(localMedicationReminderProvider) == null
+                          ? null
+                          : () => showDialog<void>(
+                              context: context,
+                              builder: (_) => LocalMedicationReminderDialog(
+                                medication: medications[index],
+                              ),
+                            ),
                       onDelete: () {
                         final medication = medications[index];
 
@@ -2413,11 +2424,13 @@ class CycleHealthDetails extends ConsumerWidget {
 
 class _MedicationCard extends StatelessWidget {
   final dynamic medication;
+  final VoidCallback? onReminder;
   final VoidCallback onDelete;
 
   const _MedicationCard({
     super.key,
     required this.medication,
+    this.onReminder,
     required this.onDelete,
   });
 
@@ -2546,6 +2559,16 @@ class _MedicationCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onReminder != null)
+            IconButton(
+              icon: const Icon(
+                Icons.notifications_outlined,
+                color: _medicationColor,
+                size: 20,
+              ),
+              onPressed: onReminder,
+              tooltip: 'Lembrete de medicamento',
+            ),
           IconButton(
             icon: const Icon(
               Icons.delete_outline_rounded,

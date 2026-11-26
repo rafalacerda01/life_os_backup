@@ -75,6 +75,44 @@ void main() {
     },
   );
   test(
+    'only an admitted profile accepts the notification denial flag',
+    () async {
+      const denial = '''<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="sp_permission_handler_permission_was_denied_before" value="true" />
+</map>
+''';
+      final admitted = LocalInstallationStorageInspector(
+        documentsDirectory: () async => documents,
+        supportDirectory: () async => support,
+        allowOfficialStartupCoordinator: true,
+        allowOfficialNotificationPermissionHistory: true,
+      );
+      final prefs = await Directory('${root.path}/shared_prefs').create();
+      final file = await File(
+        '${prefs.path}/android.permission.POST_NOTIFICATIONS.xml',
+      ).writeAsString(denial);
+      await expectLater(
+        inspector.assertNoUnqualifiedSecondaryStores(),
+        throwsStateError,
+      );
+      await admitted.assertNoUnqualifiedSecondaryStores();
+      await expectLater(admitted.assertFreshDirectories(), throwsStateError);
+      expect(await file.readAsString(), denial);
+
+      final foreign = denial.replaceFirst(
+        '</map>',
+        '<string name="account">legacy</string></map>',
+      );
+      await file.writeAsString(foreign);
+      await expectLater(
+        admitted.assertNoUnqualifiedSecondaryStores(),
+        throwsStateError,
+      );
+      expect(await file.readAsString(), foreign);
+    },
+  );
+  test(
     'known crypto metadata still cannot be treated as a fresh install',
     () async {
       final prefs = await Directory('${root.path}/shared_prefs').create();

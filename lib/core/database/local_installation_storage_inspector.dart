@@ -16,12 +16,14 @@ class LocalInstallationStorageInspector {
     this.allowInstallationReminders = false,
     this.allowAndroidProfileVerifierCache = false,
     this.allowOfficialStartupCoordinator = false,
+    this.allowOfficialNotificationPermissionHistory = false,
   });
   final Future<Directory> Function() documentsDirectory;
   final Future<Directory> Function() supportDirectory;
   final bool allowInstallationReminders;
   final bool allowAndroidProfileVerifierCache;
   final bool allowOfficialStartupCoordinator;
+  final bool allowOfficialNotificationPermissionHistory;
   Never _blocked() => throw StateError('LOCAL_PROFILE_MIGRATION_REQUIRED');
 
   Future<void> assertNoUnqualifiedSecondaryStores() async {
@@ -75,10 +77,14 @@ class LocalInstallationStorageInspector {
               'notification_plugin_cache.xml',
               'scheduled_notifications.xml',
             }.contains(name);
-        if (entry is! File ||
-            (!knownReminderPreference && !qualifiedNames.contains(name))) {
-          _blocked();
+        if (entry is! File) _blocked();
+        if (knownReminderPreference || qualifiedNames.contains(name)) continue;
+        if (allowOfficialNotificationPermissionHistory &&
+            name == 'android.permission.POST_NOTIFICATIONS.xml' &&
+            await _isNotificationPermissionHistory(entry)) {
+          continue;
         }
+        _blocked();
       }
     }
     final databases = Directory(p.join(dataRoot.path, 'databases'));
@@ -141,6 +147,18 @@ class LocalInstallationStorageInspector {
       'startup.json' => length > 0 && length <= 1024,
       _ => false,
     };
+  }
+
+  // permission_handler_android writes this single flag after a denial.
+  // It is qualified only for an existing, natively admitted installation.
+  Future<bool> _isNotificationPermissionHistory(File file) async {
+    final length = await file.length();
+    if (length < 60 || length > 256) return false;
+    final text = await file.readAsString();
+    return RegExp(
+      r"""^<\?xml version=['"]1\.0['"] encoding=['"]utf-8['"] standalone=['"]yes['"]\s*\?>\s*"""
+      r'<map>\s*<boolean name="sp_permission_handler_permission_was_denied_before" value="true"\s*/>\s*</map>\s*$',
+    ).hasMatch(text);
   }
 
   // AndroidX ProfileVerifier 1.4 writes two big-endian ints and two longs.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -114,9 +115,11 @@ class LocalFirstDevelopmentApp extends StatefulWidget {
   const LocalFirstDevelopmentApp({
     required this.session,
     this.taskReminder,
+    this.medicationReminder,
     super.key,
   });
   final TaskReminder? taskReminder;
+  final MedicationReminder? medicationReminder;
   final LocalDeviceSession session;
   @override
   State<LocalFirstDevelopmentApp> createState() =>
@@ -143,6 +146,9 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
     overrides: [
       databaseProvider.overrideWithValue(widget.session.requirePrepared()),
       appRuntimeModeProvider.overrideWithValue(AppRuntimeMode.localFirst),
+      localMedicationReminderProvider.overrideWithValue(
+        widget.medicationReminder,
+      ),
       localTaskReminderProvider.overrideWithValue(
         widget.taskReminder ?? _taskReminder,
       ),
