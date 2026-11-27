@@ -117,8 +117,8 @@ void main() {
       ]);
       try {
         for (final db in profiles) {
-          expect(db.schemaVersion, 12);
-          expect(db.allTables, hasLength(19));
+          expect(db.schemaVersion, 13);
+          expect(db.allTables, hasLength(22));
           expect(
             (await db.select(db.taskTable).get()).single.title,
             'Tarefa anterior',
@@ -137,7 +137,7 @@ void main() {
       }
       final file = identity.fileIn(directory);
       expect(DatabaseEncryptionBootstrap.hasPlaintextHeader(file), false);
-      expect(inspect((db) => db.userVersion), 12);
+      expect(inspect((db) => db.userVersion), 13);
       expect(
         inspect(
           (db) => db.select('PRAGMA integrity_check').single.values.single,
@@ -146,7 +146,7 @@ void main() {
       );
       final journal =
           jsonDecode(storage.values[journalKey]!) as Map<String, dynamic>;
-      expect(journal['schema'], 12);
+      expect(journal['schema'], 13);
       expect(journal['phase'], 'READY');
       expect(journal['nonce'], nonce);
       expect(storage.values[identity.keyAlias], key);
@@ -156,13 +156,85 @@ void main() {
     },
   );
 
+  test(
+    'encrypted v12 upgrade retains priced receipt boundary, queue and the last review',
+    () async {
+      await seedV11();
+      final key = storage.values[identity.keyAlias]!;
+      final file = identity.fileIn(directory);
+      final raw = sql.sqlite3.open(file.path);
+      try {
+        DatabaseEncryptionBootstrap.configureEncryptedConnection(raw, key);
+        raw.execute('''
+        CREATE TABLE market_purchases (id INTEGER PRIMARY KEY AUTOINCREMENT, purchased_at INTEGER NOT NULL,
+          total_cents INTEGER NOT NULL, finance_transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL);
+        CREATE TABLE market_items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+          quantity INTEGER NOT NULL, checked INTEGER NOT NULL DEFAULT 0, purchase_id INTEGER REFERENCES market_purchases(id));
+        INSERT INTO transactions (id, title, amount, type, category, date) VALUES (41, 'Compra sintética', 4.75, 'expense', 'Alimentação', 1795700000);
+        INSERT INTO market_purchases VALUES (51, 1795700000, 475, 41);
+        INSERT INTO market_items VALUES (61, 'Arquivado', 1, 1, 51), (62, 'Pendente', 2, 0, NULL);
+        INSERT INTO subjects VALUES ('stage31-subject-v12', 'Disciplina sintética', 0, 0, 0.0, 0, NULL);
+        INSERT INTO flashcards VALUES ('stage31-card-v12', 'stage31-subject-v12', 'Pergunta', 'Resposta', 1795700000000);
+        PRAGMA user_version = 12;
+      ''');
+      } finally {
+        raw.dispose();
+      }
+      final journal =
+          jsonDecode(storage.values[journalKey]!) as Map<String, dynamic>;
+      storage.values[journalKey] = jsonEncode(journal..['schema'] = 12);
+      final factoryLocal = factory(DatabaseSyncPolicy.localOnly);
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final db = await factoryLocal.open(identity);
+        try {
+          final purchase = await db.select(db.marketPurchases).getSingle();
+          expect(
+            (purchase.id, purchase.financeTransactionId, purchase.totalCents),
+            (51, 41, 475),
+          );
+          final items = await db.select(db.marketItems).get();
+          expect(
+            items.map(
+              (item) => (
+                item.id,
+                item.purchaseId,
+                item.listId,
+                item.unitPriceCents,
+                item.position,
+              ),
+            ),
+            containsAll([(61, 51, null, null, 61), (62, null, null, null, 62)]),
+          );
+          final review = await db.select(db.studyReviewEvents).getSingle();
+          expect(
+            (review.cardId, review.reviewedAt),
+            ('stage31-card-v12', 1795700000000),
+          );
+          expect(
+            (await db.select(db.syncQueueTable).getSingle()).docId,
+            'retained-task',
+          );
+          expect(
+            await db.customSelect('PRAGMA foreign_key_check').get(),
+            isEmpty,
+          );
+        } finally {
+          await db.closeDatabase();
+        }
+      }
+      expect(storage.values[identity.keyAlias], key);
+      expect(DatabaseEncryptionBootstrap.hasPlaintextHeader(file), false);
+      expect(inspect((db) => db.userVersion), 13);
+    },
+  );
+
   test('reopen finalizes the journal after a committed upgrade', () async {
     await seedV11();
     final previousJournal = storage.values[journalKey];
     final local = factory(DatabaseSyncPolicy.localOnly);
     storage.discardWrites = true;
     await expectLater(local.open(identity), throwsA(isA<StateError>()));
-    expect(inspect((db) => db.userVersion), 12);
+    expect(inspect((db) => db.userVersion), 13);
     expect(storage.values[journalKey], previousJournal);
     final committed = await identity.fileIn(directory).readAsBytes();
     storage.discardWrites = false;
@@ -177,7 +249,7 @@ void main() {
       await reopened.closeDatabase();
     }
     expect(await identity.fileIn(directory).readAsBytes(), committed);
-    expect(jsonDecode(storage.values[journalKey]!)['schema'], 12);
+    expect(jsonDecode(storage.values[journalKey]!)['schema'], 13);
   });
 
   test(

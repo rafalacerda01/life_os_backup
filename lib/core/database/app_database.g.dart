@@ -7968,6 +7968,197 @@ class MarketPurchasesCompanion extends UpdateCompanion<MarketPurchase> {
   }
 }
 
+class $MarketListsTable extends MarketLists
+    with TableInfo<$MarketListsTable, MarketList> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MarketListsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 120,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'market_lists';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MarketList> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MarketList map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MarketList(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+    );
+  }
+
+  @override
+  $MarketListsTable createAlias(String alias) {
+    return $MarketListsTable(attachedDatabase, alias);
+  }
+}
+
+class MarketList extends DataClass implements Insertable<MarketList> {
+  final int id;
+  final String name;
+  const MarketList({required this.id, required this.name});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    return map;
+  }
+
+  MarketListsCompanion toCompanion(bool nullToAbsent) {
+    return MarketListsCompanion(id: Value(id), name: Value(name));
+  }
+
+  factory MarketList.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MarketList(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+    };
+  }
+
+  MarketList copyWith({int? id, String? name}) =>
+      MarketList(id: id ?? this.id, name: name ?? this.name);
+  MarketList copyWithCompanion(MarketListsCompanion data) {
+    return MarketList(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MarketList(')
+          ..write('id: $id, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MarketList && other.id == this.id && other.name == this.name);
+}
+
+class MarketListsCompanion extends UpdateCompanion<MarketList> {
+  final Value<int> id;
+  final Value<String> name;
+  const MarketListsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+  });
+  MarketListsCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+  }) : name = Value(name);
+  static Insertable<MarketList> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+    });
+  }
+
+  MarketListsCompanion copyWith({Value<int>? id, Value<String>? name}) {
+    return MarketListsCompanion(id: id ?? this.id, name: name ?? this.name);
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MarketListsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $MarketItemsTable extends MarketItems
     with TableInfo<$MarketItemsTable, MarketItem> {
   @override
@@ -8026,6 +8217,41 @@ class $MarketItemsTable extends MarketItems
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _listIdMeta = const VerificationMeta('listId');
+  @override
+  late final GeneratedColumn<int> listId = GeneratedColumn<int>(
+    'list_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES market_lists (id)',
+    ),
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _unitPriceCentsMeta = const VerificationMeta(
+    'unitPriceCents',
+  );
+  @override
+  late final GeneratedColumn<int> unitPriceCents = GeneratedColumn<int>(
+    'unit_price_cents',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _purchaseIdMeta = const VerificationMeta(
     'purchaseId',
   );
@@ -8046,6 +8272,9 @@ class $MarketItemsTable extends MarketItems
     name,
     quantity,
     checked,
+    listId,
+    position,
+    unitPriceCents,
     purchaseId,
   ];
   @override
@@ -8085,6 +8314,27 @@ class $MarketItemsTable extends MarketItems
         checked.isAcceptableOrUnknown(data['checked']!, _checkedMeta),
       );
     }
+    if (data.containsKey('list_id')) {
+      context.handle(
+        _listIdMeta,
+        listId.isAcceptableOrUnknown(data['list_id']!, _listIdMeta),
+      );
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('unit_price_cents')) {
+      context.handle(
+        _unitPriceCentsMeta,
+        unitPriceCents.isAcceptableOrUnknown(
+          data['unit_price_cents']!,
+          _unitPriceCentsMeta,
+        ),
+      );
+    }
     if (data.containsKey('purchase_id')) {
       context.handle(
         _purchaseIdMeta,
@@ -8116,6 +8366,18 @@ class $MarketItemsTable extends MarketItems
         DriftSqlType.bool,
         data['${effectivePrefix}checked'],
       )!,
+      listId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}list_id'],
+      ),
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      unitPriceCents: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unit_price_cents'],
+      ),
       purchaseId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}purchase_id'],
@@ -8134,12 +8396,18 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
   final String name;
   final int quantity;
   final bool checked;
+  final int? listId;
+  final int position;
+  final int? unitPriceCents;
   final int? purchaseId;
   const MarketItem({
     required this.id,
     required this.name,
     required this.quantity,
     required this.checked,
+    this.listId,
+    required this.position,
+    this.unitPriceCents,
     this.purchaseId,
   });
   @override
@@ -8149,6 +8417,13 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
     map['name'] = Variable<String>(name);
     map['quantity'] = Variable<int>(quantity);
     map['checked'] = Variable<bool>(checked);
+    if (!nullToAbsent || listId != null) {
+      map['list_id'] = Variable<int>(listId);
+    }
+    map['position'] = Variable<int>(position);
+    if (!nullToAbsent || unitPriceCents != null) {
+      map['unit_price_cents'] = Variable<int>(unitPriceCents);
+    }
     if (!nullToAbsent || purchaseId != null) {
       map['purchase_id'] = Variable<int>(purchaseId);
     }
@@ -8161,6 +8436,13 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
       name: Value(name),
       quantity: Value(quantity),
       checked: Value(checked),
+      listId: listId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listId),
+      position: Value(position),
+      unitPriceCents: unitPriceCents == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unitPriceCents),
       purchaseId: purchaseId == null && nullToAbsent
           ? const Value.absent()
           : Value(purchaseId),
@@ -8177,6 +8459,9 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
       name: serializer.fromJson<String>(json['name']),
       quantity: serializer.fromJson<int>(json['quantity']),
       checked: serializer.fromJson<bool>(json['checked']),
+      listId: serializer.fromJson<int?>(json['listId']),
+      position: serializer.fromJson<int>(json['position']),
+      unitPriceCents: serializer.fromJson<int?>(json['unitPriceCents']),
       purchaseId: serializer.fromJson<int?>(json['purchaseId']),
     );
   }
@@ -8188,6 +8473,9 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
       'name': serializer.toJson<String>(name),
       'quantity': serializer.toJson<int>(quantity),
       'checked': serializer.toJson<bool>(checked),
+      'listId': serializer.toJson<int?>(listId),
+      'position': serializer.toJson<int>(position),
+      'unitPriceCents': serializer.toJson<int?>(unitPriceCents),
       'purchaseId': serializer.toJson<int?>(purchaseId),
     };
   }
@@ -8197,12 +8485,20 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
     String? name,
     int? quantity,
     bool? checked,
+    Value<int?> listId = const Value.absent(),
+    int? position,
+    Value<int?> unitPriceCents = const Value.absent(),
     Value<int?> purchaseId = const Value.absent(),
   }) => MarketItem(
     id: id ?? this.id,
     name: name ?? this.name,
     quantity: quantity ?? this.quantity,
     checked: checked ?? this.checked,
+    listId: listId.present ? listId.value : this.listId,
+    position: position ?? this.position,
+    unitPriceCents: unitPriceCents.present
+        ? unitPriceCents.value
+        : this.unitPriceCents,
     purchaseId: purchaseId.present ? purchaseId.value : this.purchaseId,
   );
   MarketItem copyWithCompanion(MarketItemsCompanion data) {
@@ -8211,6 +8507,11 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
       name: data.name.present ? data.name.value : this.name,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
       checked: data.checked.present ? data.checked.value : this.checked,
+      listId: data.listId.present ? data.listId.value : this.listId,
+      position: data.position.present ? data.position.value : this.position,
+      unitPriceCents: data.unitPriceCents.present
+          ? data.unitPriceCents.value
+          : this.unitPriceCents,
       purchaseId: data.purchaseId.present
           ? data.purchaseId.value
           : this.purchaseId,
@@ -8224,13 +8525,25 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
           ..write('name: $name, ')
           ..write('quantity: $quantity, ')
           ..write('checked: $checked, ')
+          ..write('listId: $listId, ')
+          ..write('position: $position, ')
+          ..write('unitPriceCents: $unitPriceCents, ')
           ..write('purchaseId: $purchaseId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, quantity, checked, purchaseId);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    quantity,
+    checked,
+    listId,
+    position,
+    unitPriceCents,
+    purchaseId,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -8239,6 +8552,9 @@ class MarketItem extends DataClass implements Insertable<MarketItem> {
           other.name == this.name &&
           other.quantity == this.quantity &&
           other.checked == this.checked &&
+          other.listId == this.listId &&
+          other.position == this.position &&
+          other.unitPriceCents == this.unitPriceCents &&
           other.purchaseId == this.purchaseId);
 }
 
@@ -8247,12 +8563,18 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
   final Value<String> name;
   final Value<int> quantity;
   final Value<bool> checked;
+  final Value<int?> listId;
+  final Value<int> position;
+  final Value<int?> unitPriceCents;
   final Value<int?> purchaseId;
   const MarketItemsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.quantity = const Value.absent(),
     this.checked = const Value.absent(),
+    this.listId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.unitPriceCents = const Value.absent(),
     this.purchaseId = const Value.absent(),
   });
   MarketItemsCompanion.insert({
@@ -8260,6 +8582,9 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
     required String name,
     required int quantity,
     this.checked = const Value.absent(),
+    this.listId = const Value.absent(),
+    this.position = const Value.absent(),
+    this.unitPriceCents = const Value.absent(),
     this.purchaseId = const Value.absent(),
   }) : name = Value(name),
        quantity = Value(quantity);
@@ -8268,6 +8593,9 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
     Expression<String>? name,
     Expression<int>? quantity,
     Expression<bool>? checked,
+    Expression<int>? listId,
+    Expression<int>? position,
+    Expression<int>? unitPriceCents,
     Expression<int>? purchaseId,
   }) {
     return RawValuesInsertable({
@@ -8275,6 +8603,9 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
       if (name != null) 'name': name,
       if (quantity != null) 'quantity': quantity,
       if (checked != null) 'checked': checked,
+      if (listId != null) 'list_id': listId,
+      if (position != null) 'position': position,
+      if (unitPriceCents != null) 'unit_price_cents': unitPriceCents,
       if (purchaseId != null) 'purchase_id': purchaseId,
     });
   }
@@ -8284,6 +8615,9 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
     Value<String>? name,
     Value<int>? quantity,
     Value<bool>? checked,
+    Value<int?>? listId,
+    Value<int>? position,
+    Value<int?>? unitPriceCents,
     Value<int?>? purchaseId,
   }) {
     return MarketItemsCompanion(
@@ -8291,6 +8625,9 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
       checked: checked ?? this.checked,
+      listId: listId ?? this.listId,
+      position: position ?? this.position,
+      unitPriceCents: unitPriceCents ?? this.unitPriceCents,
       purchaseId: purchaseId ?? this.purchaseId,
     );
   }
@@ -8310,6 +8647,15 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
     if (checked.present) {
       map['checked'] = Variable<bool>(checked.value);
     }
+    if (listId.present) {
+      map['list_id'] = Variable<int>(listId.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (unitPriceCents.present) {
+      map['unit_price_cents'] = Variable<int>(unitPriceCents.value);
+    }
     if (purchaseId.present) {
       map['purchase_id'] = Variable<int>(purchaseId.value);
     }
@@ -8323,7 +8669,449 @@ class MarketItemsCompanion extends UpdateCompanion<MarketItem> {
           ..write('name: $name, ')
           ..write('quantity: $quantity, ')
           ..write('checked: $checked, ')
+          ..write('listId: $listId, ')
+          ..write('position: $position, ')
+          ..write('unitPriceCents: $unitPriceCents, ')
           ..write('purchaseId: $purchaseId')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StudyReviewEventsTable extends StudyReviewEvents
+    with TableInfo<$StudyReviewEventsTable, StudyReviewEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StudyReviewEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cardIdMeta = const VerificationMeta('cardId');
+  @override
+  late final GeneratedColumn<String> cardId = GeneratedColumn<String>(
+    'card_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES flashcards (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _reviewedAtMeta = const VerificationMeta(
+    'reviewedAt',
+  );
+  @override
+  late final GeneratedColumn<int> reviewedAt = GeneratedColumn<int>(
+    'reviewed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [cardId, reviewedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'study_review_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StudyReviewEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('card_id')) {
+      context.handle(
+        _cardIdMeta,
+        cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cardIdMeta);
+    }
+    if (data.containsKey('reviewed_at')) {
+      context.handle(
+        _reviewedAtMeta,
+        reviewedAt.isAcceptableOrUnknown(data['reviewed_at']!, _reviewedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reviewedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cardId, reviewedAt};
+  @override
+  StudyReviewEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StudyReviewEvent(
+      cardId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}card_id'],
+      )!,
+      reviewedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reviewed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $StudyReviewEventsTable createAlias(String alias) {
+    return $StudyReviewEventsTable(attachedDatabase, alias);
+  }
+}
+
+class StudyReviewEvent extends DataClass
+    implements Insertable<StudyReviewEvent> {
+  final String cardId;
+  final int reviewedAt;
+  const StudyReviewEvent({required this.cardId, required this.reviewedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['card_id'] = Variable<String>(cardId);
+    map['reviewed_at'] = Variable<int>(reviewedAt);
+    return map;
+  }
+
+  StudyReviewEventsCompanion toCompanion(bool nullToAbsent) {
+    return StudyReviewEventsCompanion(
+      cardId: Value(cardId),
+      reviewedAt: Value(reviewedAt),
+    );
+  }
+
+  factory StudyReviewEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StudyReviewEvent(
+      cardId: serializer.fromJson<String>(json['cardId']),
+      reviewedAt: serializer.fromJson<int>(json['reviewedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cardId': serializer.toJson<String>(cardId),
+      'reviewedAt': serializer.toJson<int>(reviewedAt),
+    };
+  }
+
+  StudyReviewEvent copyWith({String? cardId, int? reviewedAt}) =>
+      StudyReviewEvent(
+        cardId: cardId ?? this.cardId,
+        reviewedAt: reviewedAt ?? this.reviewedAt,
+      );
+  StudyReviewEvent copyWithCompanion(StudyReviewEventsCompanion data) {
+    return StudyReviewEvent(
+      cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      reviewedAt: data.reviewedAt.present
+          ? data.reviewedAt.value
+          : this.reviewedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyReviewEvent(')
+          ..write('cardId: $cardId, ')
+          ..write('reviewedAt: $reviewedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(cardId, reviewedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StudyReviewEvent &&
+          other.cardId == this.cardId &&
+          other.reviewedAt == this.reviewedAt);
+}
+
+class StudyReviewEventsCompanion extends UpdateCompanion<StudyReviewEvent> {
+  final Value<String> cardId;
+  final Value<int> reviewedAt;
+  final Value<int> rowid;
+  const StudyReviewEventsCompanion({
+    this.cardId = const Value.absent(),
+    this.reviewedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StudyReviewEventsCompanion.insert({
+    required String cardId,
+    required int reviewedAt,
+    this.rowid = const Value.absent(),
+  }) : cardId = Value(cardId),
+       reviewedAt = Value(reviewedAt);
+  static Insertable<StudyReviewEvent> custom({
+    Expression<String>? cardId,
+    Expression<int>? reviewedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (cardId != null) 'card_id': cardId,
+      if (reviewedAt != null) 'reviewed_at': reviewedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StudyReviewEventsCompanion copyWith({
+    Value<String>? cardId,
+    Value<int>? reviewedAt,
+    Value<int>? rowid,
+  }) {
+    return StudyReviewEventsCompanion(
+      cardId: cardId ?? this.cardId,
+      reviewedAt: reviewedAt ?? this.reviewedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cardId.present) {
+      map['card_id'] = Variable<String>(cardId.value);
+    }
+    if (reviewedAt.present) {
+      map['reviewed_at'] = Variable<int>(reviewedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StudyReviewEventsCompanion(')
+          ..write('cardId: $cardId, ')
+          ..write('reviewedAt: $reviewedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HealthSymptomsTable extends HealthSymptoms
+    with TableInfo<$HealthSymptomsTable, HealthSymptom> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HealthSymptomsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES health_entries (doc_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _symptomsMeta = const VerificationMeta(
+    'symptoms',
+  );
+  @override
+  late final GeneratedColumn<String> symptoms = GeneratedColumn<String>(
+    'symptoms',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 500,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [day, symptoms];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'health_symptoms';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HealthSymptom> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('symptoms')) {
+      context.handle(
+        _symptomsMeta,
+        symptoms.isAcceptableOrUnknown(data['symptoms']!, _symptomsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_symptomsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  HealthSymptom map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HealthSymptom(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      symptoms: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}symptoms'],
+      )!,
+    );
+  }
+
+  @override
+  $HealthSymptomsTable createAlias(String alias) {
+    return $HealthSymptomsTable(attachedDatabase, alias);
+  }
+}
+
+class HealthSymptom extends DataClass implements Insertable<HealthSymptom> {
+  final String day;
+  final String symptoms;
+  const HealthSymptom({required this.day, required this.symptoms});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    map['symptoms'] = Variable<String>(symptoms);
+    return map;
+  }
+
+  HealthSymptomsCompanion toCompanion(bool nullToAbsent) {
+    return HealthSymptomsCompanion(day: Value(day), symptoms: Value(symptoms));
+  }
+
+  factory HealthSymptom.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HealthSymptom(
+      day: serializer.fromJson<String>(json['day']),
+      symptoms: serializer.fromJson<String>(json['symptoms']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'symptoms': serializer.toJson<String>(symptoms),
+    };
+  }
+
+  HealthSymptom copyWith({String? day, String? symptoms}) =>
+      HealthSymptom(day: day ?? this.day, symptoms: symptoms ?? this.symptoms);
+  HealthSymptom copyWithCompanion(HealthSymptomsCompanion data) {
+    return HealthSymptom(
+      day: data.day.present ? data.day.value : this.day,
+      symptoms: data.symptoms.present ? data.symptoms.value : this.symptoms,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HealthSymptom(')
+          ..write('day: $day, ')
+          ..write('symptoms: $symptoms')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(day, symptoms);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HealthSymptom &&
+          other.day == this.day &&
+          other.symptoms == this.symptoms);
+}
+
+class HealthSymptomsCompanion extends UpdateCompanion<HealthSymptom> {
+  final Value<String> day;
+  final Value<String> symptoms;
+  final Value<int> rowid;
+  const HealthSymptomsCompanion({
+    this.day = const Value.absent(),
+    this.symptoms = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HealthSymptomsCompanion.insert({
+    required String day,
+    required String symptoms,
+    this.rowid = const Value.absent(),
+  }) : day = Value(day),
+       symptoms = Value(symptoms);
+  static Insertable<HealthSymptom> custom({
+    Expression<String>? day,
+    Expression<String>? symptoms,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (symptoms != null) 'symptoms': symptoms,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HealthSymptomsCompanion copyWith({
+    Value<String>? day,
+    Value<String>? symptoms,
+    Value<int>? rowid,
+  }) {
+    return HealthSymptomsCompanion(
+      day: day ?? this.day,
+      symptoms: symptoms ?? this.symptoms,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (symptoms.present) {
+      map['symptoms'] = Variable<String>(symptoms.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HealthSymptomsCompanion(')
+          ..write('day: $day, ')
+          ..write('symptoms: $symptoms, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -8356,7 +9144,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $MarketPurchasesTable marketPurchases = $MarketPurchasesTable(
     this,
   );
+  late final $MarketListsTable marketLists = $MarketListsTable(this);
   late final $MarketItemsTable marketItems = $MarketItemsTable(this);
+  late final $StudyReviewEventsTable studyReviewEvents =
+      $StudyReviewEventsTable(this);
+  late final $HealthSymptomsTable healthSymptoms = $HealthSymptomsTable(this);
   late final Index idxTransactionsDate = Index(
     'idx_transactions_date',
     'CREATE INDEX idx_transactions_date ON transactions (date)',
@@ -8411,7 +9203,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     waterV2Intents,
     waterV2Preferences,
     marketPurchases,
+    marketLists,
     marketItems,
+    studyReviewEvents,
+    healthSymptoms,
     idxTransactionsDate,
     idxTransactionsCategory,
     idxTransactionsType,
@@ -8436,6 +9231,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('market_purchases', kind: UpdateKind.update)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'flashcards',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('study_review_events', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'health_entries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('health_symptoms', kind: UpdateKind.delete)],
+    ),
   ]);
 }
 
@@ -8459,6 +9268,33 @@ typedef $$HealthEntriesTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<int> rowid,
     });
+
+final class $$HealthEntriesTableReferences
+    extends BaseReferences<_$AppDatabase, $HealthEntriesTable, HealthEntry> {
+  $$HealthEntriesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$HealthSymptomsTable, List<HealthSymptom>>
+  _healthSymptomsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.healthSymptoms,
+    aliasName: 'health_entries__doc_id__health_symptoms__day',
+  );
+
+  $$HealthSymptomsTableProcessedTableManager get healthSymptomsRefs {
+    final manager = $$HealthSymptomsTableTableManager(
+      $_db,
+      $_db.healthSymptoms,
+    ).filter((f) => f.day.docId.sqlEquals($_itemColumn<String>('doc_id')!));
+
+    final cache = $_typedResult.readTableOrNull(_healthSymptomsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$HealthEntriesTableFilterComposer
     extends Composer<_$AppDatabase, $HealthEntriesTable> {
@@ -8498,6 +9334,31 @@ class $$HealthEntriesTableFilterComposer
     column: $table.date,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> healthSymptomsRefs(
+    Expression<bool> Function($$HealthSymptomsTableFilterComposer f) f,
+  ) {
+    final $$HealthSymptomsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.docId,
+      referencedTable: $db.healthSymptoms,
+      getReferencedColumn: (t) => t.day,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HealthSymptomsTableFilterComposer(
+            $db: $db,
+            $table: $db.healthSymptoms,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$HealthEntriesTableOrderingComposer
@@ -8572,6 +9433,31 @@ class $$HealthEntriesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get date =>
       $composableBuilder(column: $table.date, builder: (column) => column);
+
+  Expression<T> healthSymptomsRefs<T extends Object>(
+    Expression<T> Function($$HealthSymptomsTableAnnotationComposer a) f,
+  ) {
+    final $$HealthSymptomsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.docId,
+      referencedTable: $db.healthSymptoms,
+      getReferencedColumn: (t) => t.day,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HealthSymptomsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.healthSymptoms,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$HealthEntriesTableTableManager
@@ -8585,12 +9471,9 @@ class $$HealthEntriesTableTableManager
           $$HealthEntriesTableAnnotationComposer,
           $$HealthEntriesTableCreateCompanionBuilder,
           $$HealthEntriesTableUpdateCompanionBuilder,
-          (
-            HealthEntry,
-            BaseReferences<_$AppDatabase, $HealthEntriesTable, HealthEntry>,
-          ),
+          (HealthEntry, $$HealthEntriesTableReferences),
           HealthEntry,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool healthSymptomsRefs})
         > {
   $$HealthEntriesTableTableManager(_$AppDatabase db, $HealthEntriesTable table)
     : super(
@@ -8640,9 +9523,45 @@ class $$HealthEntriesTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$HealthEntriesTableReferences(db, table, e),
+                ),
+              )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({healthSymptomsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (healthSymptomsRefs) db.healthSymptoms,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (healthSymptomsRefs)
+                    await $_getPrefetchedData<
+                      HealthEntry,
+                      $HealthEntriesTable,
+                      HealthSymptom
+                    >(
+                      currentTable: table,
+                      referencedTable: $$HealthEntriesTableReferences
+                          ._healthSymptomsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$HealthEntriesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).healthSymptomsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.day == item.docId),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -8657,12 +9576,9 @@ typedef $$HealthEntriesTableProcessedTableManager =
       $$HealthEntriesTableAnnotationComposer,
       $$HealthEntriesTableCreateCompanionBuilder,
       $$HealthEntriesTableUpdateCompanionBuilder,
-      (
-        HealthEntry,
-        BaseReferences<_$AppDatabase, $HealthEntriesTable, HealthEntry>,
-      ),
+      (HealthEntry, $$HealthEntriesTableReferences),
       HealthEntry,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool healthSymptomsRefs})
     >;
 typedef $$MedicationsTableCreateCompanionBuilder =
     MedicationsCompanion Function({
@@ -10183,6 +11099,27 @@ final class $$FlashcardsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static MultiTypedResultKey<$StudyReviewEventsTable, List<StudyReviewEvent>>
+  _studyReviewEventsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.studyReviewEvents,
+        aliasName: 'flashcards__id__study_review_events__card_id',
+      );
+
+  $$StudyReviewEventsTableProcessedTableManager get studyReviewEventsRefs {
+    final manager = $$StudyReviewEventsTableTableManager(
+      $_db,
+      $_db.studyReviewEvents,
+    ).filter((f) => f.cardId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _studyReviewEventsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$FlashcardsTableFilterComposer
@@ -10235,6 +11172,31 @@ class $$FlashcardsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> studyReviewEventsRefs(
+    Expression<bool> Function($$StudyReviewEventsTableFilterComposer f) f,
+  ) {
+    final $$StudyReviewEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.studyReviewEvents,
+      getReferencedColumn: (t) => t.cardId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$StudyReviewEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.studyReviewEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -10336,6 +11298,32 @@ class $$FlashcardsTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> studyReviewEventsRefs<T extends Object>(
+    Expression<T> Function($$StudyReviewEventsTableAnnotationComposer a) f,
+  ) {
+    final $$StudyReviewEventsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.studyReviewEvents,
+          getReferencedColumn: (t) => t.cardId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$StudyReviewEventsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.studyReviewEvents,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$FlashcardsTableTableManager
@@ -10351,7 +11339,7 @@ class $$FlashcardsTableTableManager
           $$FlashcardsTableUpdateCompanionBuilder,
           (Flashcard, $$FlashcardsTableReferences),
           Flashcard,
-          PrefetchHooks Function({bool subjectId})
+          PrefetchHooks Function({bool subjectId, bool studyReviewEventsRefs})
         > {
   $$FlashcardsTableTableManager(_$AppDatabase db, $FlashcardsTable table)
     : super(
@@ -10404,47 +11392,73 @@ class $$FlashcardsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({subjectId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (subjectId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.subjectId,
-                                referencedTable: $$FlashcardsTableReferences
-                                    ._subjectIdTable(db),
-                                referencedColumn: $$FlashcardsTableReferences
-                                    ._subjectIdTable(db)
-                                    .id,
-                              )
-                              as T;
-                    }
+          prefetchHooksCallback:
+              ({subjectId = false, studyReviewEventsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (studyReviewEventsRefs) db.studyReviewEvents,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (subjectId) {
+                          state =
+                              state.withJoin(
+                                    currentTable: table,
+                                    currentColumn: table.subjectId,
+                                    referencedTable: $$FlashcardsTableReferences
+                                        ._subjectIdTable(db),
+                                    referencedColumn:
+                                        $$FlashcardsTableReferences
+                                            ._subjectIdTable(db)
+                                            .id,
+                                  )
+                                  as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (studyReviewEventsRefs)
+                        await $_getPrefetchedData<
+                          Flashcard,
+                          $FlashcardsTable,
+                          StudyReviewEvent
+                        >(
+                          currentTable: table,
+                          referencedTable: $$FlashcardsTableReferences
+                              ._studyReviewEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$FlashcardsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).studyReviewEventsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.cardId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -10461,7 +11475,7 @@ typedef $$FlashcardsTableProcessedTableManager =
       $$FlashcardsTableUpdateCompanionBuilder,
       (Flashcard, $$FlashcardsTableReferences),
       Flashcard,
-      PrefetchHooks Function({bool subjectId})
+      PrefetchHooks Function({bool subjectId, bool studyReviewEventsRefs})
     >;
 typedef $$GoalsTableCreateCompanionBuilder =
     GoalsCompanion Function({
@@ -13124,12 +14138,239 @@ typedef $$MarketPurchasesTableProcessedTableManager =
       MarketPurchase,
       PrefetchHooks Function({bool financeTransactionId, bool marketItemsRefs})
     >;
+typedef $$MarketListsTableCreateCompanionBuilder =
+    MarketListsCompanion Function({Value<int> id, required String name});
+typedef $$MarketListsTableUpdateCompanionBuilder =
+    MarketListsCompanion Function({Value<int> id, Value<String> name});
+
+final class $$MarketListsTableReferences
+    extends BaseReferences<_$AppDatabase, $MarketListsTable, MarketList> {
+  $$MarketListsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$MarketItemsTable, List<MarketItem>>
+  _marketItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.marketItems,
+    aliasName: 'market_lists__id__market_items__list_id',
+  );
+
+  $$MarketItemsTableProcessedTableManager get marketItemsRefs {
+    final manager = $$MarketItemsTableTableManager(
+      $_db,
+      $_db.marketItems,
+    ).filter((f) => f.listId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_marketItemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$MarketListsTableFilterComposer
+    extends Composer<_$AppDatabase, $MarketListsTable> {
+  $$MarketListsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> marketItemsRefs(
+    Expression<bool> Function($$MarketItemsTableFilterComposer f) f,
+  ) {
+    final $$MarketItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.marketItems,
+      getReferencedColumn: (t) => t.listId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MarketItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.marketItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$MarketListsTableOrderingComposer
+    extends Composer<_$AppDatabase, $MarketListsTable> {
+  $$MarketListsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MarketListsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MarketListsTable> {
+  $$MarketListsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  Expression<T> marketItemsRefs<T extends Object>(
+    Expression<T> Function($$MarketItemsTableAnnotationComposer a) f,
+  ) {
+    final $$MarketItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.marketItems,
+      getReferencedColumn: (t) => t.listId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MarketItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.marketItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$MarketListsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MarketListsTable,
+          MarketList,
+          $$MarketListsTableFilterComposer,
+          $$MarketListsTableOrderingComposer,
+          $$MarketListsTableAnnotationComposer,
+          $$MarketListsTableCreateCompanionBuilder,
+          $$MarketListsTableUpdateCompanionBuilder,
+          (MarketList, $$MarketListsTableReferences),
+          MarketList,
+          PrefetchHooks Function({bool marketItemsRefs})
+        > {
+  $$MarketListsTableTableManager(_$AppDatabase db, $MarketListsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MarketListsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MarketListsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MarketListsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+              }) => MarketListsCompanion(id: id, name: name),
+          createCompanionCallback:
+              ({Value<int> id = const Value.absent(), required String name}) =>
+                  MarketListsCompanion.insert(id: id, name: name),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$MarketListsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({marketItemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (marketItemsRefs) db.marketItems],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (marketItemsRefs)
+                    await $_getPrefetchedData<
+                      MarketList,
+                      $MarketListsTable,
+                      MarketItem
+                    >(
+                      currentTable: table,
+                      referencedTable: $$MarketListsTableReferences
+                          ._marketItemsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$MarketListsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).marketItemsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.listId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MarketListsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MarketListsTable,
+      MarketList,
+      $$MarketListsTableFilterComposer,
+      $$MarketListsTableOrderingComposer,
+      $$MarketListsTableAnnotationComposer,
+      $$MarketListsTableCreateCompanionBuilder,
+      $$MarketListsTableUpdateCompanionBuilder,
+      (MarketList, $$MarketListsTableReferences),
+      MarketList,
+      PrefetchHooks Function({bool marketItemsRefs})
+    >;
 typedef $$MarketItemsTableCreateCompanionBuilder =
     MarketItemsCompanion Function({
       Value<int> id,
       required String name,
       required int quantity,
       Value<bool> checked,
+      Value<int?> listId,
+      Value<int> position,
+      Value<int?> unitPriceCents,
       Value<int?> purchaseId,
     });
 typedef $$MarketItemsTableUpdateCompanionBuilder =
@@ -13138,12 +14379,32 @@ typedef $$MarketItemsTableUpdateCompanionBuilder =
       Value<String> name,
       Value<int> quantity,
       Value<bool> checked,
+      Value<int?> listId,
+      Value<int> position,
+      Value<int?> unitPriceCents,
       Value<int?> purchaseId,
     });
 
 final class $$MarketItemsTableReferences
     extends BaseReferences<_$AppDatabase, $MarketItemsTable, MarketItem> {
   $$MarketItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MarketListsTable _listIdTable(_$AppDatabase db) =>
+      db.marketLists.createAlias('market_items__list_id__market_lists__id');
+
+  $$MarketListsTableProcessedTableManager? get listId {
+    final $_column = $_itemColumn<int>('list_id');
+    if ($_column == null) return null;
+    final manager = $$MarketListsTableTableManager(
+      $_db,
+      $_db.marketLists,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_listIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static $MarketPurchasesTable _purchaseIdTable(_$AppDatabase db) => db
       .marketPurchases
@@ -13192,6 +14453,39 @@ class $$MarketItemsTableFilterComposer
     column: $table.checked,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitPriceCents => $composableBuilder(
+    column: $table.unitPriceCents,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MarketListsTableFilterComposer get listId {
+    final $$MarketListsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.listId,
+      referencedTable: $db.marketLists,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MarketListsTableFilterComposer(
+            $db: $db,
+            $table: $db.marketLists,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   $$MarketPurchasesTableFilterComposer get purchaseId {
     final $$MarketPurchasesTableFilterComposer composer = $composerBuilder(
@@ -13246,6 +14540,39 @@ class $$MarketItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unitPriceCents => $composableBuilder(
+    column: $table.unitPriceCents,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MarketListsTableOrderingComposer get listId {
+    final $$MarketListsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.listId,
+      referencedTable: $db.marketLists,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MarketListsTableOrderingComposer(
+            $db: $db,
+            $table: $db.marketLists,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$MarketPurchasesTableOrderingComposer get purchaseId {
     final $$MarketPurchasesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -13291,6 +14618,37 @@ class $$MarketItemsTableAnnotationComposer
   GeneratedColumn<bool> get checked =>
       $composableBuilder(column: $table.checked, builder: (column) => column);
 
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<int> get unitPriceCents => $composableBuilder(
+    column: $table.unitPriceCents,
+    builder: (column) => column,
+  );
+
+  $$MarketListsTableAnnotationComposer get listId {
+    final $$MarketListsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.listId,
+      referencedTable: $db.marketLists,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MarketListsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.marketLists,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$MarketPurchasesTableAnnotationComposer get purchaseId {
     final $$MarketPurchasesTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -13328,7 +14686,7 @@ class $$MarketItemsTableTableManager
           $$MarketItemsTableUpdateCompanionBuilder,
           (MarketItem, $$MarketItemsTableReferences),
           MarketItem,
-          PrefetchHooks Function({bool purchaseId})
+          PrefetchHooks Function({bool listId, bool purchaseId})
         > {
   $$MarketItemsTableTableManager(_$AppDatabase db, $MarketItemsTable table)
     : super(
@@ -13347,12 +14705,18 @@ class $$MarketItemsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<int> quantity = const Value.absent(),
                 Value<bool> checked = const Value.absent(),
+                Value<int?> listId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int?> unitPriceCents = const Value.absent(),
                 Value<int?> purchaseId = const Value.absent(),
               }) => MarketItemsCompanion(
                 id: id,
                 name: name,
                 quantity: quantity,
                 checked: checked,
+                listId: listId,
+                position: position,
+                unitPriceCents: unitPriceCents,
                 purchaseId: purchaseId,
               ),
           createCompanionCallback:
@@ -13361,12 +14725,18 @@ class $$MarketItemsTableTableManager
                 required String name,
                 required int quantity,
                 Value<bool> checked = const Value.absent(),
+                Value<int?> listId = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<int?> unitPriceCents = const Value.absent(),
                 Value<int?> purchaseId = const Value.absent(),
               }) => MarketItemsCompanion.insert(
                 id: id,
                 name: name,
                 quantity: quantity,
                 checked: checked,
+                listId: listId,
+                position: position,
+                unitPriceCents: unitPriceCents,
                 purchaseId: purchaseId,
               ),
           withReferenceMapper: (p0) => p0
@@ -13377,7 +14747,7 @@ class $$MarketItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({purchaseId = false}) {
+          prefetchHooksCallback: ({listId = false, purchaseId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -13397,6 +14767,19 @@ class $$MarketItemsTableTableManager
                       dynamic
                     >
                   >(state) {
+                    if (listId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.listId,
+                                referencedTable: $$MarketItemsTableReferences
+                                    ._listIdTable(db),
+                                referencedColumn: $$MarketItemsTableReferences
+                                    ._listIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
                     if (purchaseId) {
                       state =
                           state.withJoin(
@@ -13434,7 +14817,552 @@ typedef $$MarketItemsTableProcessedTableManager =
       $$MarketItemsTableUpdateCompanionBuilder,
       (MarketItem, $$MarketItemsTableReferences),
       MarketItem,
-      PrefetchHooks Function({bool purchaseId})
+      PrefetchHooks Function({bool listId, bool purchaseId})
+    >;
+typedef $$StudyReviewEventsTableCreateCompanionBuilder =
+    StudyReviewEventsCompanion Function({
+      required String cardId,
+      required int reviewedAt,
+      Value<int> rowid,
+    });
+typedef $$StudyReviewEventsTableUpdateCompanionBuilder =
+    StudyReviewEventsCompanion Function({
+      Value<String> cardId,
+      Value<int> reviewedAt,
+      Value<int> rowid,
+    });
+
+final class $$StudyReviewEventsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $StudyReviewEventsTable,
+          StudyReviewEvent
+        > {
+  $$StudyReviewEventsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $FlashcardsTable _cardIdTable(_$AppDatabase db) =>
+      db.flashcards.createAlias('study_review_events__card_id__flashcards__id');
+
+  $$FlashcardsTableProcessedTableManager get cardId {
+    final $_column = $_itemColumn<String>('card_id')!;
+
+    final manager = $$FlashcardsTableTableManager(
+      $_db,
+      $_db.flashcards,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cardIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$StudyReviewEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $StudyReviewEventsTable> {
+  $$StudyReviewEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$FlashcardsTableFilterComposer get cardId {
+    final $$FlashcardsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.flashcards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FlashcardsTableFilterComposer(
+            $db: $db,
+            $table: $db.flashcards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$StudyReviewEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $StudyReviewEventsTable> {
+  $$StudyReviewEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$FlashcardsTableOrderingComposer get cardId {
+    final $$FlashcardsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.flashcards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FlashcardsTableOrderingComposer(
+            $db: $db,
+            $table: $db.flashcards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$StudyReviewEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $StudyReviewEventsTable> {
+  $$StudyReviewEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => column,
+  );
+
+  $$FlashcardsTableAnnotationComposer get cardId {
+    final $$FlashcardsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.flashcards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$FlashcardsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.flashcards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$StudyReviewEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $StudyReviewEventsTable,
+          StudyReviewEvent,
+          $$StudyReviewEventsTableFilterComposer,
+          $$StudyReviewEventsTableOrderingComposer,
+          $$StudyReviewEventsTableAnnotationComposer,
+          $$StudyReviewEventsTableCreateCompanionBuilder,
+          $$StudyReviewEventsTableUpdateCompanionBuilder,
+          (StudyReviewEvent, $$StudyReviewEventsTableReferences),
+          StudyReviewEvent,
+          PrefetchHooks Function({bool cardId})
+        > {
+  $$StudyReviewEventsTableTableManager(
+    _$AppDatabase db,
+    $StudyReviewEventsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$StudyReviewEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$StudyReviewEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$StudyReviewEventsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> cardId = const Value.absent(),
+                Value<int> reviewedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => StudyReviewEventsCompanion(
+                cardId: cardId,
+                reviewedAt: reviewedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String cardId,
+                required int reviewedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => StudyReviewEventsCompanion.insert(
+                cardId: cardId,
+                reviewedAt: reviewedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$StudyReviewEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({cardId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (cardId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.cardId,
+                                referencedTable:
+                                    $$StudyReviewEventsTableReferences
+                                        ._cardIdTable(db),
+                                referencedColumn:
+                                    $$StudyReviewEventsTableReferences
+                                        ._cardIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$StudyReviewEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $StudyReviewEventsTable,
+      StudyReviewEvent,
+      $$StudyReviewEventsTableFilterComposer,
+      $$StudyReviewEventsTableOrderingComposer,
+      $$StudyReviewEventsTableAnnotationComposer,
+      $$StudyReviewEventsTableCreateCompanionBuilder,
+      $$StudyReviewEventsTableUpdateCompanionBuilder,
+      (StudyReviewEvent, $$StudyReviewEventsTableReferences),
+      StudyReviewEvent,
+      PrefetchHooks Function({bool cardId})
+    >;
+typedef $$HealthSymptomsTableCreateCompanionBuilder =
+    HealthSymptomsCompanion Function({
+      required String day,
+      required String symptoms,
+      Value<int> rowid,
+    });
+typedef $$HealthSymptomsTableUpdateCompanionBuilder =
+    HealthSymptomsCompanion Function({
+      Value<String> day,
+      Value<String> symptoms,
+      Value<int> rowid,
+    });
+
+final class $$HealthSymptomsTableReferences
+    extends BaseReferences<_$AppDatabase, $HealthSymptomsTable, HealthSymptom> {
+  $$HealthSymptomsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $HealthEntriesTable _dayTable(_$AppDatabase db) => db.healthEntries
+      .createAlias('health_symptoms__day__health_entries__doc_id');
+
+  $$HealthEntriesTableProcessedTableManager get day {
+    final $_column = $_itemColumn<String>('day')!;
+
+    final manager = $$HealthEntriesTableTableManager(
+      $_db,
+      $_db.healthEntries,
+    ).filter((f) => f.docId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_dayTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$HealthSymptomsTableFilterComposer
+    extends Composer<_$AppDatabase, $HealthSymptomsTable> {
+  $$HealthSymptomsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get symptoms => $composableBuilder(
+    column: $table.symptoms,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$HealthEntriesTableFilterComposer get day {
+    final $$HealthEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.day,
+      referencedTable: $db.healthEntries,
+      getReferencedColumn: (t) => t.docId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HealthEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.healthEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HealthSymptomsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HealthSymptomsTable> {
+  $$HealthSymptomsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get symptoms => $composableBuilder(
+    column: $table.symptoms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$HealthEntriesTableOrderingComposer get day {
+    final $$HealthEntriesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.day,
+      referencedTable: $db.healthEntries,
+      getReferencedColumn: (t) => t.docId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HealthEntriesTableOrderingComposer(
+            $db: $db,
+            $table: $db.healthEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HealthSymptomsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HealthSymptomsTable> {
+  $$HealthSymptomsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get symptoms =>
+      $composableBuilder(column: $table.symptoms, builder: (column) => column);
+
+  $$HealthEntriesTableAnnotationComposer get day {
+    final $$HealthEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.day,
+      referencedTable: $db.healthEntries,
+      getReferencedColumn: (t) => t.docId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$HealthEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.healthEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$HealthSymptomsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HealthSymptomsTable,
+          HealthSymptom,
+          $$HealthSymptomsTableFilterComposer,
+          $$HealthSymptomsTableOrderingComposer,
+          $$HealthSymptomsTableAnnotationComposer,
+          $$HealthSymptomsTableCreateCompanionBuilder,
+          $$HealthSymptomsTableUpdateCompanionBuilder,
+          (HealthSymptom, $$HealthSymptomsTableReferences),
+          HealthSymptom,
+          PrefetchHooks Function({bool day})
+        > {
+  $$HealthSymptomsTableTableManager(
+    _$AppDatabase db,
+    $HealthSymptomsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HealthSymptomsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HealthSymptomsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HealthSymptomsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<String> symptoms = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HealthSymptomsCompanion(
+                day: day,
+                symptoms: symptoms,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String day,
+                required String symptoms,
+                Value<int> rowid = const Value.absent(),
+              }) => HealthSymptomsCompanion.insert(
+                day: day,
+                symptoms: symptoms,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$HealthSymptomsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({day = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (day) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.day,
+                                referencedTable: $$HealthSymptomsTableReferences
+                                    ._dayTable(db),
+                                referencedColumn:
+                                    $$HealthSymptomsTableReferences
+                                        ._dayTable(db)
+                                        .docId,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$HealthSymptomsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HealthSymptomsTable,
+      HealthSymptom,
+      $$HealthSymptomsTableFilterComposer,
+      $$HealthSymptomsTableOrderingComposer,
+      $$HealthSymptomsTableAnnotationComposer,
+      $$HealthSymptomsTableCreateCompanionBuilder,
+      $$HealthSymptomsTableUpdateCompanionBuilder,
+      (HealthSymptom, $$HealthSymptomsTableReferences),
+      HealthSymptom,
+      PrefetchHooks Function({bool day})
     >;
 
 class $AppDatabaseManager {
@@ -13479,6 +15407,12 @@ class $AppDatabaseManager {
       $$WaterV2PreferencesTableTableManager(_db, _db.waterV2Preferences);
   $$MarketPurchasesTableTableManager get marketPurchases =>
       $$MarketPurchasesTableTableManager(_db, _db.marketPurchases);
+  $$MarketListsTableTableManager get marketLists =>
+      $$MarketListsTableTableManager(_db, _db.marketLists);
   $$MarketItemsTableTableManager get marketItems =>
       $$MarketItemsTableTableManager(_db, _db.marketItems);
+  $$StudyReviewEventsTableTableManager get studyReviewEvents =>
+      $$StudyReviewEventsTableTableManager(_db, _db.studyReviewEvents);
+  $$HealthSymptomsTableTableManager get healthSymptoms =>
+      $$HealthSymptomsTableTableManager(_db, _db.healthSymptoms);
 }

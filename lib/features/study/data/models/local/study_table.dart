@@ -43,3 +43,12 @@ class Flashcards extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+class StudyReviewEvents extends Table {
+  TextColumn get cardId =>
+      text().references(Flashcards, #id, onDelete: KeyAction.cascade)();
+  IntColumn get reviewedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {cardId, reviewedAt};
+}

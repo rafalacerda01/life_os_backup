@@ -42,7 +42,8 @@ class UserDatabaseFactory {
           identity: identity,
           databaseFile: identity.fileIn(directory),
           schemaVersion: AppDatabase.currentLocalSchemaVersion,
-          predecessorSchemaVersion: AppDatabase.currentSchemaVersion,
+          additionalPredecessorSchemaVersions:
+              AppDatabase.localSchemaPredecessors,
           open: (permit) =>
               _openInDirectory(identity, directory, creationPermit: permit),
           closeOnFailure: (database) => database.closeDatabase(),

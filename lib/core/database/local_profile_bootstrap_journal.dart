@@ -21,6 +21,7 @@ final class LocalProfileBootstrapJournal {
     required File databaseFile,
     required int schemaVersion,
     int? predecessorSchemaVersion,
+    Set<int> additionalPredecessorSchemaVersions = const {},
     required Future<T> Function(LocalProfileOpenPermit? permit) open,
     required Future<void> Function(T value) closeOnFailure,
   }) async {
@@ -45,7 +46,10 @@ final class LocalProfileBootstrapJournal {
             decoded['alias'] != identity.keyAlias ||
             decoded['schema'] is! int ||
             (decoded['schema'] != schemaVersion &&
-                decoded['schema'] != predecessorSchemaVersion) ||
+                decoded['schema'] != predecessorSchemaVersion &&
+                !additionalPredecessorSchemaVersions.contains(
+                  decoded['schema'],
+                )) ||
             decoded['nonce'] is! String ||
             !LocalDatabaseIdentity.isValidLocalInstallationId(
               'local-v1-${decoded['nonce']}',

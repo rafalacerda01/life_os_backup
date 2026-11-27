@@ -2,6 +2,11 @@ import 'package:drift/drift.dart';
 
 import 'package:life_os/features/finance/data/local/transaction_table.dart';
 
+class MarketLists extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().withLength(min: 1, max: 120)();
+}
+
 class MarketPurchases extends Table {
   IntColumn get id => integer().autoIncrement()();
   DateTimeColumn get purchasedAt => dateTime()();
@@ -18,6 +23,9 @@ class MarketItems extends Table {
   TextColumn get name => text().withLength(min: 1, max: 120)();
   IntColumn get quantity => integer()();
   BoolColumn get checked => boolean().withDefault(const Constant(false))();
+  IntColumn get listId => integer().nullable().references(MarketLists, #id)();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  IntColumn get unitPriceCents => integer().nullable()();
   IntColumn get purchaseId =>
       integer().nullable().references(MarketPurchases, #id)();
 }

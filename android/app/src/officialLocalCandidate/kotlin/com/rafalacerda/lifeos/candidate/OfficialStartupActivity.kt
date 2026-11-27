@@ -20,6 +20,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
+import java.lang.ref.WeakReference
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
@@ -54,7 +55,7 @@ class OfficialStartupActivity : FragmentActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (denial == null) {
-                    CandidateSession.engine(applicationContext)
+                    CandidateSession.engine(this)
                     val fragment = FlutterFragment.withCachedEngine(ENGINE_ID)
                         .shouldAutomaticallyHandleOnBackPressed(true)
                         .build<FlutterFragment>()
@@ -107,6 +108,7 @@ private object CandidateSession {
     @Volatile private var admission: OfficialStartupFence.Admission? = null
     @Volatile private var attested = false
     private var engine: FlutterEngine? = null
+    @Volatile private var shareActivity: WeakReference<OfficialStartupActivity>? = null
     private val main = Handler(Looper.getMainLooper())
 
     fun prepare(context: Context) {
@@ -122,7 +124,9 @@ private object CandidateSession {
         admission = pair.second
     }
 
-    fun engine(context: Context): FlutterEngine {
+    fun engine(activity: OfficialStartupActivity): FlutterEngine {
+        val context = activity.applicationContext
+        shareActivity = WeakReference(activity)
         checkNotNull(lease)
         checkNotNull(admission)
         return engine ?: FlutterEngine(context, null, false).also { flutter ->
@@ -194,6 +198,31 @@ private object CandidateSession {
                                         else -> { reminder.cancel(id); null }
                                     }
                                 }
+                            }
+                            "shareMarketList" -> {
+                                if (!attested) throw StartupDenied("DART_IDENTITY_UNATTESTED")
+                                val text = call.arguments as? String ?: throw StartupDenied("INVALID_SHARE_TEXT")
+                                if (text.isBlank() || text.toByteArray(Charsets.UTF_8).size > 48_000) {
+                                    throw StartupDenied("INVALID_SHARE_TEXT")
+                                }
+                                fence.readyWork { state ->
+                                    if (state != admission) throw StartupDenied("STALE_SESSION")
+                                }
+                                val target = shareActivity
+                                val admitted = admission
+                                main.post {
+                                    try {
+                                        val activity = target?.get() ?: throw StartupDenied("SHARE_UI_UNAVAILABLE")
+                                        if (target !== shareActivity || admitted != admission || activity.isFinishing ||
+                                            activity.isDestroyed || !activity.hasWindowFocus()) throw StartupDenied("SHARE_UI_UNAVAILABLE")
+                                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                                        activity.startActivity(Intent.createChooser(send, null))
+                                        result.success(null)
+                                    } catch (error: Exception) {
+                                        result.error((error as? StartupDenied)?.code ?: "SHARE_UI_UNAVAILABLE", "Sharing unavailable", null)
+                                    }
+                                }
+                                return@submit
                             }
                             else -> throw StartupDenied("METHOD_UNQUALIFIED")
                         }

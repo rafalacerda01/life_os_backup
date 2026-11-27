@@ -1549,6 +1549,9 @@ class _SubjectFlashcardsState extends State<_SubjectFlashcards> {
   late final _cards = widget.repository.watchLocalSubjectCards(
     widget.subject.id,
   );
+  late final _history = widget.repository.watchLocalSubjectHistory(
+    widget.subject.id,
+  );
 
   Future<void> _edit(Flashcard card) async {
     var question = card.question;
@@ -1668,35 +1671,64 @@ class _SubjectFlashcardsState extends State<_SubjectFlashcards> {
           return const Center(
             child: Text('Nenhum flashcard nesta disciplina.'),
           );
-        return ListView.builder(
-          itemCount: cards.length,
-          itemBuilder: (context, index) {
-            final card = cards[index];
-            final reviewed = card.lastReviewed;
-            final status = reviewed == null
-                ? 'Sem revisão'
-                : 'Última revisão em ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.fromMillisecondsSinceEpoch(reviewed))}';
-            return ListTile(
-              key: ValueKey('subject-card-${card.id}'),
-              title: Text(card.question),
-              subtitle: Text('${card.answer}\n$status'),
-              trailing: PopupMenuButton<String>(
-                tooltip: 'Opções do flashcard',
-                onSelected: (action) {
-                  if (action == 'edit') {
-                    _edit(card);
-                  } else {
-                    _delete(card);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Editar flashcard')),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Excluir flashcard'),
+        return StreamBuilder<Map<String, List<int>>>(
+          stream: _history,
+          builder: (context, reviews) {
+            final history = reviews.data;
+            if (reviews.hasError) {
+              return const Center(
+                child: Text('Não foi possível carregar as revisões.'),
+              );
+            }
+            if (history == null)
+              return const Center(child: CircularProgressIndicator());
+            return ListView.builder(
+              itemCount: cards.length,
+              itemBuilder: (context, index) {
+                final card = cards[index];
+                final dates = history[card.id] ?? const [];
+                final dateFormat = DateFormat('dd/MM/yyyy HH:mm');
+                return ExpansionTile(
+                  key: ValueKey('subject-card-${card.id}'),
+                  title: Text(card.question),
+                  subtitle: Text(
+                    dates.isEmpty ? 'Sem revisão' : '${dates.length} revisões',
                   ),
-                ],
-              ),
+                  children: [
+                    ListTile(
+                      title: Text(card.answer),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: 'Opções do flashcard',
+                        onSelected: (action) {
+                          if (action == 'edit') {
+                            _edit(card);
+                          } else {
+                            _delete(card);
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Editar flashcard'),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Excluir flashcard'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final date in dates)
+                      ListTile(
+                        title: Text(
+                          dateFormat.format(
+                            DateTime.fromMillisecondsSinceEpoch(date),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             );
           },
         );

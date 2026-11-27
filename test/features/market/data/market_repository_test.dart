@@ -5,6 +5,7 @@ import 'package:life_os/core/database/database_sync_policy.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
 import 'package:life_os/features/market/data/market_repository.dart';
+import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
 
 void main() {
@@ -33,6 +34,107 @@ void main() {
     await repository.setChecked(item.id, true);
     return item.id;
   }
+
+  test(
+    'additional lists enforce the injected Premium quota independently of Free data',
+    () async {
+      await expectLater(
+        repository.createList('Lista extra'),
+        throwsA(isA<PlanQuotaExceeded>()),
+      );
+      final premiumDb = AppDatabase.localForTesting(
+        identity: LocalDatabaseIdentity(
+          'local-v1-68df0349-a36a-4ad7-97b1-b3dbe3f362bf',
+        ),
+        executor: NativeDatabase.memory(),
+        readSyntheticPlan: () => PlanLimits.premium,
+      );
+      addTearDown(premiumDb.closeDatabase);
+      final market = MarketRepository(premiumDb);
+      final first = await market.createList('Feira');
+      final second = await market.createList('Farmácia');
+      for (var index = 0; index < 27; index++) {
+        await market.createList('Lista ${index + 3}');
+      }
+      expect(await market.watchLists().first, hasLength(30));
+      await expectLater(
+        market.createList('Acima da cota'),
+        throwsA(isA<PlanQuotaExceeded>()),
+      );
+      await market.addItem(
+        listId: first,
+        name: 'Pera',
+        quantity: 2,
+        unitPriceCents: 150,
+      );
+      await market.addItem(
+        listId: first,
+        name: 'Mamão',
+        quantity: 1,
+        unitPriceCents: 220,
+      );
+      await market.addItem(listId: second, name: 'Gaze', quantity: 1);
+      final items = await market.watchList(listId: first).first;
+      final other = (await market.watchList(listId: second).first).single;
+      expect(items.map((item) => item.totalCents), [300, 220]);
+      await expectLater(
+        market.reorder(first, [other.id, items.first.id]),
+        throwsStateError,
+      );
+      await market.reorder(first, [items.last.id, items.first.id]);
+      expect(
+        (await market.watchList(listId: first).first).map((item) => item.name),
+        ['Mamão', 'Pera'],
+      );
+      expect(await market.watchList().first, isEmpty);
+      await market.setChecked(items.first.id, true);
+      await market.setChecked(other.id, true);
+      final selection = (await market.watchList(listId: first).first)
+          .where((item) => item.checked)
+          .toList();
+      await market.editItem(
+        items.first.id,
+        name: 'Pera',
+        quantity: 3,
+        unitPriceCents: 150,
+      );
+      await expectLater(
+        market.checkout(
+          listId: first,
+          totalCents: 300,
+          recordExpense: true,
+          expectedItems: selection,
+        ),
+        throwsStateError,
+      );
+      final checked = (await market.watchList(listId: first).first)
+          .where((item) => item.checked)
+          .toList();
+      final results = await Future.wait([
+        for (var index = 0; index < 2; index++)
+          market
+              .checkout(
+                listId: first,
+                totalCents: 450,
+                recordExpense: true,
+                expectedItems: checked,
+              )
+              .then<bool>((_) => true, onError: (Object _) => false),
+      ]);
+      expect(results.where((result) => result), hasLength(1));
+      final receipt = (await market.watchHistory().first).single;
+      expect(receipt.items.single.totalCents, 450);
+      expect(receipt.purchase.totalCents, 450);
+      expect(
+        (await premiumDb.select(premiumDb.transactions).get()).single.id,
+        receipt.purchase.financeTransactionId,
+      );
+      expect(
+        (await market.watchList(listId: second).first).single.checked,
+        isTrue,
+      );
+    },
+  );
 
   test('validates item quantities, amount and empty selection', () async {
     await expectLater(

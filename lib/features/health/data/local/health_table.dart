@@ -48,3 +48,12 @@ class HealthEntries extends Table {
   @override
   Set<Column> get primaryKey => {docId};
 }
+
+class HealthSymptoms extends Table {
+  TextColumn get day =>
+      text().references(HealthEntries, #docId, onDelete: KeyAction.cascade)();
+  TextColumn get symptoms => text().withLength(min: 1, max: 500)();
+
+  @override
+  Set<Column> get primaryKey => {day};
+}

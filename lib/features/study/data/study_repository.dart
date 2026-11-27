@@ -730,6 +730,26 @@ class StudyRepository {
         .watch();
   }
 
+  Stream<Map<String, List<int>>> watchLocalSubjectHistory(String subjectId) {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final events = _db.studyReviewEvents;
+    final cards = _db.flashcards;
+    final query =
+        _db.select(events).join([
+            innerJoin(cards, cards.id.equalsExp(events.cardId)),
+          ])
+          ..where(cards.subjectId.equals(subjectId))
+          ..orderBy([OrderingTerm.desc(events.reviewedAt)]);
+    return query.watch().map((rows) {
+      final history = <String, List<int>>{};
+      for (final row in rows) {
+        final event = row.readTable(events);
+        history.putIfAbsent(event.cardId, () => []).add(event.reviewedAt);
+      }
+      return history;
+    });
+  }
+
   Future<void> editLocalSubject(
     String id,
     String title, {
@@ -812,6 +832,9 @@ class StudyRepository {
           _db.flashcards,
         )..where((row) => row.id.equals(id))).getSingleOrNull();
         if (card == null) return;
+        await (_db.delete(
+          _db.studyReviewEvents,
+        )..where((event) => event.cardId.equals(id))).go();
         await (_db.delete(
           _db.flashcards,
         )..where((row) => row.id.equals(id))).go();
@@ -941,6 +964,16 @@ class StudyRepository {
         await (_db.update(_db.flashcards)
               ..where((table) => table.id.equals(cardId)))
             .write(FlashcardsCompanion(lastReviewed: Value(nowEpoch)));
+        if (_db.isLocalOnly) {
+          await _db
+              .into(_db.studyReviewEvents)
+              .insert(
+                StudyReviewEventsCompanion.insert(
+                  cardId: cardId,
+                  reviewedAt: nowEpoch,
+                ),
+              );
+        }
         await _upsertStudyStats(
           current: stats,
           streak: newStreak,
@@ -1000,6 +1033,16 @@ class StudyRepository {
               : flashcardsQuery.length;
           final newQueue = (currentQueue - removedDue).clamp(0, 99999).toInt();
 
+          if (_db.isLocalOnly) {
+            await (_db.delete(_db.studyReviewEvents)..where(
+                  (event) => event.cardId.isInQuery(
+                    _db.selectOnly(_db.flashcards)
+                      ..addColumns([_db.flashcards.id])
+                      ..where(_db.flashcards.subjectId.equals(id)),
+                  ),
+                ))
+                .go();
+          }
           await (_db.delete(
             _db.flashcards,
           )..where((table) => table.subjectId.equals(id))).go();

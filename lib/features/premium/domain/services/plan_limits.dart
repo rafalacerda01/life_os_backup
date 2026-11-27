@@ -9,6 +9,7 @@ enum QuotaResource {
   tasks,
   transactions,
   aiRequests,
+  marketLists,
 }
 
 enum QuotaMode { disabled, limited, unlimited, notConfigured }
@@ -37,6 +38,7 @@ class PlanLimits {
   final QuotaLimit tasks;
   final QuotaLimit transactions;
   final QuotaLimit aiRequests;
+  final QuotaLimit marketLists;
   final bool analyticsAdvanced;
 
   const PlanLimits({
@@ -48,6 +50,7 @@ class PlanLimits {
     required this.tasks,
     required this.transactions,
     required this.aiRequests,
+    this.marketLists = const QuotaLimit.notConfigured(),
     required this.analyticsAdvanced,
   });
 
@@ -76,6 +79,7 @@ class PlanLimits {
     // Explicitamente NÃO significa ilimitado.
     aiRequests: QuotaLimit.notConfigured(),
 
+    marketLists: QuotaLimit.limited(30),
     analyticsAdvanced: true,
   );
 
@@ -105,6 +109,8 @@ class PlanLimits {
         return tasks;
       case QuotaResource.transactions:
         return transactions;
+      case QuotaResource.marketLists:
+        return marketLists;
       case QuotaResource.aiRequests:
         return aiRequests;
     }
