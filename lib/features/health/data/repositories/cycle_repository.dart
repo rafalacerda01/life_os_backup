@@ -17,11 +17,17 @@ typedef CycleSnapshot = ({
 });
 
 final class CycleAccess {
-  CycleAccess._(this._repository, this._generation, this._isCurrent);
+  CycleAccess._(
+    this._repository,
+    this._generation,
+    this._isCurrent,
+    this._authenticated,
+  );
 
   final CycleRepository _repository;
   final int _generation;
   final bool Function() _isCurrent;
+  final bool _authenticated;
 
   void _require(CycleRepository owner) {
     if (!identical(_repository, owner) ||
@@ -55,16 +61,29 @@ final class CycleRepository {
 
   Future<CycleAccess?> openAccess({required bool Function() isCurrent}) async {
     final generation = ++_generation;
+    final protected = await _protectionEnabled();
+    if (protected && !await _authenticate()) return null;
+    return isCurrent() && generation == _generation
+        ? CycleAccess._(this, generation, isCurrent, protected)
+        : null;
+  }
+
+  Future<bool> _protectionEnabled() async {
     final protected = _db.cycleConfigurations.protected;
     final policy =
         await (_db.selectOnly(_db.cycleConfigurations)
               ..addColumns([protected])
               ..where(_db.cycleConfigurations.id.equals(_configurationId)))
             .getSingleOrNull();
-    if (policy?.read(protected) == true && !await _authenticate()) return null;
-    return isCurrent() && generation == _generation
-        ? CycleAccess._(this, generation, isCurrent)
-        : null;
+    return policy?.read(protected) == true;
+  }
+
+  Future<void> _requireAuthorized(CycleAccess access) async {
+    access._require(this);
+    if (!access._authenticated && await _protectionEnabled()) {
+      throw StateError('Acesso ao acompanhamento expirado.');
+    }
+    access._require(this);
   }
 
   Future<CycleConfiguration?> _configuration() => (_db.select(
@@ -87,7 +106,7 @@ final class CycleRepository {
         .asyncMap((_) async {
           access._require(this);
           final data = await _db.transaction(() async {
-            access._require(this);
+            await _requireAuthorized(access);
             final config = await _configuration();
             if (config == null || !config.enabled) {
               return (
@@ -118,7 +137,7 @@ final class CycleRepository {
     final ticket = _db.localMutations.capture(expectedUid: _db.identity!.uid);
     return _db.transaction(
       () async {
-        access._require(this);
+        await _requireAuthorized(access);
         final result = await operation();
         access._require(this);
         return result;
@@ -456,7 +475,7 @@ final class CycleRepository {
     CycleAccess access,
     CycleReminderPurpose purpose,
   ) async {
-    access._require(this);
+    await _requireAuthorized(access);
     final entry = await _reminderFor(purpose);
     access._require(this);
     final status = entry == null

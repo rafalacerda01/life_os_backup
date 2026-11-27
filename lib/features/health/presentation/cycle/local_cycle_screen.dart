@@ -70,6 +70,8 @@ class _LocalCycleScreenState extends ConsumerState<LocalCycleScreen>
   }
 
   Future<void> _open(CycleRepository repository) async {
+    final route = ModalRoute.of(context);
+    if (_prompting || route?.isCurrent != true) return;
     final generation = ++_generation;
     setState(() {
       _prompting = true;
@@ -77,10 +79,12 @@ class _LocalCycleScreenState extends ConsumerState<LocalCycleScreen>
     });
     try {
       final access = await repository.openAccess(
-        isCurrent: () => mounted && _generation == generation,
+        isCurrent: () =>
+            mounted && _generation == generation && route!.isActive,
       );
       if (!mounted || _generation != generation) return;
-      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      if (route?.isCurrent != true ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         _generation++;
         return;
       }
@@ -102,6 +106,7 @@ class _LocalCycleScreenState extends ConsumerState<LocalCycleScreen>
     CycleAccess access,
     bool enabled,
   ) async {
+    if (_prompting || ModalRoute.of(context)?.isCurrent != true) return;
     setState(() {
       _prompting = true;
       _message = null;

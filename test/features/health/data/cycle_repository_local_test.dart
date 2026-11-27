@@ -196,6 +196,28 @@ void main() {
   );
 
   test(
+    'an access issued before protection is enabled cannot read or change protected records through another repository',
+    () async {
+      final unprotected = await open();
+      await repository.activate(unprotected);
+      await repository.savePeriod(unprotected, '2026-11-20', '2026-11-24');
+      final other = CycleRepository(
+        db,
+        authenticate: () async => true,
+        clock: () => now,
+      );
+      final authorizedOther = (await other.openAccess(isCurrent: () => true))!;
+      expect(await other.changeProtection(authorizedOther, true), isTrue);
+      await expectLater(repository.watch(unprotected).first, throwsStateError);
+      await expectLater(
+        repository.deleteHistory(unprotected),
+        throwsStateError,
+      );
+      expect(await db.select(db.cyclePeriods).get(), hasLength(1));
+    },
+  );
+
+  test(
     'denied permission and failed native cancellation preserve reminder ownership',
     () async {
       final access = await open();
