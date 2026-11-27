@@ -519,6 +519,77 @@ class HealthRepository {
     }
   }
 
+  String _validatedMedicationName(String name, int? durationDays) {
+    final cleanName = InputSanitizer.sanitize(name);
+    if (cleanName.isEmpty || cleanName.length > 200) {
+      throw ArgumentError(
+        'Informe um nome de medicamento com até 200 caracteres.',
+      );
+    }
+    if (durationDays != null && (durationDays < 1 || durationDays > 3650)) {
+      throw ArgumentError('Informe uma duração de 1 a 3650 dias.');
+    }
+    return cleanName;
+  }
+
+  /// Window changes require a new explicit reminder opt-in. A failed native
+  /// cancellation prevents the database edit, and an interrupted edit is silent.
+  Future<bool> editLocalMedication(
+    int localId,
+    String id, {
+    required String name,
+    required DateTime startDate,
+    required int? durationDays,
+  }) {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final cleanName = _validatedMedicationName(name, durationDays);
+    final ticket = _db.localMutations.capture(expectedUid: _db.identity!.uid);
+    return _db.transaction(
+      () async {
+        final current =
+            await (_db.select(_db.medications)..where(
+                  (row) => row.id.equals(localId) & row.firestoreId.equals(id),
+                ))
+                .getSingleOrNull();
+        if (current == null) throw StateError('Medicamento indisponível.');
+        final windowChanged =
+            current.startDate.millisecondsSinceEpoch ~/ 1000 !=
+                startDate.millisecondsSinceEpoch ~/ 1000 ||
+            current.durationDays != durationDays;
+        final reminder = _localReminder;
+        var canceled = false;
+        if (windowChanged && reminder != null) {
+          final status = await reminder.status(id);
+          if (status.minuteOfDay != null) {
+            await reminder.cancel(id);
+            canceled = true;
+          }
+        }
+        await (_db.update(
+          _db.medications,
+        )..where((row) => row.id.equals(localId))).write(
+          MedicationsCompanion(
+            name: Value(cleanName),
+            startDate: windowChanged ? Value(startDate) : const Value.absent(),
+            durationDays: windowChanged
+                ? Value(durationDays)
+                : const Value.absent(),
+            endDate: windowChanged
+                ? Value(
+                    durationDays == null
+                        ? null
+                        : startDate.add(Duration(days: durationDays)),
+                  )
+                : const Value.absent(),
+          ),
+        );
+        return canceled;
+      },
+      admission: ticket,
+      waitForReopen: false,
+    );
+  }
+
   Future<void> addMedication(
     String name,
     DateTime startDate,
@@ -889,6 +960,96 @@ class HealthRepository {
     await (_db.update(
       _db.healthEntries,
     )..where((table) => table.docId.equals(docId))).write(updates);
+  }
+
+  Stream<List<({String day, String? mood, String? symptoms})>>
+  watchLocalObservations() {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final entries = _db.healthEntries;
+    final symptoms = _db.healthSymptoms;
+    final query =
+        _db.select(entries).join([
+            leftOuterJoin(symptoms, symptoms.day.equalsExp(entries.docId)),
+          ])
+          ..where(
+            entries.mood.equals(_defaultMood).not() | symptoms.day.isNotNull(),
+          )
+          ..orderBy([OrderingTerm.desc(entries.docId)]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          (
+            day: row.readTable(entries).docId,
+            mood: row.readTable(entries).mood == _defaultMood
+                ? null
+                : row.readTable(entries).mood,
+            symptoms: row.readTableOrNull(symptoms)?.symptoms,
+          ),
+      ],
+    );
+  }
+
+  Future<void> saveLocalObservation({
+    required String day,
+    required String? symptoms,
+    String? mood,
+    bool updateMood = false,
+  }) {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final dayDate = DateTime.tryParse(day);
+    if (dayDate == null ||
+        DateFormat('yyyy-MM-dd').format(dayDate) != day ||
+        day.compareTo(_getTodayDocId()) > 0) {
+      throw ArgumentError('Data inválida.');
+    }
+    final cleanSymptoms = InputSanitizer.sanitize(symptoms);
+    final cleanMood = mood == null ? _defaultMood : _sanitizeMood(mood);
+    if (cleanSymptoms.length > 500 || cleanMood.length > 40) {
+      throw ArgumentError('Descreva os sintomas em até 500 caracteres.');
+    }
+    final ticket = _db.localMutations.capture(expectedUid: _db.identity!.uid);
+    return _db.transaction(
+      () async {
+        final entries = _db.healthEntries;
+        final row = await (_db.select(
+          entries,
+        )..where((entry) => entry.docId.equals(day))).getSingleOrNull();
+        if (row == null &&
+            (cleanSymptoms.isNotEmpty ||
+                (updateMood && cleanMood != _defaultMood))) {
+          if (day != _getTodayDocId())
+            throw StateError('Registro indisponível.');
+          await _db
+              .into(entries)
+              .insert(
+                HealthEntriesCompanion.insert(
+                  docId: day,
+                  date: _now(),
+                  mood: updateMood ? Value(cleanMood) : const Value.absent(),
+                ),
+              );
+        } else if (row != null && updateMood) {
+          await (_db.update(entries)..where((entry) => entry.docId.equals(day)))
+              .write(HealthEntriesCompanion(mood: Value(cleanMood)));
+        }
+        if (cleanSymptoms.isEmpty) {
+          await (_db.delete(
+            _db.healthSymptoms,
+          )..where((entry) => entry.day.equals(day))).go();
+        } else {
+          await _db
+              .into(_db.healthSymptoms)
+              .insertOnConflictUpdate(
+                HealthSymptomsCompanion.insert(
+                  day: day,
+                  symptoms: cleanSymptoms,
+                ),
+              );
+        }
+      },
+      admission: ticket,
+      waitForReopen: false,
+    );
   }
 
   Future updateMood(String newMood) async {

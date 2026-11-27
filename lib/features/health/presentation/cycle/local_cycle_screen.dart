@@ -1,0 +1,1087 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:life_os/core/database/app_database.dart';
+import 'package:life_os/core/database/database_provider.dart';
+import 'package:life_os/features/health/data/repositories/cycle_repository.dart';
+import 'package:life_os/features/health/domain/cycle_forecast.dart';
+import 'package:life_os/features/health/presentation/providers/health_provider.dart';
+import 'package:life_os/features/health/services/local_medication_reminder.dart';
+import 'package:life_os/features/settings/data/local_profile_settings.dart';
+
+const _notice =
+    'As previsões do ciclo menstrual, ovulação e janela fértil são estimativas. Não devem ser utilizadas como método contraceptivo, diagnóstico médico ou substituição de orientação profissional.';
+const _rose = Color(0xFFFF6B9F);
+const _surface = Color(0xFF11182E);
+
+final _cycleRepository = Provider.autoDispose<CycleRepository>((ref) {
+  final auth = ref.watch(localProfileDeviceAuthProvider);
+  return CycleRepository(
+    ref.watch(databaseProvider),
+    authenticate: () async {
+      final confirmed = await auth.authenticateDevice(
+        reason:
+            'Confirme o bloqueio do dispositivo para abrir o acompanhamento.',
+        persistAcrossBackgrounding: false,
+      );
+      return confirmed && await awaitLocalDeviceForeground();
+    },
+    clock: ref.watch(healthDayClockProvider),
+    reminders: ref.watch(localMedicationReminderProvider),
+  );
+});
+
+class LocalCycleScreen extends ConsumerStatefulWidget {
+  const LocalCycleScreen({super.key});
+
+  @override
+  ConsumerState<LocalCycleScreen> createState() => _LocalCycleScreenState();
+}
+
+class _LocalCycleScreenState extends ConsumerState<LocalCycleScreen>
+    with WidgetsBindingObserver {
+  CycleAccess? _access;
+  int _generation = 0;
+  bool _prompting = false;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _access != null && !_prompting) {
+      _generation++;
+      setState(() {
+        _access = null;
+        _message = null;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _open(CycleRepository repository) async {
+    final generation = ++_generation;
+    setState(() {
+      _prompting = true;
+      _message = null;
+    });
+    try {
+      final access = await repository.openAccess(
+        isCurrent: () => mounted && _generation == generation,
+      );
+      if (!mounted || _generation != generation) return;
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        _generation++;
+        return;
+      }
+      setState(() {
+        _access = access;
+        if (access == null)
+          _message =
+              'Acesso bloqueado. Confirme a credencial do Android para continuar.';
+      });
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Acompanhamento indisponível.');
+    } finally {
+      if (mounted) setState(() => _prompting = false);
+    }
+  }
+
+  Future<void> _protect(
+    CycleRepository repository,
+    CycleAccess access,
+    bool enabled,
+  ) async {
+    setState(() {
+      _prompting = true;
+      _message = null;
+    });
+    try {
+      final changed = await repository.changeProtection(access, enabled);
+      if (mounted) {
+        _message = changed
+            ? (enabled
+                  ? 'Proteção adicional ativada.'
+                  : 'Proteção adicional desativada.')
+            : 'A credencial do Android não foi confirmada.';
+      }
+    } catch (_) {
+      if (mounted) _message = 'Não foi possível atualizar a proteção.';
+    } finally {
+      _generation++;
+      if (mounted)
+        setState(() {
+          _prompting = false;
+          _access = null;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = ref.watch(_cycleRepository);
+    final access = _access;
+    return Scaffold(
+      backgroundColor: const Color(0xFF070B14),
+      appBar: AppBar(title: const Text('Ciclo menstrual')),
+      body: !_prompting && access != null
+          ? _CycleWorkspace(
+              repository: repository,
+              access: access,
+              now: ref.watch(healthDayClockProvider),
+              onProtect: (enabled) => _protect(repository, access, enabled),
+            )
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _prompting
+                    ? const CircularProgressIndicator()
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_message != null)
+                            Semantics(liveRegion: true, child: Text(_message!)),
+                          FilledButton(
+                            onPressed: () => _open(repository),
+                            child: const Text('Abrir acompanhamento'),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+    );
+  }
+}
+
+class _CycleWorkspace extends StatefulWidget {
+  const _CycleWorkspace({
+    required this.repository,
+    required this.access,
+    required this.now,
+    required this.onProtect,
+  });
+
+  final CycleRepository repository;
+  final CycleAccess access;
+  final DateTime Function() now;
+  final ValueChanged<bool> onProtect;
+
+  @override
+  State<_CycleWorkspace> createState() => _CycleWorkspaceState();
+}
+
+class _CycleWorkspaceState extends State<_CycleWorkspace> {
+  late final _stream = widget.repository.watch(widget.access);
+  late DateTime _selected = cycleCivilDate(widget.now());
+  late DateTime _month = DateTime.utc(_selected.year, _selected.month);
+  bool _busy = false;
+  int _reminderRevision = 0;
+  String? _message;
+  CycleRepository get _repository => widget.repository;
+  CycleAccess get _access => widget.access;
+
+  Future<void> _run(
+    Future<void> Function() operation, {
+    String? success,
+  }) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await operation();
+      if (mounted && success != null) setState(() => _message = success);
+    } on ArgumentError catch (error) {
+      if (mounted) setState(() => _message = error.message as String);
+    } catch (_) {
+      if (mounted)
+        setState(() => _message = 'Não foi possível concluir a alteração.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirm(
+    String title,
+    Future<void> Function() operation, {
+    String? success,
+  }) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && accepted == true) await _run(operation, success: success);
+  }
+
+  void _select(DateTime date) => setState(() {
+    _selected = date;
+    _month = DateTime.utc(date.year, date.month);
+  });
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<CycleSnapshot>(
+    stream: _stream,
+    builder: (context, snapshot) {
+      if (snapshot.hasError)
+        return const Center(child: Text('Acompanhamento indisponível.'));
+      if (!snapshot.hasData)
+        return const Center(child: CircularProgressIndicator());
+      final value = snapshot.requireData;
+      final config = value.configuration;
+      final notice = _message == null
+          ? null
+          : Semantics(liveRegion: true, child: Text(_message!));
+      if (config == null || !config.enabled) {
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            Text(
+              config == null
+                  ? 'Ativar acompanhamento'
+                  : 'Acompanhamento desativado',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Ative para registrar datas, fluxo, sintomas, humor e uso de anticoncepcional, conforme desejar. Os dados ficam no banco cifrado deste dispositivo. Em Configurações do ciclo você pode desativar, proteger o acesso ou excluir o histórico.',
+            ),
+            const SizedBox(height: 12),
+            const Text(_notice),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() => _repository.activate(_access)),
+              child: Text(
+                config == null
+                    ? 'Ativar acompanhamento'
+                    : 'Reativar acompanhamento',
+              ),
+            ),
+            if (config != null)
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _confirm(
+                        'Excluir todo o histórico menstrual?',
+                        () => _repository.deleteHistory(_access),
+                        success: 'Histórico excluído.',
+                      ),
+                child: const Text('Excluir histórico menstrual'),
+              ),
+            ?notice,
+          ],
+        );
+      }
+
+      final today = cycleCivilDate(widget.now());
+      final forecast = estimateCycle(
+        today: today,
+        periodStarts: value.periods.map(
+          (item) => DateTime.parse(item.startDay),
+        ),
+        usualCycleDays: config.usualCycleDays,
+        usualPeriodDays: config.usualPeriodDays,
+        contraceptiveTracking: config.contraceptive,
+      );
+      final key = cycleDayKey(_selected);
+      final period = value.periods
+          .where(
+            (row) =>
+                row.startDay.compareTo(key) <= 0 &&
+                (row.endDay?.compareTo(key) ?? 1) >= 0,
+          )
+          .firstOrNull;
+      final record = value.days.where((row) => row.day == key).firstOrNull;
+      final dateFormat = DateFormat('dd/MM/yyyy');
+      final history = value.periods
+          .map((row) => DateTime.parse(row.startDay))
+          .toList();
+      final intervals = [
+        for (var i = 1; i < history.length; i++)
+          cycleCivilDate(
+            history[i - 1],
+          ).difference(cycleCivilDate(history[i])).inDays,
+      ];
+      final finished = value.periods.where((row) => row.endDay != null);
+      final averageDuration = finished.isEmpty
+          ? null
+          : finished
+                    .map(
+                      (row) =>
+                          cycleCivilDate(DateTime.parse(row.endDay!))
+                              .difference(
+                                cycleCivilDate(DateTime.parse(row.startDay)),
+                              )
+                              .inDays +
+                          1,
+                    )
+                    .reduce((total, days) => total + days) /
+                finished.length;
+
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _CycleCalendar(
+            month: _month,
+            selected: _selected,
+            today: today,
+            periods: value.periods,
+            days: value.days,
+            forecast: forecast,
+            onSelect: _select,
+            onMonth: (delta) => setState(
+              () => _month = DateTime.utc(_month.year, _month.month + delta),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (forecast == null)
+            const Text(
+              'Próxima menstruação indisponível com os registros atuais.',
+            )
+          else ...[
+            Text(
+              'Menstruação prevista em ${dateFormat.format(forecast.nextPeriod)}',
+            ),
+            if (forecast.ovulation != null)
+              Text(
+                'Ovulação estimada em ${dateFormat.format(forecast.ovulation!)}',
+              ),
+            if (forecast.fertileFrom != null)
+              Text(
+                'Janela fértil estimada de ${dateFormat.format(forecast.fertileFrom!)} a ${dateFormat.format(forecast.fertileThrough!)}',
+              ),
+          ],
+          if (forecast?.ovulation == null)
+            Text(
+              config.contraceptive
+                  ? 'Estimativas de ovulação e janela fértil indisponíveis com o controle de anticoncepcional ativo.'
+                  : 'Estimativas de ovulação e janela fértil indisponíveis com os registros atuais.',
+            ),
+          const SizedBox(height: 8),
+          const Text(_notice),
+          if (notice != null)
+            Padding(padding: const EdgeInsets.only(top: 12), child: notice),
+          if (!_selected.isAfter(today)) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Registro de ${dateFormat.format(_selected)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            _PeriodEditor(
+              key: ValueKey((key, period?.startDay, period?.endDay)),
+              day: key,
+              period: period,
+              busy: _busy,
+              onSave: (start, end) => _run(
+                () => _repository.savePeriod(
+                  _access,
+                  start,
+                  end,
+                  previousStart: period?.startDay,
+                ),
+                success: 'Menstruação salva.',
+              ),
+              onDelete: period == null
+                  ? null
+                  : () => _confirm(
+                      'Excluir a menstruação registrada?',
+                      () => _repository.deletePeriod(_access, period.startDay),
+                    ),
+            ),
+            _DailyEditor(
+              key: ValueKey((key, record, config.contraceptive)),
+              record: record,
+              tracking: config.contraceptive,
+              busy: _busy,
+              onSave: (flow, symptoms, mood, taken) => _run(
+                () => _repository.saveDay(
+                  _access,
+                  key,
+                  flow: flow,
+                  symptoms: symptoms,
+                  mood: mood,
+                  contraceptiveTaken: taken,
+                ),
+                success: 'Registro do dia salvo.',
+              ),
+              onDelete: record == null
+                  ? null
+                  : () => _confirm(
+                      'Excluir o registro deste dia?',
+                      () => _repository.deleteDay(_access, key),
+                    ),
+            ),
+          ],
+          ExpansionTile(
+            title: const Text('Histórico e estatísticas'),
+            children: [
+              ListTile(
+                title: Text('${value.periods.length} menstruações registradas'),
+              ),
+              if (intervals.isNotEmpty)
+                ListTile(
+                  title: Text(
+                    'Intervalo médio observado de ${(intervals.reduce((a, b) => a + b) / intervals.length).toStringAsFixed(1)} dias',
+                  ),
+                ),
+              if (averageDuration != null)
+                ListTile(
+                  title: Text(
+                    'Duração média registrada de ${averageDuration.toStringAsFixed(1)} dias',
+                  ),
+                ),
+              for (final row in value.periods)
+                ListTile(
+                  title: Text(
+                    'Menstruação em ${dateFormat.format(DateTime.parse(row.startDay))}',
+                  ),
+                  subtitle: Text(
+                    row.endDay == null
+                        ? 'Sem término registrado'
+                        : 'Término em ${dateFormat.format(DateTime.parse(row.endDay!))}',
+                  ),
+                  onTap: () =>
+                      _select(cycleCivilDate(DateTime.parse(row.startDay))),
+                ),
+              for (final row in value.days)
+                ListTile(
+                  title: Text(dateFormat.format(DateTime.parse(row.day))),
+                  subtitle: Text(
+                    [
+                      if (row.flow != null) 'Fluxo ${row.flow}',
+                      if (row.mood != null) row.mood!,
+                      if (row.symptoms != null) row.symptoms!,
+                      if (row.contraceptiveTaken)
+                        'Uso de anticoncepcional registrado',
+                    ].join(' · '),
+                  ),
+                  onTap: () => _select(cycleCivilDate(DateTime.parse(row.day))),
+                ),
+            ],
+          ),
+          ExpansionTile(
+            title: const Text('Configurações do ciclo'),
+            children: [
+              _CycleDurationForm(
+                key: ValueKey((config.usualCycleDays, config.usualPeriodDays)),
+                config: config,
+                busy: _busy,
+                onSave: (cycle, period) => _run(
+                  () => _repository.configure(_access, cycle, period),
+                  success: 'Configuração atualizada.',
+                ),
+              ),
+              SwitchListTile(
+                title: const Text('Controle de anticoncepcional'),
+                subtitle: const Text(
+                  'Este registro é pessoal e não confirma proteção contraceptiva.',
+                ),
+                value: config.contraceptive,
+                onChanged: _busy
+                    ? null
+                    : (enabled) => _run(
+                        () => _repository.setContraceptiveTracking(
+                          _access,
+                          enabled,
+                        ),
+                      ),
+              ),
+              SwitchListTile(
+                title: const Text('Exigir credencial do Android'),
+                subtitle: const Text(
+                  'Proteja o calendário, o histórico e as configurações com PIN ou biometria do dispositivo.',
+                ),
+                value: config.protected,
+                onChanged: _busy ? null : widget.onProtect,
+              ),
+              if (_repository.supportsReminders)
+                for (final purpose in CycleReminderPurpose.values)
+                  if (purpose != CycleReminderPurpose.contraceptive ||
+                      config.contraceptive)
+                    _reminderForm(
+                      purpose,
+                      value.reminders
+                          .where((row) => row.purpose == purpose.name)
+                          .firstOrNull,
+                    ),
+              ListTile(
+                title: const Text('Desativar acompanhamento'),
+                subtitle: const Text(
+                  'Mantém o histórico e cancela os lembretes.',
+                ),
+                onTap: _busy
+                    ? null
+                    : () => _confirm(
+                        'Desativar acompanhamento e cancelar os lembretes?',
+                        () => _repository.deactivate(_access),
+                      ),
+              ),
+              ListTile(
+                title: const Text('Excluir histórico menstrual'),
+                subtitle: const Text(
+                  'Remove registros e cancela os lembretes.',
+                ),
+                onTap: _busy
+                    ? null
+                    : () => _confirm(
+                        'Excluir todo o histórico menstrual?',
+                        () => _repository.deleteHistory(_access),
+                        success: 'Histórico excluído.',
+                      ),
+              ),
+            ],
+          ),
+        ],
+      );
+    },
+  );
+
+  Widget _reminderForm(
+    CycleReminderPurpose purpose,
+    CycleReminderEntry? entry,
+  ) => _CycleReminderForm(
+    key: ValueKey((purpose, entry?.opaqueId, entry?.minute, _reminderRevision)),
+    purpose: purpose,
+    entry: entry,
+    status: () => _repository.reminderStatus(_access, purpose),
+    busy: _busy,
+    onSave: (minute, message) => _run(() async {
+      final scheduled = await _repository.scheduleReminder(
+        _access,
+        purpose,
+        minute,
+        message,
+      );
+      if (mounted) {
+        setState(() {
+          _reminderRevision++;
+          if (!scheduled) _message = 'Permissão de notificações não concedida.';
+        });
+      }
+    }),
+    onCancel: entry == null
+        ? null
+        : () => _run(
+            () => _repository.cancelReminder(_access, purpose),
+            success: 'Lembrete cancelado.',
+          ),
+  );
+}
+
+class _CycleCalendar extends StatelessWidget {
+  const _CycleCalendar({
+    required this.month,
+    required this.selected,
+    required this.today,
+    required this.periods,
+    required this.days,
+    required this.forecast,
+    required this.onSelect,
+    required this.onMonth,
+  });
+
+  final DateTime month;
+  final DateTime selected;
+  final DateTime today;
+  final List<CyclePeriod> periods;
+  final List<CycleDailyRecord> days;
+  final CycleForecast? forecast;
+  final ValueChanged<DateTime> onSelect;
+  final ValueChanged<int> onMonth;
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = month.weekday - 1;
+    final count = DateTime.utc(month.year, month.month + 1, 0).day;
+    final symptomDays = {
+      for (final row in days)
+        if (row.symptoms != null) row.day,
+    };
+    return Card(
+      color: _surface,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Mês anterior',
+                  onPressed: month.year <= 1900 && month.month == 1
+                      ? null
+                      : () => onMonth(-1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                Expanded(
+                  child: Text(
+                    DateFormat('MMMM yyyy', 'pt_BR').format(month),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Próximo mês',
+                  onPressed: month.year >= 2100 && month.month == 12
+                      ? null
+                      : () => onMonth(1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                for (final name in ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'])
+                  Expanded(child: Center(child: Text(name))),
+              ],
+            ),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisExtent: 48,
+              ),
+              itemCount: count + offset,
+              itemBuilder: (context, index) {
+                if (index < offset) return const SizedBox.shrink();
+                final day = DateTime.utc(
+                  month.year,
+                  month.month,
+                  index - offset + 1,
+                );
+                final key = cycleDayKey(day);
+                final event = periods.any(
+                  (row) =>
+                      row.startDay.compareTo(key) <= 0 &&
+                      (row.endDay == null
+                          ? row.startDay == key
+                          : row.endDay!.compareTo(key) >= 0),
+                );
+                final predicted =
+                    forecast != null &&
+                    _inRange(
+                      day,
+                      forecast!.nextPeriod,
+                      forecast!.predictedPeriodEnd,
+                    );
+                final ovulation = day == forecast?.ovulation;
+                final fertile =
+                    forecast?.fertileFrom != null &&
+                    _inRange(
+                      day,
+                      forecast!.fertileFrom!,
+                      forecast!.fertileThrough!,
+                    );
+                final symptoms = symptomDays.contains(key);
+                final markers = [
+                  if (event) (label: 'menstruação registrada', color: _rose),
+                  if (predicted)
+                    (
+                      label: 'menstruação prevista',
+                      color: Colors.pinkAccent.shade100,
+                    ),
+                  if (ovulation)
+                    (label: 'ovulação estimada', color: Colors.amberAccent),
+                  if (fertile)
+                    (
+                      label: 'janela fértil estimada',
+                      color: Colors.purpleAccent,
+                    ),
+                  if (symptoms)
+                    (
+                      label: 'sintomas registrados',
+                      color: Colors.lightBlueAccent,
+                    ),
+                ];
+                final label = [
+                  DateFormat('dd/MM/yyyy').format(day),
+                  if (day == today) 'hoje',
+                  ...markers.map((marker) => marker.label),
+                ].join(', ');
+                return Semantics(
+                  label: label,
+                  selected: selected == day,
+                  button: true,
+                  excludeSemantics: true,
+                  onTap: () => onSelect(day),
+                  child: InkWell(
+                    onTap: () => onSelect(day),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: selected == day
+                            ? Border.all(color: _rose)
+                            : null,
+                        borderRadius: BorderRadius.circular(8),
+                        color: event ? _rose.withValues(alpha: 0.24) : null,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('${day.day}'),
+                          Wrap(
+                            spacing: 2,
+                            children: [
+                              for (final marker in markers) _Dot(marker.color),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                _legend(_rose, 'Menstruação registrada'),
+                _legend(Colors.pinkAccent.shade100, 'Menstruação prevista'),
+                _legend(Colors.amberAccent, 'Ovulação estimada'),
+                _legend(Colors.purpleAccent, 'Janela fértil estimada'),
+                _legend(Colors.lightBlueAccent, 'Sintomas registrados'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _inRange(DateTime date, DateTime from, DateTime to) =>
+      !date.isBefore(from) && !date.isAfter(to);
+  Widget _legend(Color color, String label) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [_Dot(color), const SizedBox(width: 4), Text(label)],
+  );
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+  final Color color;
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.circle, color: color, size: 5);
+}
+
+class _PeriodEditor extends StatefulWidget {
+  const _PeriodEditor({
+    super.key,
+    required this.day,
+    required this.period,
+    required this.busy,
+    required this.onSave,
+    this.onDelete,
+  });
+
+  final String day;
+  final CyclePeriod? period;
+  final bool busy;
+  final void Function(String, String?) onSave;
+  final VoidCallback? onDelete;
+
+  @override
+  State<_PeriodEditor> createState() => _PeriodEditorState();
+}
+
+class _PeriodEditorState extends State<_PeriodEditor> {
+  late String _start = widget.period?.startDay ?? widget.day;
+  late String _end = widget.period?.endDay ?? '';
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      title: Text(
+        widget.period == null ? 'Registrar menstruação' : 'Editar menstruação',
+      ),
+      children: [
+        TextFormField(
+          initialValue: _start,
+          decoration: const InputDecoration(labelText: 'Início (AAAA-MM-DD)'),
+          onChanged: (value) => _start = value,
+        ),
+        TextFormField(
+          initialValue: _end,
+          decoration: const InputDecoration(
+            labelText: 'Término (AAAA-MM-DD, opcional)',
+          ),
+          onChanged: (value) => _end = value,
+        ),
+        FilledButton(
+          onPressed: widget.busy
+              ? null
+              : () => widget.onSave(
+                  _start.trim(),
+                  _end.trim().isEmpty ? null : _end.trim(),
+                ),
+          child: const Text('Salvar menstruação'),
+        ),
+        if (widget.onDelete != null)
+          TextButton(
+            onPressed: widget.busy ? null : widget.onDelete,
+            child: const Text('Excluir menstruação'),
+          ),
+      ],
+    );
+  }
+}
+
+class _DailyEditor extends StatefulWidget {
+  const _DailyEditor({
+    super.key,
+    required this.record,
+    required this.tracking,
+    required this.busy,
+    required this.onSave,
+    this.onDelete,
+  });
+  final CycleDailyRecord? record;
+  final bool tracking;
+  final bool busy;
+  final void Function(String?, String, String, bool) onSave;
+  final VoidCallback? onDelete;
+
+  @override
+  State<_DailyEditor> createState() => _DailyEditorState();
+}
+
+class _DailyEditorState extends State<_DailyEditor> {
+  late String _flow = widget.record?.flow ?? '';
+  late String _symptoms = widget.record?.symptoms ?? '';
+  late String _mood = widget.record?.mood ?? '';
+  late bool _taken = widget.record?.contraceptiveTaken ?? false;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    title: const Text('Fluxo, sintomas, humor e uso registrado'),
+    children: [
+      DropdownButtonFormField<String>(
+        initialValue: _flow,
+        decoration: const InputDecoration(labelText: 'Intensidade do fluxo'),
+        items: [
+          const DropdownMenuItem(
+            value: '',
+            child: Text('Sem intensidade registrada'),
+          ),
+          for (final flow in CycleRepository.flows)
+            DropdownMenuItem(value: flow, child: Text(flow)),
+        ],
+        onChanged: widget.busy ? null : (value) => _flow = value ?? '',
+      ),
+      TextFormField(
+        initialValue: _symptoms,
+        maxLength: 500,
+        maxLines: 3,
+        decoration: const InputDecoration(labelText: 'Sintomas'),
+        onChanged: (value) => _symptoms = value,
+      ),
+      TextFormField(
+        initialValue: _mood,
+        maxLength: 40,
+        decoration: const InputDecoration(labelText: 'Humor'),
+        onChanged: (value) => _mood = value,
+      ),
+      if (widget.tracking || _taken)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Uso de anticoncepcional registrado'),
+          value: _taken,
+          onChanged: widget.busy
+              ? null
+              : (value) => setState(() => _taken = value ?? false),
+        ),
+      FilledButton(
+        onPressed: widget.busy
+            ? null
+            : () => widget.onSave(
+                _flow.isEmpty ? null : _flow,
+                _symptoms,
+                _mood,
+                _taken,
+              ),
+        child: const Text('Salvar registro do dia'),
+      ),
+      if (widget.onDelete != null)
+        TextButton(
+          onPressed: widget.busy ? null : widget.onDelete,
+          child: const Text('Excluir registro do dia'),
+        ),
+    ],
+  );
+}
+
+class _CycleDurationForm extends StatefulWidget {
+  const _CycleDurationForm({
+    super.key,
+    required this.config,
+    required this.busy,
+    required this.onSave,
+  });
+  final CycleConfiguration config;
+  final bool busy;
+  final void Function(int, int) onSave;
+
+  @override
+  State<_CycleDurationForm> createState() => _CycleDurationFormState();
+}
+
+class _CycleDurationFormState extends State<_CycleDurationForm> {
+  late String _cycle = widget.config.usualCycleDays.toString();
+  late String _period = widget.config.usualPeriodDays.toString();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      TextFormField(
+        initialValue: _cycle,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Duração média do ciclo em dias',
+        ),
+        onChanged: (value) => _cycle = value,
+      ),
+      TextFormField(
+        initialValue: _period,
+        keyboardType: TextInputType.number,
+        decoration: const InputDecoration(
+          labelText: 'Duração da menstruação em dias',
+        ),
+        onChanged: (value) => _period = value,
+      ),
+      FilledButton(
+        onPressed: widget.busy
+            ? null
+            : () => widget.onSave(
+                int.tryParse(_cycle.trim()) ?? 0,
+                int.tryParse(_period.trim()) ?? 0,
+              ),
+        child: const Text('Salvar durações'),
+      ),
+    ],
+  );
+}
+
+class _CycleReminderForm extends StatefulWidget {
+  const _CycleReminderForm({
+    super.key,
+    required this.purpose,
+    required this.entry,
+    required this.status,
+    required this.busy,
+    required this.onSave,
+    this.onCancel,
+  });
+  final CycleReminderPurpose purpose;
+  final CycleReminderEntry? entry;
+  final Future<MedicationReminderStatus?> Function() status;
+  final bool busy;
+  final void Function(int, String) onSave;
+  final VoidCallback? onCancel;
+
+  @override
+  State<_CycleReminderForm> createState() => _CycleReminderFormState();
+}
+
+class _CycleReminderFormState extends State<_CycleReminderForm> {
+  late String _time = widget.entry == null
+      ? ''
+      : '${(widget.entry!.minute ~/ 60).toString().padLeft(2, '0')}:${(widget.entry!.minute % 60).toString().padLeft(2, '0')}';
+  late String _message = widget.entry?.message ?? '';
+  late final _status = widget.status();
+  bool _invalid = false;
+
+  @override
+  Widget build(BuildContext context) => ExpansionTile(
+    title: Text(
+      widget.purpose == CycleReminderPurpose.personal
+          ? 'Lembrete pessoal'
+          : 'Lembrete de anticoncepcional',
+    ),
+    children: [
+      const Text(
+        'A notificação externa é genérica. O texto abaixo fica disponível neste módulo.',
+      ),
+      if (widget.entry != null)
+        FutureBuilder<MedicationReminderStatus?>(
+          future: _status,
+          builder: (context, snapshot) {
+            if (!snapshot.hasError &&
+                snapshot.connectionState != ConnectionState.done)
+              return const SizedBox.shrink();
+            final state = snapshot.data;
+            return Text(
+              state?.armed == true &&
+                      state?.allowed == true &&
+                      state?.minuteOfDay == widget.entry?.minute
+                  ? (state?.exact == true
+                        ? 'Lembrete ativo'
+                        : 'Lembrete ativo. A entrega pode atrasar.')
+                  : 'Lembrete sem entrega confirmada. Confira a permissão e salve novamente.',
+            );
+          },
+        ),
+      TextFormField(
+        initialValue: _time,
+        keyboardType: TextInputType.datetime,
+        decoration: InputDecoration(
+          labelText: 'Horário diário (HH:MM)',
+          errorText: _invalid ? 'Informe um horário válido.' : null,
+        ),
+        onChanged: (value) => _time = value,
+      ),
+      TextFormField(
+        initialValue: _message,
+        maxLength: 120,
+        decoration: const InputDecoration(
+          labelText: 'Texto para exibição dentro do módulo',
+        ),
+        onChanged: (value) => _message = value,
+      ),
+      FilledButton(
+        onPressed: widget.busy
+            ? null
+            : () {
+                final match = RegExp(
+                  r'^([01]?\d|2[0-3]):([0-5]\d)$',
+                ).firstMatch(_time.trim());
+                setState(() => _invalid = match == null);
+                if (match != null)
+                  widget.onSave(
+                    int.parse(match[1]!) * 60 + int.parse(match[2]!),
+                    _message,
+                  );
+              },
+        child: const Text('Salvar lembrete'),
+      ),
+      if (widget.onCancel != null)
+        TextButton(
+          onPressed: widget.busy ? null : widget.onCancel,
+          child: const Text('Cancelar lembrete'),
+        ),
+    ],
+  );
+}

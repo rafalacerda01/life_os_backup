@@ -106,7 +106,8 @@ class LocalProfileUnlock extends Notifier<bool> {
       final unlocked = await ref
           .read(localProfileDeviceAuthProvider)
           .authenticateDevice(reason: reason);
-      if (!ref.mounted || !unlocked || !await _awaitForeground()) return false;
+      if (!ref.mounted || !unlocked || !await awaitLocalDeviceForeground())
+        return false;
       if (!ref.mounted ||
           WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
         return false;
@@ -118,32 +119,32 @@ class LocalProfileUnlock extends Notifier<bool> {
     }
   }
 
-  // Android can report successful authentication before dismissing its window.
-  // Only wait for the inactive-to-resumed transition from that credential UI.
-  Future<bool> _awaitForeground() async {
-    final state = WidgetsBinding.instance.lifecycleState;
-    if (state == AppLifecycleState.resumed) return true;
-    if (state != AppLifecycleState.inactive) return false;
-
-    final foreground = Completer<bool>();
-    final listener = AppLifecycleListener(
-      onStateChange: (next) {
-        if (!foreground.isCompleted && next != AppLifecycleState.inactive) {
-          foreground.complete(next == AppLifecycleState.resumed);
-        }
-      },
-    );
-    try {
-      return await foreground.future.timeout(
-        const Duration(seconds: 3),
-        onTimeout: () => false,
-      );
-    } finally {
-      listener.dispose();
-    }
-  }
-
   void lock() => state = false;
+}
+
+// Android can report successful authentication before dismissing its window.
+// Only wait for the inactive-to-resumed transition from that credential UI.
+Future<bool> awaitLocalDeviceForeground() async {
+  final state = WidgetsBinding.instance.lifecycleState;
+  if (state == AppLifecycleState.resumed) return true;
+  if (state != AppLifecycleState.inactive) return false;
+
+  final foreground = Completer<bool>();
+  final listener = AppLifecycleListener(
+    onStateChange: (next) {
+      if (!foreground.isCompleted && next != AppLifecycleState.inactive) {
+        foreground.complete(next == AppLifecycleState.resumed);
+      }
+    },
+  );
+  try {
+    return await foreground.future.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => false,
+    );
+  } finally {
+    listener.dispose();
+  }
 }
 
 final localProfileSettingsProvider =

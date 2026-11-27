@@ -9117,6 +9117,1331 @@ class HealthSymptomsCompanion extends UpdateCompanion<HealthSymptom> {
   }
 }
 
+class $CycleConfigurationsTable extends CycleConfigurations
+    with TableInfo<$CycleConfigurationsTable, CycleConfiguration> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CycleConfigurationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _protectedMeta = const VerificationMeta(
+    'protected',
+  );
+  @override
+  late final GeneratedColumn<bool> protected = GeneratedColumn<bool>(
+    'protected',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("protected" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _usualCycleDaysMeta = const VerificationMeta(
+    'usualCycleDays',
+  );
+  @override
+  late final GeneratedColumn<int> usualCycleDays = GeneratedColumn<int>(
+    'usual_cycle_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _usualPeriodDaysMeta = const VerificationMeta(
+    'usualPeriodDays',
+  );
+  @override
+  late final GeneratedColumn<int> usualPeriodDays = GeneratedColumn<int>(
+    'usual_period_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contraceptiveMeta = const VerificationMeta(
+    'contraceptive',
+  );
+  @override
+  late final GeneratedColumn<bool> contraceptive = GeneratedColumn<bool>(
+    'contraceptive',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("contraceptive" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    enabled,
+    protected,
+    usualCycleDays,
+    usualPeriodDays,
+    contraceptive,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cycle_configurations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CycleConfiguration> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_enabledMeta);
+    }
+    if (data.containsKey('protected')) {
+      context.handle(
+        _protectedMeta,
+        protected.isAcceptableOrUnknown(data['protected']!, _protectedMeta),
+      );
+    }
+    if (data.containsKey('usual_cycle_days')) {
+      context.handle(
+        _usualCycleDaysMeta,
+        usualCycleDays.isAcceptableOrUnknown(
+          data['usual_cycle_days']!,
+          _usualCycleDaysMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_usualCycleDaysMeta);
+    }
+    if (data.containsKey('usual_period_days')) {
+      context.handle(
+        _usualPeriodDaysMeta,
+        usualPeriodDays.isAcceptableOrUnknown(
+          data['usual_period_days']!,
+          _usualPeriodDaysMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_usualPeriodDaysMeta);
+    }
+    if (data.containsKey('contraceptive')) {
+      context.handle(
+        _contraceptiveMeta,
+        contraceptive.isAcceptableOrUnknown(
+          data['contraceptive']!,
+          _contraceptiveMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CycleConfiguration map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CycleConfiguration(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      protected: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}protected'],
+      )!,
+      usualCycleDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}usual_cycle_days'],
+      )!,
+      usualPeriodDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}usual_period_days'],
+      )!,
+      contraceptive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}contraceptive'],
+      )!,
+    );
+  }
+
+  @override
+  $CycleConfigurationsTable createAlias(String alias) {
+    return $CycleConfigurationsTable(attachedDatabase, alias);
+  }
+}
+
+class CycleConfiguration extends DataClass
+    implements Insertable<CycleConfiguration> {
+  final int id;
+  final bool enabled;
+  final bool protected;
+  final int usualCycleDays;
+  final int usualPeriodDays;
+  final bool contraceptive;
+  const CycleConfiguration({
+    required this.id,
+    required this.enabled,
+    required this.protected,
+    required this.usualCycleDays,
+    required this.usualPeriodDays,
+    required this.contraceptive,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['enabled'] = Variable<bool>(enabled);
+    map['protected'] = Variable<bool>(protected);
+    map['usual_cycle_days'] = Variable<int>(usualCycleDays);
+    map['usual_period_days'] = Variable<int>(usualPeriodDays);
+    map['contraceptive'] = Variable<bool>(contraceptive);
+    return map;
+  }
+
+  CycleConfigurationsCompanion toCompanion(bool nullToAbsent) {
+    return CycleConfigurationsCompanion(
+      id: Value(id),
+      enabled: Value(enabled),
+      protected: Value(protected),
+      usualCycleDays: Value(usualCycleDays),
+      usualPeriodDays: Value(usualPeriodDays),
+      contraceptive: Value(contraceptive),
+    );
+  }
+
+  factory CycleConfiguration.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CycleConfiguration(
+      id: serializer.fromJson<int>(json['id']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      protected: serializer.fromJson<bool>(json['protected']),
+      usualCycleDays: serializer.fromJson<int>(json['usualCycleDays']),
+      usualPeriodDays: serializer.fromJson<int>(json['usualPeriodDays']),
+      contraceptive: serializer.fromJson<bool>(json['contraceptive']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'enabled': serializer.toJson<bool>(enabled),
+      'protected': serializer.toJson<bool>(protected),
+      'usualCycleDays': serializer.toJson<int>(usualCycleDays),
+      'usualPeriodDays': serializer.toJson<int>(usualPeriodDays),
+      'contraceptive': serializer.toJson<bool>(contraceptive),
+    };
+  }
+
+  CycleConfiguration copyWith({
+    int? id,
+    bool? enabled,
+    bool? protected,
+    int? usualCycleDays,
+    int? usualPeriodDays,
+    bool? contraceptive,
+  }) => CycleConfiguration(
+    id: id ?? this.id,
+    enabled: enabled ?? this.enabled,
+    protected: protected ?? this.protected,
+    usualCycleDays: usualCycleDays ?? this.usualCycleDays,
+    usualPeriodDays: usualPeriodDays ?? this.usualPeriodDays,
+    contraceptive: contraceptive ?? this.contraceptive,
+  );
+  CycleConfiguration copyWithCompanion(CycleConfigurationsCompanion data) {
+    return CycleConfiguration(
+      id: data.id.present ? data.id.value : this.id,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      protected: data.protected.present ? data.protected.value : this.protected,
+      usualCycleDays: data.usualCycleDays.present
+          ? data.usualCycleDays.value
+          : this.usualCycleDays,
+      usualPeriodDays: data.usualPeriodDays.present
+          ? data.usualPeriodDays.value
+          : this.usualPeriodDays,
+      contraceptive: data.contraceptive.present
+          ? data.contraceptive.value
+          : this.contraceptive,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleConfiguration(')
+          ..write('id: $id, ')
+          ..write('enabled: $enabled, ')
+          ..write('protected: $protected, ')
+          ..write('usualCycleDays: $usualCycleDays, ')
+          ..write('usualPeriodDays: $usualPeriodDays, ')
+          ..write('contraceptive: $contraceptive')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    enabled,
+    protected,
+    usualCycleDays,
+    usualPeriodDays,
+    contraceptive,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CycleConfiguration &&
+          other.id == this.id &&
+          other.enabled == this.enabled &&
+          other.protected == this.protected &&
+          other.usualCycleDays == this.usualCycleDays &&
+          other.usualPeriodDays == this.usualPeriodDays &&
+          other.contraceptive == this.contraceptive);
+}
+
+class CycleConfigurationsCompanion extends UpdateCompanion<CycleConfiguration> {
+  final Value<int> id;
+  final Value<bool> enabled;
+  final Value<bool> protected;
+  final Value<int> usualCycleDays;
+  final Value<int> usualPeriodDays;
+  final Value<bool> contraceptive;
+  const CycleConfigurationsCompanion({
+    this.id = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.protected = const Value.absent(),
+    this.usualCycleDays = const Value.absent(),
+    this.usualPeriodDays = const Value.absent(),
+    this.contraceptive = const Value.absent(),
+  });
+  CycleConfigurationsCompanion.insert({
+    this.id = const Value.absent(),
+    required bool enabled,
+    this.protected = const Value.absent(),
+    required int usualCycleDays,
+    required int usualPeriodDays,
+    this.contraceptive = const Value.absent(),
+  }) : enabled = Value(enabled),
+       usualCycleDays = Value(usualCycleDays),
+       usualPeriodDays = Value(usualPeriodDays);
+  static Insertable<CycleConfiguration> custom({
+    Expression<int>? id,
+    Expression<bool>? enabled,
+    Expression<bool>? protected,
+    Expression<int>? usualCycleDays,
+    Expression<int>? usualPeriodDays,
+    Expression<bool>? contraceptive,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (enabled != null) 'enabled': enabled,
+      if (protected != null) 'protected': protected,
+      if (usualCycleDays != null) 'usual_cycle_days': usualCycleDays,
+      if (usualPeriodDays != null) 'usual_period_days': usualPeriodDays,
+      if (contraceptive != null) 'contraceptive': contraceptive,
+    });
+  }
+
+  CycleConfigurationsCompanion copyWith({
+    Value<int>? id,
+    Value<bool>? enabled,
+    Value<bool>? protected,
+    Value<int>? usualCycleDays,
+    Value<int>? usualPeriodDays,
+    Value<bool>? contraceptive,
+  }) {
+    return CycleConfigurationsCompanion(
+      id: id ?? this.id,
+      enabled: enabled ?? this.enabled,
+      protected: protected ?? this.protected,
+      usualCycleDays: usualCycleDays ?? this.usualCycleDays,
+      usualPeriodDays: usualPeriodDays ?? this.usualPeriodDays,
+      contraceptive: contraceptive ?? this.contraceptive,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (protected.present) {
+      map['protected'] = Variable<bool>(protected.value);
+    }
+    if (usualCycleDays.present) {
+      map['usual_cycle_days'] = Variable<int>(usualCycleDays.value);
+    }
+    if (usualPeriodDays.present) {
+      map['usual_period_days'] = Variable<int>(usualPeriodDays.value);
+    }
+    if (contraceptive.present) {
+      map['contraceptive'] = Variable<bool>(contraceptive.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleConfigurationsCompanion(')
+          ..write('id: $id, ')
+          ..write('enabled: $enabled, ')
+          ..write('protected: $protected, ')
+          ..write('usualCycleDays: $usualCycleDays, ')
+          ..write('usualPeriodDays: $usualPeriodDays, ')
+          ..write('contraceptive: $contraceptive')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CyclePeriodsTable extends CyclePeriods
+    with TableInfo<$CyclePeriodsTable, CyclePeriod> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CyclePeriodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _startDayMeta = const VerificationMeta(
+    'startDay',
+  );
+  @override
+  late final GeneratedColumn<String> startDay = GeneratedColumn<String>(
+    'start_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endDayMeta = const VerificationMeta('endDay');
+  @override
+  late final GeneratedColumn<String> endDay = GeneratedColumn<String>(
+    'end_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [startDay, endDay];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cycle_periods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CyclePeriod> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('start_day')) {
+      context.handle(
+        _startDayMeta,
+        startDay.isAcceptableOrUnknown(data['start_day']!, _startDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDayMeta);
+    }
+    if (data.containsKey('end_day')) {
+      context.handle(
+        _endDayMeta,
+        endDay.isAcceptableOrUnknown(data['end_day']!, _endDayMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {startDay};
+  @override
+  CyclePeriod map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CyclePeriod(
+      startDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_day'],
+      )!,
+      endDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_day'],
+      ),
+    );
+  }
+
+  @override
+  $CyclePeriodsTable createAlias(String alias) {
+    return $CyclePeriodsTable(attachedDatabase, alias);
+  }
+}
+
+class CyclePeriod extends DataClass implements Insertable<CyclePeriod> {
+  final String startDay;
+  final String? endDay;
+  const CyclePeriod({required this.startDay, this.endDay});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['start_day'] = Variable<String>(startDay);
+    if (!nullToAbsent || endDay != null) {
+      map['end_day'] = Variable<String>(endDay);
+    }
+    return map;
+  }
+
+  CyclePeriodsCompanion toCompanion(bool nullToAbsent) {
+    return CyclePeriodsCompanion(
+      startDay: Value(startDay),
+      endDay: endDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDay),
+    );
+  }
+
+  factory CyclePeriod.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CyclePeriod(
+      startDay: serializer.fromJson<String>(json['startDay']),
+      endDay: serializer.fromJson<String?>(json['endDay']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'startDay': serializer.toJson<String>(startDay),
+      'endDay': serializer.toJson<String?>(endDay),
+    };
+  }
+
+  CyclePeriod copyWith({
+    String? startDay,
+    Value<String?> endDay = const Value.absent(),
+  }) => CyclePeriod(
+    startDay: startDay ?? this.startDay,
+    endDay: endDay.present ? endDay.value : this.endDay,
+  );
+  CyclePeriod copyWithCompanion(CyclePeriodsCompanion data) {
+    return CyclePeriod(
+      startDay: data.startDay.present ? data.startDay.value : this.startDay,
+      endDay: data.endDay.present ? data.endDay.value : this.endDay,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CyclePeriod(')
+          ..write('startDay: $startDay, ')
+          ..write('endDay: $endDay')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(startDay, endDay);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CyclePeriod &&
+          other.startDay == this.startDay &&
+          other.endDay == this.endDay);
+}
+
+class CyclePeriodsCompanion extends UpdateCompanion<CyclePeriod> {
+  final Value<String> startDay;
+  final Value<String?> endDay;
+  final Value<int> rowid;
+  const CyclePeriodsCompanion({
+    this.startDay = const Value.absent(),
+    this.endDay = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CyclePeriodsCompanion.insert({
+    required String startDay,
+    this.endDay = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : startDay = Value(startDay);
+  static Insertable<CyclePeriod> custom({
+    Expression<String>? startDay,
+    Expression<String>? endDay,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (startDay != null) 'start_day': startDay,
+      if (endDay != null) 'end_day': endDay,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CyclePeriodsCompanion copyWith({
+    Value<String>? startDay,
+    Value<String?>? endDay,
+    Value<int>? rowid,
+  }) {
+    return CyclePeriodsCompanion(
+      startDay: startDay ?? this.startDay,
+      endDay: endDay ?? this.endDay,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (startDay.present) {
+      map['start_day'] = Variable<String>(startDay.value);
+    }
+    if (endDay.present) {
+      map['end_day'] = Variable<String>(endDay.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CyclePeriodsCompanion(')
+          ..write('startDay: $startDay, ')
+          ..write('endDay: $endDay, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CycleDailyRecordsTable extends CycleDailyRecords
+    with TableInfo<$CycleDailyRecordsTable, CycleDailyRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CycleDailyRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _flowMeta = const VerificationMeta('flow');
+  @override
+  late final GeneratedColumn<String> flow = GeneratedColumn<String>(
+    'flow',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _symptomsMeta = const VerificationMeta(
+    'symptoms',
+  );
+  @override
+  late final GeneratedColumn<String> symptoms = GeneratedColumn<String>(
+    'symptoms',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _moodMeta = const VerificationMeta('mood');
+  @override
+  late final GeneratedColumn<String> mood = GeneratedColumn<String>(
+    'mood',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contraceptiveTakenMeta =
+      const VerificationMeta('contraceptiveTaken');
+  @override
+  late final GeneratedColumn<bool> contraceptiveTaken = GeneratedColumn<bool>(
+    'contraceptive_taken',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("contraceptive_taken" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    day,
+    flow,
+    symptoms,
+    mood,
+    contraceptiveTaken,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cycle_daily_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CycleDailyRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('flow')) {
+      context.handle(
+        _flowMeta,
+        flow.isAcceptableOrUnknown(data['flow']!, _flowMeta),
+      );
+    }
+    if (data.containsKey('symptoms')) {
+      context.handle(
+        _symptomsMeta,
+        symptoms.isAcceptableOrUnknown(data['symptoms']!, _symptomsMeta),
+      );
+    }
+    if (data.containsKey('mood')) {
+      context.handle(
+        _moodMeta,
+        mood.isAcceptableOrUnknown(data['mood']!, _moodMeta),
+      );
+    }
+    if (data.containsKey('contraceptive_taken')) {
+      context.handle(
+        _contraceptiveTakenMeta,
+        contraceptiveTaken.isAcceptableOrUnknown(
+          data['contraceptive_taken']!,
+          _contraceptiveTakenMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {day};
+  @override
+  CycleDailyRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CycleDailyRecord(
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      flow: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}flow'],
+      ),
+      symptoms: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}symptoms'],
+      ),
+      mood: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mood'],
+      ),
+      contraceptiveTaken: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}contraceptive_taken'],
+      )!,
+    );
+  }
+
+  @override
+  $CycleDailyRecordsTable createAlias(String alias) {
+    return $CycleDailyRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class CycleDailyRecord extends DataClass
+    implements Insertable<CycleDailyRecord> {
+  final String day;
+  final String? flow;
+  final String? symptoms;
+  final String? mood;
+  final bool contraceptiveTaken;
+  const CycleDailyRecord({
+    required this.day,
+    this.flow,
+    this.symptoms,
+    this.mood,
+    required this.contraceptiveTaken,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['day'] = Variable<String>(day);
+    if (!nullToAbsent || flow != null) {
+      map['flow'] = Variable<String>(flow);
+    }
+    if (!nullToAbsent || symptoms != null) {
+      map['symptoms'] = Variable<String>(symptoms);
+    }
+    if (!nullToAbsent || mood != null) {
+      map['mood'] = Variable<String>(mood);
+    }
+    map['contraceptive_taken'] = Variable<bool>(contraceptiveTaken);
+    return map;
+  }
+
+  CycleDailyRecordsCompanion toCompanion(bool nullToAbsent) {
+    return CycleDailyRecordsCompanion(
+      day: Value(day),
+      flow: flow == null && nullToAbsent ? const Value.absent() : Value(flow),
+      symptoms: symptoms == null && nullToAbsent
+          ? const Value.absent()
+          : Value(symptoms),
+      mood: mood == null && nullToAbsent ? const Value.absent() : Value(mood),
+      contraceptiveTaken: Value(contraceptiveTaken),
+    );
+  }
+
+  factory CycleDailyRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CycleDailyRecord(
+      day: serializer.fromJson<String>(json['day']),
+      flow: serializer.fromJson<String?>(json['flow']),
+      symptoms: serializer.fromJson<String?>(json['symptoms']),
+      mood: serializer.fromJson<String?>(json['mood']),
+      contraceptiveTaken: serializer.fromJson<bool>(json['contraceptiveTaken']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'day': serializer.toJson<String>(day),
+      'flow': serializer.toJson<String?>(flow),
+      'symptoms': serializer.toJson<String?>(symptoms),
+      'mood': serializer.toJson<String?>(mood),
+      'contraceptiveTaken': serializer.toJson<bool>(contraceptiveTaken),
+    };
+  }
+
+  CycleDailyRecord copyWith({
+    String? day,
+    Value<String?> flow = const Value.absent(),
+    Value<String?> symptoms = const Value.absent(),
+    Value<String?> mood = const Value.absent(),
+    bool? contraceptiveTaken,
+  }) => CycleDailyRecord(
+    day: day ?? this.day,
+    flow: flow.present ? flow.value : this.flow,
+    symptoms: symptoms.present ? symptoms.value : this.symptoms,
+    mood: mood.present ? mood.value : this.mood,
+    contraceptiveTaken: contraceptiveTaken ?? this.contraceptiveTaken,
+  );
+  CycleDailyRecord copyWithCompanion(CycleDailyRecordsCompanion data) {
+    return CycleDailyRecord(
+      day: data.day.present ? data.day.value : this.day,
+      flow: data.flow.present ? data.flow.value : this.flow,
+      symptoms: data.symptoms.present ? data.symptoms.value : this.symptoms,
+      mood: data.mood.present ? data.mood.value : this.mood,
+      contraceptiveTaken: data.contraceptiveTaken.present
+          ? data.contraceptiveTaken.value
+          : this.contraceptiveTaken,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleDailyRecord(')
+          ..write('day: $day, ')
+          ..write('flow: $flow, ')
+          ..write('symptoms: $symptoms, ')
+          ..write('mood: $mood, ')
+          ..write('contraceptiveTaken: $contraceptiveTaken')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(day, flow, symptoms, mood, contraceptiveTaken);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CycleDailyRecord &&
+          other.day == this.day &&
+          other.flow == this.flow &&
+          other.symptoms == this.symptoms &&
+          other.mood == this.mood &&
+          other.contraceptiveTaken == this.contraceptiveTaken);
+}
+
+class CycleDailyRecordsCompanion extends UpdateCompanion<CycleDailyRecord> {
+  final Value<String> day;
+  final Value<String?> flow;
+  final Value<String?> symptoms;
+  final Value<String?> mood;
+  final Value<bool> contraceptiveTaken;
+  final Value<int> rowid;
+  const CycleDailyRecordsCompanion({
+    this.day = const Value.absent(),
+    this.flow = const Value.absent(),
+    this.symptoms = const Value.absent(),
+    this.mood = const Value.absent(),
+    this.contraceptiveTaken = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CycleDailyRecordsCompanion.insert({
+    required String day,
+    this.flow = const Value.absent(),
+    this.symptoms = const Value.absent(),
+    this.mood = const Value.absent(),
+    this.contraceptiveTaken = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : day = Value(day);
+  static Insertable<CycleDailyRecord> custom({
+    Expression<String>? day,
+    Expression<String>? flow,
+    Expression<String>? symptoms,
+    Expression<String>? mood,
+    Expression<bool>? contraceptiveTaken,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (day != null) 'day': day,
+      if (flow != null) 'flow': flow,
+      if (symptoms != null) 'symptoms': symptoms,
+      if (mood != null) 'mood': mood,
+      if (contraceptiveTaken != null) 'contraceptive_taken': contraceptiveTaken,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CycleDailyRecordsCompanion copyWith({
+    Value<String>? day,
+    Value<String?>? flow,
+    Value<String?>? symptoms,
+    Value<String?>? mood,
+    Value<bool>? contraceptiveTaken,
+    Value<int>? rowid,
+  }) {
+    return CycleDailyRecordsCompanion(
+      day: day ?? this.day,
+      flow: flow ?? this.flow,
+      symptoms: symptoms ?? this.symptoms,
+      mood: mood ?? this.mood,
+      contraceptiveTaken: contraceptiveTaken ?? this.contraceptiveTaken,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (flow.present) {
+      map['flow'] = Variable<String>(flow.value);
+    }
+    if (symptoms.present) {
+      map['symptoms'] = Variable<String>(symptoms.value);
+    }
+    if (mood.present) {
+      map['mood'] = Variable<String>(mood.value);
+    }
+    if (contraceptiveTaken.present) {
+      map['contraceptive_taken'] = Variable<bool>(contraceptiveTaken.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleDailyRecordsCompanion(')
+          ..write('day: $day, ')
+          ..write('flow: $flow, ')
+          ..write('symptoms: $symptoms, ')
+          ..write('mood: $mood, ')
+          ..write('contraceptiveTaken: $contraceptiveTaken, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CycleReminderEntriesTable extends CycleReminderEntries
+    with TableInfo<$CycleReminderEntriesTable, CycleReminderEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CycleReminderEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _purposeMeta = const VerificationMeta(
+    'purpose',
+  );
+  @override
+  late final GeneratedColumn<String> purpose = GeneratedColumn<String>(
+    'purpose',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _opaqueIdMeta = const VerificationMeta(
+    'opaqueId',
+  );
+  @override
+  late final GeneratedColumn<String> opaqueId = GeneratedColumn<String>(
+    'opaque_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _minuteMeta = const VerificationMeta('minute');
+  @override
+  late final GeneratedColumn<int> minute = GeneratedColumn<int>(
+    'minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _messageMeta = const VerificationMeta(
+    'message',
+  );
+  @override
+  late final GeneratedColumn<String> message = GeneratedColumn<String>(
+    'message',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [purpose, opaqueId, minute, message];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cycle_reminder_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CycleReminderEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('purpose')) {
+      context.handle(
+        _purposeMeta,
+        purpose.isAcceptableOrUnknown(data['purpose']!, _purposeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_purposeMeta);
+    }
+    if (data.containsKey('opaque_id')) {
+      context.handle(
+        _opaqueIdMeta,
+        opaqueId.isAcceptableOrUnknown(data['opaque_id']!, _opaqueIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_opaqueIdMeta);
+    }
+    if (data.containsKey('minute')) {
+      context.handle(
+        _minuteMeta,
+        minute.isAcceptableOrUnknown(data['minute']!, _minuteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_minuteMeta);
+    }
+    if (data.containsKey('message')) {
+      context.handle(
+        _messageMeta,
+        message.isAcceptableOrUnknown(data['message']!, _messageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {purpose};
+  @override
+  CycleReminderEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CycleReminderEntry(
+      purpose: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}purpose'],
+      )!,
+      opaqueId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}opaque_id'],
+      )!,
+      minute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minute'],
+      )!,
+      message: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message'],
+      )!,
+    );
+  }
+
+  @override
+  $CycleReminderEntriesTable createAlias(String alias) {
+    return $CycleReminderEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class CycleReminderEntry extends DataClass
+    implements Insertable<CycleReminderEntry> {
+  final String purpose;
+  final String opaqueId;
+  final int minute;
+  final String message;
+  const CycleReminderEntry({
+    required this.purpose,
+    required this.opaqueId,
+    required this.minute,
+    required this.message,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['purpose'] = Variable<String>(purpose);
+    map['opaque_id'] = Variable<String>(opaqueId);
+    map['minute'] = Variable<int>(minute);
+    map['message'] = Variable<String>(message);
+    return map;
+  }
+
+  CycleReminderEntriesCompanion toCompanion(bool nullToAbsent) {
+    return CycleReminderEntriesCompanion(
+      purpose: Value(purpose),
+      opaqueId: Value(opaqueId),
+      minute: Value(minute),
+      message: Value(message),
+    );
+  }
+
+  factory CycleReminderEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CycleReminderEntry(
+      purpose: serializer.fromJson<String>(json['purpose']),
+      opaqueId: serializer.fromJson<String>(json['opaqueId']),
+      minute: serializer.fromJson<int>(json['minute']),
+      message: serializer.fromJson<String>(json['message']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'purpose': serializer.toJson<String>(purpose),
+      'opaqueId': serializer.toJson<String>(opaqueId),
+      'minute': serializer.toJson<int>(minute),
+      'message': serializer.toJson<String>(message),
+    };
+  }
+
+  CycleReminderEntry copyWith({
+    String? purpose,
+    String? opaqueId,
+    int? minute,
+    String? message,
+  }) => CycleReminderEntry(
+    purpose: purpose ?? this.purpose,
+    opaqueId: opaqueId ?? this.opaqueId,
+    minute: minute ?? this.minute,
+    message: message ?? this.message,
+  );
+  CycleReminderEntry copyWithCompanion(CycleReminderEntriesCompanion data) {
+    return CycleReminderEntry(
+      purpose: data.purpose.present ? data.purpose.value : this.purpose,
+      opaqueId: data.opaqueId.present ? data.opaqueId.value : this.opaqueId,
+      minute: data.minute.present ? data.minute.value : this.minute,
+      message: data.message.present ? data.message.value : this.message,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleReminderEntry(')
+          ..write('purpose: $purpose, ')
+          ..write('opaqueId: $opaqueId, ')
+          ..write('minute: $minute, ')
+          ..write('message: $message')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(purpose, opaqueId, minute, message);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CycleReminderEntry &&
+          other.purpose == this.purpose &&
+          other.opaqueId == this.opaqueId &&
+          other.minute == this.minute &&
+          other.message == this.message);
+}
+
+class CycleReminderEntriesCompanion
+    extends UpdateCompanion<CycleReminderEntry> {
+  final Value<String> purpose;
+  final Value<String> opaqueId;
+  final Value<int> minute;
+  final Value<String> message;
+  final Value<int> rowid;
+  const CycleReminderEntriesCompanion({
+    this.purpose = const Value.absent(),
+    this.opaqueId = const Value.absent(),
+    this.minute = const Value.absent(),
+    this.message = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CycleReminderEntriesCompanion.insert({
+    required String purpose,
+    required String opaqueId,
+    required int minute,
+    required String message,
+    this.rowid = const Value.absent(),
+  }) : purpose = Value(purpose),
+       opaqueId = Value(opaqueId),
+       minute = Value(minute),
+       message = Value(message);
+  static Insertable<CycleReminderEntry> custom({
+    Expression<String>? purpose,
+    Expression<String>? opaqueId,
+    Expression<int>? minute,
+    Expression<String>? message,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (purpose != null) 'purpose': purpose,
+      if (opaqueId != null) 'opaque_id': opaqueId,
+      if (minute != null) 'minute': minute,
+      if (message != null) 'message': message,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CycleReminderEntriesCompanion copyWith({
+    Value<String>? purpose,
+    Value<String>? opaqueId,
+    Value<int>? minute,
+    Value<String>? message,
+    Value<int>? rowid,
+  }) {
+    return CycleReminderEntriesCompanion(
+      purpose: purpose ?? this.purpose,
+      opaqueId: opaqueId ?? this.opaqueId,
+      minute: minute ?? this.minute,
+      message: message ?? this.message,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (purpose.present) {
+      map['purpose'] = Variable<String>(purpose.value);
+    }
+    if (opaqueId.present) {
+      map['opaque_id'] = Variable<String>(opaqueId.value);
+    }
+    if (minute.present) {
+      map['minute'] = Variable<int>(minute.value);
+    }
+    if (message.present) {
+      map['message'] = Variable<String>(message.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CycleReminderEntriesCompanion(')
+          ..write('purpose: $purpose, ')
+          ..write('opaqueId: $opaqueId, ')
+          ..write('minute: $minute, ')
+          ..write('message: $message, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9149,6 +10474,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $StudyReviewEventsTable studyReviewEvents =
       $StudyReviewEventsTable(this);
   late final $HealthSymptomsTable healthSymptoms = $HealthSymptomsTable(this);
+  late final $CycleConfigurationsTable cycleConfigurations =
+      $CycleConfigurationsTable(this);
+  late final $CyclePeriodsTable cyclePeriods = $CyclePeriodsTable(this);
+  late final $CycleDailyRecordsTable cycleDailyRecords =
+      $CycleDailyRecordsTable(this);
+  late final $CycleReminderEntriesTable cycleReminderEntries =
+      $CycleReminderEntriesTable(this);
   late final Index idxTransactionsDate = Index(
     'idx_transactions_date',
     'CREATE INDEX idx_transactions_date ON transactions (date)',
@@ -9207,6 +10539,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     marketItems,
     studyReviewEvents,
     healthSymptoms,
+    cycleConfigurations,
+    cyclePeriods,
+    cycleDailyRecords,
+    cycleReminderEntries,
     idxTransactionsDate,
     idxTransactionsCategory,
     idxTransactionsType,
@@ -15364,6 +16700,796 @@ typedef $$HealthSymptomsTableProcessedTableManager =
       HealthSymptom,
       PrefetchHooks Function({bool day})
     >;
+typedef $$CycleConfigurationsTableCreateCompanionBuilder =
+    CycleConfigurationsCompanion Function({
+      Value<int> id,
+      required bool enabled,
+      Value<bool> protected,
+      required int usualCycleDays,
+      required int usualPeriodDays,
+      Value<bool> contraceptive,
+    });
+typedef $$CycleConfigurationsTableUpdateCompanionBuilder =
+    CycleConfigurationsCompanion Function({
+      Value<int> id,
+      Value<bool> enabled,
+      Value<bool> protected,
+      Value<int> usualCycleDays,
+      Value<int> usualPeriodDays,
+      Value<bool> contraceptive,
+    });
+
+class $$CycleConfigurationsTableFilterComposer
+    extends Composer<_$AppDatabase, $CycleConfigurationsTable> {
+  $$CycleConfigurationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get protected => $composableBuilder(
+    column: $table.protected,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get usualCycleDays => $composableBuilder(
+    column: $table.usualCycleDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get usualPeriodDays => $composableBuilder(
+    column: $table.usualPeriodDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get contraceptive => $composableBuilder(
+    column: $table.contraceptive,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CycleConfigurationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CycleConfigurationsTable> {
+  $$CycleConfigurationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get protected => $composableBuilder(
+    column: $table.protected,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get usualCycleDays => $composableBuilder(
+    column: $table.usualCycleDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get usualPeriodDays => $composableBuilder(
+    column: $table.usualPeriodDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get contraceptive => $composableBuilder(
+    column: $table.contraceptive,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CycleConfigurationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CycleConfigurationsTable> {
+  $$CycleConfigurationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<bool> get protected =>
+      $composableBuilder(column: $table.protected, builder: (column) => column);
+
+  GeneratedColumn<int> get usualCycleDays => $composableBuilder(
+    column: $table.usualCycleDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get usualPeriodDays => $composableBuilder(
+    column: $table.usualPeriodDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get contraceptive => $composableBuilder(
+    column: $table.contraceptive,
+    builder: (column) => column,
+  );
+}
+
+class $$CycleConfigurationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CycleConfigurationsTable,
+          CycleConfiguration,
+          $$CycleConfigurationsTableFilterComposer,
+          $$CycleConfigurationsTableOrderingComposer,
+          $$CycleConfigurationsTableAnnotationComposer,
+          $$CycleConfigurationsTableCreateCompanionBuilder,
+          $$CycleConfigurationsTableUpdateCompanionBuilder,
+          (
+            CycleConfiguration,
+            BaseReferences<
+              _$AppDatabase,
+              $CycleConfigurationsTable,
+              CycleConfiguration
+            >,
+          ),
+          CycleConfiguration,
+          PrefetchHooks Function()
+        > {
+  $$CycleConfigurationsTableTableManager(
+    _$AppDatabase db,
+    $CycleConfigurationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CycleConfigurationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CycleConfigurationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CycleConfigurationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<bool> protected = const Value.absent(),
+                Value<int> usualCycleDays = const Value.absent(),
+                Value<int> usualPeriodDays = const Value.absent(),
+                Value<bool> contraceptive = const Value.absent(),
+              }) => CycleConfigurationsCompanion(
+                id: id,
+                enabled: enabled,
+                protected: protected,
+                usualCycleDays: usualCycleDays,
+                usualPeriodDays: usualPeriodDays,
+                contraceptive: contraceptive,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required bool enabled,
+                Value<bool> protected = const Value.absent(),
+                required int usualCycleDays,
+                required int usualPeriodDays,
+                Value<bool> contraceptive = const Value.absent(),
+              }) => CycleConfigurationsCompanion.insert(
+                id: id,
+                enabled: enabled,
+                protected: protected,
+                usualCycleDays: usualCycleDays,
+                usualPeriodDays: usualPeriodDays,
+                contraceptive: contraceptive,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CycleConfigurationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CycleConfigurationsTable,
+      CycleConfiguration,
+      $$CycleConfigurationsTableFilterComposer,
+      $$CycleConfigurationsTableOrderingComposer,
+      $$CycleConfigurationsTableAnnotationComposer,
+      $$CycleConfigurationsTableCreateCompanionBuilder,
+      $$CycleConfigurationsTableUpdateCompanionBuilder,
+      (
+        CycleConfiguration,
+        BaseReferences<
+          _$AppDatabase,
+          $CycleConfigurationsTable,
+          CycleConfiguration
+        >,
+      ),
+      CycleConfiguration,
+      PrefetchHooks Function()
+    >;
+typedef $$CyclePeriodsTableCreateCompanionBuilder =
+    CyclePeriodsCompanion Function({
+      required String startDay,
+      Value<String?> endDay,
+      Value<int> rowid,
+    });
+typedef $$CyclePeriodsTableUpdateCompanionBuilder =
+    CyclePeriodsCompanion Function({
+      Value<String> startDay,
+      Value<String?> endDay,
+      Value<int> rowid,
+    });
+
+class $$CyclePeriodsTableFilterComposer
+    extends Composer<_$AppDatabase, $CyclePeriodsTable> {
+  $$CyclePeriodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get startDay => $composableBuilder(
+    column: $table.startDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDay => $composableBuilder(
+    column: $table.endDay,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CyclePeriodsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CyclePeriodsTable> {
+  $$CyclePeriodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get startDay => $composableBuilder(
+    column: $table.startDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endDay => $composableBuilder(
+    column: $table.endDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CyclePeriodsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CyclePeriodsTable> {
+  $$CyclePeriodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get startDay =>
+      $composableBuilder(column: $table.startDay, builder: (column) => column);
+
+  GeneratedColumn<String> get endDay =>
+      $composableBuilder(column: $table.endDay, builder: (column) => column);
+}
+
+class $$CyclePeriodsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CyclePeriodsTable,
+          CyclePeriod,
+          $$CyclePeriodsTableFilterComposer,
+          $$CyclePeriodsTableOrderingComposer,
+          $$CyclePeriodsTableAnnotationComposer,
+          $$CyclePeriodsTableCreateCompanionBuilder,
+          $$CyclePeriodsTableUpdateCompanionBuilder,
+          (
+            CyclePeriod,
+            BaseReferences<_$AppDatabase, $CyclePeriodsTable, CyclePeriod>,
+          ),
+          CyclePeriod,
+          PrefetchHooks Function()
+        > {
+  $$CyclePeriodsTableTableManager(_$AppDatabase db, $CyclePeriodsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CyclePeriodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CyclePeriodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CyclePeriodsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> startDay = const Value.absent(),
+                Value<String?> endDay = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CyclePeriodsCompanion(
+                startDay: startDay,
+                endDay: endDay,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String startDay,
+                Value<String?> endDay = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CyclePeriodsCompanion.insert(
+                startDay: startDay,
+                endDay: endDay,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CyclePeriodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CyclePeriodsTable,
+      CyclePeriod,
+      $$CyclePeriodsTableFilterComposer,
+      $$CyclePeriodsTableOrderingComposer,
+      $$CyclePeriodsTableAnnotationComposer,
+      $$CyclePeriodsTableCreateCompanionBuilder,
+      $$CyclePeriodsTableUpdateCompanionBuilder,
+      (
+        CyclePeriod,
+        BaseReferences<_$AppDatabase, $CyclePeriodsTable, CyclePeriod>,
+      ),
+      CyclePeriod,
+      PrefetchHooks Function()
+    >;
+typedef $$CycleDailyRecordsTableCreateCompanionBuilder =
+    CycleDailyRecordsCompanion Function({
+      required String day,
+      Value<String?> flow,
+      Value<String?> symptoms,
+      Value<String?> mood,
+      Value<bool> contraceptiveTaken,
+      Value<int> rowid,
+    });
+typedef $$CycleDailyRecordsTableUpdateCompanionBuilder =
+    CycleDailyRecordsCompanion Function({
+      Value<String> day,
+      Value<String?> flow,
+      Value<String?> symptoms,
+      Value<String?> mood,
+      Value<bool> contraceptiveTaken,
+      Value<int> rowid,
+    });
+
+class $$CycleDailyRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $CycleDailyRecordsTable> {
+  $$CycleDailyRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get flow => $composableBuilder(
+    column: $table.flow,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get symptoms => $composableBuilder(
+    column: $table.symptoms,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mood => $composableBuilder(
+    column: $table.mood,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get contraceptiveTaken => $composableBuilder(
+    column: $table.contraceptiveTaken,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CycleDailyRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CycleDailyRecordsTable> {
+  $$CycleDailyRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get flow => $composableBuilder(
+    column: $table.flow,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get symptoms => $composableBuilder(
+    column: $table.symptoms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mood => $composableBuilder(
+    column: $table.mood,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get contraceptiveTaken => $composableBuilder(
+    column: $table.contraceptiveTaken,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CycleDailyRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CycleDailyRecordsTable> {
+  $$CycleDailyRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get flow =>
+      $composableBuilder(column: $table.flow, builder: (column) => column);
+
+  GeneratedColumn<String> get symptoms =>
+      $composableBuilder(column: $table.symptoms, builder: (column) => column);
+
+  GeneratedColumn<String> get mood =>
+      $composableBuilder(column: $table.mood, builder: (column) => column);
+
+  GeneratedColumn<bool> get contraceptiveTaken => $composableBuilder(
+    column: $table.contraceptiveTaken,
+    builder: (column) => column,
+  );
+}
+
+class $$CycleDailyRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CycleDailyRecordsTable,
+          CycleDailyRecord,
+          $$CycleDailyRecordsTableFilterComposer,
+          $$CycleDailyRecordsTableOrderingComposer,
+          $$CycleDailyRecordsTableAnnotationComposer,
+          $$CycleDailyRecordsTableCreateCompanionBuilder,
+          $$CycleDailyRecordsTableUpdateCompanionBuilder,
+          (
+            CycleDailyRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $CycleDailyRecordsTable,
+              CycleDailyRecord
+            >,
+          ),
+          CycleDailyRecord,
+          PrefetchHooks Function()
+        > {
+  $$CycleDailyRecordsTableTableManager(
+    _$AppDatabase db,
+    $CycleDailyRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CycleDailyRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CycleDailyRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CycleDailyRecordsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> day = const Value.absent(),
+                Value<String?> flow = const Value.absent(),
+                Value<String?> symptoms = const Value.absent(),
+                Value<String?> mood = const Value.absent(),
+                Value<bool> contraceptiveTaken = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CycleDailyRecordsCompanion(
+                day: day,
+                flow: flow,
+                symptoms: symptoms,
+                mood: mood,
+                contraceptiveTaken: contraceptiveTaken,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String day,
+                Value<String?> flow = const Value.absent(),
+                Value<String?> symptoms = const Value.absent(),
+                Value<String?> mood = const Value.absent(),
+                Value<bool> contraceptiveTaken = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CycleDailyRecordsCompanion.insert(
+                day: day,
+                flow: flow,
+                symptoms: symptoms,
+                mood: mood,
+                contraceptiveTaken: contraceptiveTaken,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CycleDailyRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CycleDailyRecordsTable,
+      CycleDailyRecord,
+      $$CycleDailyRecordsTableFilterComposer,
+      $$CycleDailyRecordsTableOrderingComposer,
+      $$CycleDailyRecordsTableAnnotationComposer,
+      $$CycleDailyRecordsTableCreateCompanionBuilder,
+      $$CycleDailyRecordsTableUpdateCompanionBuilder,
+      (
+        CycleDailyRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $CycleDailyRecordsTable,
+          CycleDailyRecord
+        >,
+      ),
+      CycleDailyRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$CycleReminderEntriesTableCreateCompanionBuilder =
+    CycleReminderEntriesCompanion Function({
+      required String purpose,
+      required String opaqueId,
+      required int minute,
+      required String message,
+      Value<int> rowid,
+    });
+typedef $$CycleReminderEntriesTableUpdateCompanionBuilder =
+    CycleReminderEntriesCompanion Function({
+      Value<String> purpose,
+      Value<String> opaqueId,
+      Value<int> minute,
+      Value<String> message,
+      Value<int> rowid,
+    });
+
+class $$CycleReminderEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CycleReminderEntriesTable> {
+  $$CycleReminderEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get purpose => $composableBuilder(
+    column: $table.purpose,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get opaqueId => $composableBuilder(
+    column: $table.opaqueId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minute => $composableBuilder(
+    column: $table.minute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CycleReminderEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CycleReminderEntriesTable> {
+  $$CycleReminderEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get purpose => $composableBuilder(
+    column: $table.purpose,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get opaqueId => $composableBuilder(
+    column: $table.opaqueId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minute => $composableBuilder(
+    column: $table.minute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CycleReminderEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CycleReminderEntriesTable> {
+  $$CycleReminderEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get purpose =>
+      $composableBuilder(column: $table.purpose, builder: (column) => column);
+
+  GeneratedColumn<String> get opaqueId =>
+      $composableBuilder(column: $table.opaqueId, builder: (column) => column);
+
+  GeneratedColumn<int> get minute =>
+      $composableBuilder(column: $table.minute, builder: (column) => column);
+
+  GeneratedColumn<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => column);
+}
+
+class $$CycleReminderEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CycleReminderEntriesTable,
+          CycleReminderEntry,
+          $$CycleReminderEntriesTableFilterComposer,
+          $$CycleReminderEntriesTableOrderingComposer,
+          $$CycleReminderEntriesTableAnnotationComposer,
+          $$CycleReminderEntriesTableCreateCompanionBuilder,
+          $$CycleReminderEntriesTableUpdateCompanionBuilder,
+          (
+            CycleReminderEntry,
+            BaseReferences<
+              _$AppDatabase,
+              $CycleReminderEntriesTable,
+              CycleReminderEntry
+            >,
+          ),
+          CycleReminderEntry,
+          PrefetchHooks Function()
+        > {
+  $$CycleReminderEntriesTableTableManager(
+    _$AppDatabase db,
+    $CycleReminderEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CycleReminderEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CycleReminderEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$CycleReminderEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> purpose = const Value.absent(),
+                Value<String> opaqueId = const Value.absent(),
+                Value<int> minute = const Value.absent(),
+                Value<String> message = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CycleReminderEntriesCompanion(
+                purpose: purpose,
+                opaqueId: opaqueId,
+                minute: minute,
+                message: message,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String purpose,
+                required String opaqueId,
+                required int minute,
+                required String message,
+                Value<int> rowid = const Value.absent(),
+              }) => CycleReminderEntriesCompanion.insert(
+                purpose: purpose,
+                opaqueId: opaqueId,
+                minute: minute,
+                message: message,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CycleReminderEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CycleReminderEntriesTable,
+      CycleReminderEntry,
+      $$CycleReminderEntriesTableFilterComposer,
+      $$CycleReminderEntriesTableOrderingComposer,
+      $$CycleReminderEntriesTableAnnotationComposer,
+      $$CycleReminderEntriesTableCreateCompanionBuilder,
+      $$CycleReminderEntriesTableUpdateCompanionBuilder,
+      (
+        CycleReminderEntry,
+        BaseReferences<
+          _$AppDatabase,
+          $CycleReminderEntriesTable,
+          CycleReminderEntry
+        >,
+      ),
+      CycleReminderEntry,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15415,4 +17541,12 @@ class $AppDatabaseManager {
       $$StudyReviewEventsTableTableManager(_db, _db.studyReviewEvents);
   $$HealthSymptomsTableTableManager get healthSymptoms =>
       $$HealthSymptomsTableTableManager(_db, _db.healthSymptoms);
+  $$CycleConfigurationsTableTableManager get cycleConfigurations =>
+      $$CycleConfigurationsTableTableManager(_db, _db.cycleConfigurations);
+  $$CyclePeriodsTableTableManager get cyclePeriods =>
+      $$CyclePeriodsTableTableManager(_db, _db.cyclePeriods);
+  $$CycleDailyRecordsTableTableManager get cycleDailyRecords =>
+      $$CycleDailyRecordsTableTableManager(_db, _db.cycleDailyRecords);
+  $$CycleReminderEntriesTableTableManager get cycleReminderEntries =>
+      $$CycleReminderEntriesTableTableManager(_db, _db.cycleReminderEntries);
 }

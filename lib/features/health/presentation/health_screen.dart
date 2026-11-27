@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/database/app_database.dart' show Medication;
 import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'dart:async';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
@@ -87,6 +88,29 @@ class HealthScreen extends ConsumerWidget {
         context,
         'Não foi possível registrar seu humor.',
         error: true,
+      );
+    }
+  }
+
+  Future<void> _editMedication(
+    BuildContext context,
+    WidgetRef ref,
+    Medication medication,
+  ) async {
+    final repository = ref.read(healthRepositoryProvider);
+    final id = medication.firestoreId;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (_) => _EditMedicationDialog(
+        medication: medication,
+        repository: repository,
+        id: id,
+      ),
+    );
+    if (context.mounted && result == true) {
+      _showSnackBar(
+        context,
+        'Medicamento atualizado. Configure novamente o lembrete para usar o novo período.',
       );
     }
   }
@@ -614,6 +638,22 @@ class HealthScreen extends ConsumerWidget {
                         const SizedBox(height: 12),
 
                         _buildMoodSelector(context, ref, health, moods),
+                        if (offline)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      _HealthObservations(moods: moods),
+                                ),
+                              ),
+                              icon: const Icon(Icons.edit_note_outlined),
+                              label: const Text(
+                                'Sintomas e histórico de humor',
+                              ),
+                            ),
+                          ),
 
                         const SizedBox(height: 28),
 
@@ -651,16 +691,24 @@ class HealthScreen extends ConsumerWidget {
 
                         const SizedBox(height: 28),
 
-                        CycleHealthSummaryCard(
-                          health: health,
-                          onTap: () {
-                            if (offline) {
-                              Navigator.of(context).pushNamed('/health/cycle');
-                            } else {
-                              context.push('/health/cycle');
-                            }
-                          },
-                        ),
+                        if (offline)
+                          Card(
+                            color: _surface,
+                            child: ListTile(
+                              title: const Text('Ciclo menstrual'),
+                              subtitle: const Text(
+                                'Acompanhamento opcional neste dispositivo',
+                              ),
+                              onTap: () => Navigator.of(
+                                context,
+                              ).pushNamed('/health/cycle'),
+                            ),
+                          )
+                        else
+                          CycleHealthSummaryCard(
+                            health: health,
+                            onTap: () => context.push('/health/cycle'),
+                          ),
                       ]),
                     ),
                   ),
@@ -1072,6 +1120,15 @@ class HealthScreen extends ConsumerWidget {
                     _MedicationCard(
                       key: ValueKey(medications[index].id),
                       medication: medications[index],
+                      onEdit:
+                          ref.read(appRuntimeModeProvider) ==
+                              AppRuntimeMode.localFirst
+                          ? () => _editMedication(
+                              context,
+                              ref,
+                              medications[index],
+                            )
+                          : null,
                       onReminder:
                           ref.watch(localMedicationReminderProvider) == null
                           ? null
@@ -2423,13 +2480,15 @@ class CycleHealthDetails extends ConsumerWidget {
 }
 
 class _MedicationCard extends StatelessWidget {
-  final dynamic medication;
+  final Medication medication;
+  final VoidCallback? onEdit;
   final VoidCallback? onReminder;
   final VoidCallback onDelete;
 
   const _MedicationCard({
     super.key,
     required this.medication,
+    this.onEdit,
     this.onReminder,
     required this.onDelete,
   });
@@ -2440,12 +2499,12 @@ class _MedicationCard extends StatelessWidget {
 
   String _getStatus() {
     final endDate = medication.endDate;
+    final now = DateTime.now();
+    if (medication.startDate.isAfter(now)) return 'Início programado';
 
     if (endDate == null) {
       return 'Uso contínuo';
     }
-
-    final now = DateTime.now();
 
     final today = DateTime(now.year, now.month, now.day);
 
@@ -2559,6 +2618,12 @@ class _MedicationCard extends StatelessWidget {
               ],
             ),
           ),
+          if (onEdit != null)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              onPressed: onEdit,
+              tooltip: 'Editar medicamento',
+            ),
           if (onReminder != null)
             IconButton(
               icon: const Icon(
@@ -2961,6 +3026,347 @@ class _WaterActionsState extends ConsumerState<_WaterActions> {
             child: const Text('Tentar novamente'),
           ),
       ],
+    );
+  }
+}
+
+class _EditMedicationDialog extends StatefulWidget {
+  const _EditMedicationDialog({
+    required this.medication,
+    required this.repository,
+    required this.id,
+  });
+
+  final Medication medication;
+  final HealthRepository repository;
+  final String id;
+
+  @override
+  State<_EditMedicationDialog> createState() => _EditMedicationDialogState();
+}
+
+class _EditMedicationDialogState extends State<_EditMedicationDialog> {
+  late String _name = widget.medication.name;
+  late String _duration = widget.medication.durationDays?.toString() ?? '';
+  late DateTime _start = widget.medication.startDate;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _chooseDate() async {
+    FocusScope.of(context).unfocus();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: _start,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2100, 12, 31),
+    );
+    if (mounted && day != null) {
+      setState(
+        () => _start = combineMedicationDateAndTime(
+          day,
+          TimeOfDay.fromDateTime(_start),
+        ),
+      );
+    }
+  }
+
+  Future<void> _chooseTime() async {
+    FocusScope.of(context).unfocus();
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_start),
+    );
+    if (mounted && time != null)
+      setState(() => _start = combineMedicationDateAndTime(_start, time));
+  }
+
+  Future<void> _save() async {
+    final days = int.tryParse(_duration.trim());
+    if (_duration.trim().isNotEmpty && days == null) {
+      setState(() => _error = 'Informe a duração em dias inteiros.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final canceled = await widget.repository.editLocalMedication(
+        widget.medication.id,
+        widget.id,
+        name: _name,
+        startDate: _start,
+        durationDays: days,
+      );
+      if (mounted) Navigator.pop(context, canceled);
+    } on ArgumentError catch (error) {
+      if (mounted) setState(() => _error = error.message as String);
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _error =
+              'Não foi possível atualizar o medicamento e seu lembrete.',
+        );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Editar medicamento'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          initialValue: _name,
+          maxLength: 200,
+          decoration: const InputDecoration(labelText: 'Nome do medicamento'),
+          onChanged: (value) => _name = value,
+        ),
+        TextFormField(
+          initialValue: _duration,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Duração em dias (opcional)',
+          ),
+          onChanged: (value) => _duration = value,
+        ),
+        TextButton(
+          onPressed: _saving ? null : _chooseDate,
+          child: Text(
+            'Data de início ${DateFormat('dd/MM/yyyy').format(_start)}',
+          ),
+        ),
+        TextButton(
+          onPressed: _saving ? null : _chooseTime,
+          child: Text('Hora de início ${DateFormat('HH:mm').format(_start)}'),
+        ),
+        const Text(
+          'Se alterar o início ou a duração, será preciso configurar o lembrete novamente.',
+        ),
+        if (_error != null) Semantics(liveRegion: true, child: Text(_error!)),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: _saving ? null : () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _saving ? null : _save,
+        child: const Text('Salvar medicamento'),
+      ),
+    ],
+  );
+}
+
+typedef _Observation = ({String day, String? mood, String? symptoms});
+
+final _observationsProvider = StreamProvider.autoDispose<List<_Observation>>(
+  (ref) => ref.watch(healthRepositoryProvider).watchLocalObservations(),
+);
+
+class _HealthObservations extends ConsumerWidget {
+  const _HealthObservations({required this.moods});
+
+  final List<_MoodData> moods;
+
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    String day,
+    _Observation? existing, {
+    required bool editMood,
+  }) async {
+    final repository = ref.read(healthRepositoryProvider);
+    var mood = existing?.mood ?? '—';
+    var symptoms = existing?.symptoms ?? '';
+    var saving = false;
+    String? error;
+    final options = {'—', ...moods.map((option) => option.label), mood};
+    await showDialog<void>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(
+            editMood
+                ? 'Editar registro de saúde'
+                : 'Registrar sintomas de hoje',
+          ),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (editMood)
+                DropdownButtonFormField<String>(
+                  initialValue: mood,
+                  decoration: const InputDecoration(labelText: 'Humor'),
+                  items: [
+                    for (final option in options)
+                      DropdownMenuItem(
+                        value: option,
+                        child: Text(
+                          option == '—' ? 'Sem humor registrado' : option,
+                        ),
+                      ),
+                  ],
+                  onChanged: saving ? null : (value) => mood = value ?? '—',
+                ),
+              TextFormField(
+                initialValue: symptoms,
+                maxLength: 500,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Sintomas'),
+                onChanged: (value) => symptoms = value,
+              ),
+              if (error != null)
+                Semantics(liveRegion: true, child: Text(error!)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      update(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await repository.saveLocalObservation(
+                          day: day,
+                          symptoms: symptoms,
+                          mood: mood,
+                          updateMood: editMood,
+                        );
+                        if (context.mounted) Navigator.pop(context);
+                      } on ArgumentError catch (failure) {
+                        if (context.mounted)
+                          update(() => error = failure.message as String);
+                      } catch (_) {
+                        if (context.mounted)
+                          update(
+                            () => error = 'Não foi possível salvar o registro.',
+                          );
+                      } finally {
+                        if (context.mounted) update(() => saving = false);
+                      }
+                    },
+              child: const Text('Salvar registro'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    _Observation row,
+  ) async {
+    final repository = ref.read(healthRepositoryProvider);
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir humor e sintomas deste dia?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !context.mounted) return;
+    try {
+      await repository.saveLocalObservation(
+        day: row.day,
+        symptoms: null,
+        updateMood: true,
+      );
+    } catch (_) {
+      if (context.mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível excluir o registro.')),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final observations = ref.watch(_observationsProvider);
+    final today = DateFormat(
+      'yyyy-MM-dd',
+    ).format(ref.watch(healthDayClockProvider)());
+    return Scaffold(
+      appBar: AppBar(title: const Text('Humor e sintomas')),
+      body: observations.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) =>
+            const Center(child: Text('Não foi possível carregar o histórico.')),
+        data: (rows) {
+          final current = rows.where((row) => row.day == today).firstOrNull;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              FilledButton(
+                onPressed: () =>
+                    _edit(context, ref, today, current, editMood: false),
+                child: const Text('Registrar sintomas de hoje'),
+              ),
+              if (rows.isEmpty)
+                const ListTile(
+                  title: Text('Nenhum registro de humor ou sintomas.'),
+                ),
+              for (final row in rows)
+                ListTile(
+                  key: ValueKey('health-observation-${row.day}'),
+                  title: Text(
+                    DateFormat('dd/MM/yyyy').format(DateTime.parse(row.day)),
+                  ),
+                  subtitle: Text(
+                    [
+                      if (row.mood != null) row.mood!,
+                      if (row.symptoms != null) row.symptoms!,
+                    ].join('\n'),
+                  ),
+                  trailing: PopupMenuButton<String>(
+                    tooltip: 'Opções do registro',
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        _edit(context, ref, row.day, row, editMood: true);
+                      } else {
+                        _delete(context, ref, row);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Editar registro'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Excluir registro'),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

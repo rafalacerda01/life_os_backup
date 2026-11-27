@@ -655,6 +655,19 @@ class FocusNotifier extends Notifier<FocusState> {
     );
   }
 
+  void cancelLocalSession() {
+    if (!_offline || _isCompletingSession) return;
+    resetTimer();
+    state = state.copyWith(
+      activeTargetId: null,
+      activeTargetTitle: null,
+      activeTargetType: null,
+    );
+  }
+
+  bool get hasStartedLocalSession =>
+      _offline && (_activeCycle != null || state.isRunning);
+
   void toggleSessionType() {
     if (_offline && _isCompletingSession) return;
     _timer?.cancel();

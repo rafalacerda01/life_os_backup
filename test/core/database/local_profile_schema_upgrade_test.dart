@@ -117,8 +117,8 @@ void main() {
       ]);
       try {
         for (final db in profiles) {
-          expect(db.schemaVersion, 13);
-          expect(db.allTables, hasLength(22));
+          expect(db.schemaVersion, 14);
+          expect(db.allTables, hasLength(26));
           expect(
             (await db.select(db.taskTable).get()).single.title,
             'Tarefa anterior',
@@ -137,7 +137,7 @@ void main() {
       }
       final file = identity.fileIn(directory);
       expect(DatabaseEncryptionBootstrap.hasPlaintextHeader(file), false);
-      expect(inspect((db) => db.userVersion), 13);
+      expect(inspect((db) => db.userVersion), 14);
       expect(
         inspect(
           (db) => db.select('PRAGMA integrity_check').single.values.single,
@@ -146,7 +146,7 @@ void main() {
       );
       final journal =
           jsonDecode(storage.values[journalKey]!) as Map<String, dynamic>;
-      expect(journal['schema'], 13);
+      expect(journal['schema'], 14);
       expect(journal['phase'], 'READY');
       expect(journal['nonce'], nonce);
       expect(storage.values[identity.keyAlias], key);
@@ -224,7 +224,7 @@ void main() {
       }
       expect(storage.values[identity.keyAlias], key);
       expect(DatabaseEncryptionBootstrap.hasPlaintextHeader(file), false);
-      expect(inspect((db) => db.userVersion), 13);
+      expect(inspect((db) => db.userVersion), 14);
     },
   );
 
@@ -234,7 +234,7 @@ void main() {
     final local = factory(DatabaseSyncPolicy.localOnly);
     storage.discardWrites = true;
     await expectLater(local.open(identity), throwsA(isA<StateError>()));
-    expect(inspect((db) => db.userVersion), 13);
+    expect(inspect((db) => db.userVersion), 14);
     expect(storage.values[journalKey], previousJournal);
     final committed = await identity.fileIn(directory).readAsBytes();
     storage.discardWrites = false;
@@ -249,7 +249,7 @@ void main() {
       await reopened.closeDatabase();
     }
     expect(await identity.fileIn(directory).readAsBytes(), committed);
-    expect(jsonDecode(storage.values[journalKey]!)['schema'], 13);
+    expect(jsonDecode(storage.values[journalKey]!)['schema'], 14);
   });
 
   test(

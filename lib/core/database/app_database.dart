@@ -20,6 +20,7 @@ import 'package:life_os/features/finance/data/local/transaction_table.dart';
 import 'package:life_os/features/goals/data/models/local/goals_table.dart';
 import 'package:life_os/features/habits/data/models/local/habit_table.dart';
 import 'package:life_os/features/health/data/local/health_table.dart';
+import 'package:life_os/features/health/data/local/cycle_tables.dart';
 import 'package:life_os/features/health/data/local/water_v2_tables.dart';
 import 'package:life_os/features/health/data/local/medication_table.dart';
 import 'package:life_os/features/study/data/models/local/study_table.dart';
@@ -54,6 +55,10 @@ part 'app_database.g.dart';
     MarketLists,
     StudyReviewEvents,
     HealthSymptoms,
+    CycleConfigurations,
+    CyclePeriods,
+    CycleDailyRecords,
+    CycleReminderEntries,
   ],
   daos: [NotificationDao],
 )
@@ -187,8 +192,8 @@ class AppDatabase extends _$AppDatabase {
       isLocalOnly ? currentLocalSchemaVersion : currentSchemaVersion;
 
   static const currentSchemaVersion = 11;
-  static const currentLocalSchemaVersion = 13;
-  static const localSchemaPredecessors = {11, 12};
+  static const currentLocalSchemaVersion = 14;
+  static const localSchemaPredecessors = {11, 12, 13};
 
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => isLocalOnly
@@ -200,7 +205,11 @@ class AppDatabase extends _$AppDatabase {
                   entity != marketPurchases &&
                   entity != marketLists &&
                   entity != studyReviewEvents &&
-                  entity != healthSymptoms,
+                  entity != healthSymptoms &&
+                  entity != cycleConfigurations &&
+                  entity != cyclePeriods &&
+                  entity != cycleDailyRecords &&
+                  entity != cycleReminderEntries,
             )
             .toList();
 
@@ -239,9 +248,11 @@ class AppDatabase extends _$AppDatabase {
         }
         await _commitLocalSchema(() async {
           final expectedNewTables = <TableInfo<dynamic, dynamic>>[
-            marketLists,
-            studyReviewEvents,
-            healthSymptoms,
+            cycleConfigurations,
+            cyclePeriods,
+            cycleDailyRecords,
+            cycleReminderEntries,
+            if (from < 13) ...[marketLists, studyReviewEvents, healthSymptoms],
             if (from == currentSchemaVersion) ...[marketPurchases, marketItems],
           ];
           final placeholders = List.filled(
@@ -258,22 +269,28 @@ class AppDatabase extends _$AppDatabase {
           if (unexpected.isNotEmpty) {
             throw StateError('LOCAL_PROFILE_SCHEMA_MIGRATION_CONFLICT');
           }
-          await migrator.createTable(marketLists);
-          if (from == currentSchemaVersion) {
-            await migrator.createTable(marketPurchases);
-            await migrator.createTable(marketItems);
-          } else {
-            await migrator.addColumn(marketItems, marketItems.listId);
-            await migrator.addColumn(marketItems, marketItems.position);
-            await migrator.addColumn(marketItems, marketItems.unitPriceCents);
-            await customStatement('UPDATE market_items SET position = id');
+          if (from < 13) {
+            await migrator.createTable(marketLists);
+            if (from == currentSchemaVersion) {
+              await migrator.createTable(marketPurchases);
+              await migrator.createTable(marketItems);
+            } else {
+              await migrator.addColumn(marketItems, marketItems.listId);
+              await migrator.addColumn(marketItems, marketItems.position);
+              await migrator.addColumn(marketItems, marketItems.unitPriceCents);
+              await customStatement('UPDATE market_items SET position = id');
+            }
+            await migrator.createTable(studyReviewEvents);
+            await migrator.createTable(healthSymptoms);
+            await customStatement(
+              'INSERT INTO study_review_events (card_id, reviewed_at) '
+              'SELECT id, last_reviewed FROM flashcards WHERE last_reviewed IS NOT NULL',
+            );
           }
-          await migrator.createTable(studyReviewEvents);
-          await migrator.createTable(healthSymptoms);
-          await customStatement(
-            'INSERT INTO study_review_events (card_id, reviewed_at) '
-            'SELECT id, last_reviewed FROM flashcards WHERE last_reviewed IS NOT NULL',
-          );
+          await migrator.createTable(cycleConfigurations);
+          await migrator.createTable(cyclePeriods);
+          await migrator.createTable(cycleDailyRecords);
+          await migrator.createTable(cycleReminderEntries);
         });
         return;
       }

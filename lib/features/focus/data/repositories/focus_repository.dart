@@ -14,6 +14,8 @@ import 'package:life_os/core/database/database_sync_policy.dart';
 import 'package:life_os/core/database/local_mutation_gate.dart';
 import 'package:life_os/features/study/data/study_repository.dart';
 
+typedef LocalFocusRecord = ({FocusLog log, String? title});
+
 class FocusRepository {
   final AppDatabase _db;
   final FirebaseFirestore? _remoteFirestore;
@@ -45,6 +47,39 @@ class FocusRepository {
       sessionLease = null {
     if (!_db.isLocalOnly)
       throw ArgumentError('LOCAL_PROFILE_SYNC_POLICY_REQUIRED');
+  }
+
+  Stream<List<LocalFocusRecord>> watchLocalHistory() {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final logs = _db.focusLogs;
+    final tasks = _db.taskTable;
+    final subjects = _db.subjects;
+    return (_db.select(logs).join([
+          leftOuterJoin(
+            tasks,
+            logs.targetId.equalsExp(tasks.id) & logs.targetType.equals('TASK'),
+          ),
+          leftOuterJoin(
+            subjects,
+            logs.targetId.equalsExp(subjects.id) &
+                logs.targetType.equals('SUBJECT'),
+          ),
+        ])..orderBy([
+          OrderingTerm.desc(logs.timestamp),
+          OrderingTerm.desc(logs.id),
+        ]))
+        .watch()
+        .map(
+          (rows) => [
+            for (final row in rows)
+              (
+                log: row.readTable(logs),
+                title:
+                    row.readTableOrNull(tasks)?.title ??
+                    row.readTableOrNull(subjects)?.title,
+              ),
+          ],
+        );
   }
 
   /// A completed local cycle commits its log and target effect together.

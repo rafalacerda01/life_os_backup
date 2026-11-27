@@ -3,6 +3,8 @@ import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:life_os/features/focus/data/repositories/focus_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/features/focus/presentation/providers/providers/focus_provider.dart';
 import 'package:life_os/features/focus/presentation/providers/screens/target_selection_screen.dart';
@@ -865,12 +867,18 @@ class FocusScreen extends ConsumerWidget {
     required bool hasTarget,
   }) {
     final canPlay = hasTarget || focusState.isBreak;
+    final local =
+        ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
+    final notifier = ref.read(focusProvider.notifier);
+    final started = notifier.hasStartedLocalSession;
     final controlLabel = focusState.saveFailed
         ? 'Tentar salvar novamente'
         : !canPlay
         ? 'Selecione um alvo para começar'
         : focusState.isRunning
         ? 'Pausar sessão'
+        : local && started
+        ? 'Retomar sessão'
         : 'Iniciar sessão';
 
     return Column(
@@ -985,7 +993,90 @@ class FocusScreen extends ConsumerWidget {
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
+        if (local) ...[
+          if (started)
+            TextButton(
+              onPressed: () async {
+                final cancel = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('Cancelar a sessão atual?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Continuar sessão'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Cancelar sessão'),
+                      ),
+                    ],
+                  ),
+                );
+                if (context.mounted && cancel == true)
+                  notifier.cancelLocalSession();
+              },
+              child: const Text('Cancelar sessão'),
+            ),
+          TextButton(
+            onPressed: () {
+              final history = ref
+                  .read(focusRepositoryProvider)
+                  .watchLocalHistory();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => _FocusHistory(history: history),
+                ),
+              );
+            },
+            child: const Text('Histórico de Foco'),
+          ),
+        ],
       ],
     );
   }
+}
+
+class _FocusHistory extends StatelessWidget {
+  const _FocusHistory({required this.history});
+  final Stream<List<LocalFocusRecord>> history;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Histórico de Foco')),
+    body: StreamBuilder<List<LocalFocusRecord>>(
+      stream: history,
+      builder: (context, snapshot) {
+        if (snapshot.hasError)
+          return const Center(child: Text('Histórico indisponível.'));
+        if (!snapshot.hasData)
+          return const Center(child: CircularProgressIndicator());
+        final records = snapshot.requireData;
+        if (records.isEmpty)
+          return const Center(child: Text('Nenhuma sessão concluída.'));
+        final format = DateFormat('dd/MM/yyyy HH:mm');
+        return ListView.builder(
+          itemCount: records.length,
+          itemBuilder: (context, index) {
+            final entry = records[index];
+            final log = entry.log;
+            final fallback = log.targetType == 'TASK' ? 'Tarefa' : 'Disciplina';
+            return ListTile(
+              title: Text(entry.title ?? fallback),
+              subtitle: Text(
+                format.format(
+                  DateTime.fromMillisecondsSinceEpoch(log.timestamp),
+                ),
+              ),
+              trailing: Text(
+                Duration(
+                  seconds: log.durationSeconds,
+                ).toString().split('.').first,
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
 }

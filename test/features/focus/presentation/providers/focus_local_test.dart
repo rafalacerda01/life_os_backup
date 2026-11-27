@@ -103,6 +103,27 @@ void main() {
   }
 
   test(
+    'cancel discards an unfinished session and its stale callbacks',
+    () async {
+      final taskId = await createTask();
+      final timer = container.read(focusProvider.notifier);
+      timer.selectTarget(taskId, 'Alvo sintético', FocusTargetType.task);
+      timer.setCustomDuration(1);
+      timer.startTimer();
+      final active = timers.single;
+      active.fire(10);
+      timer.pauseTimer();
+      expect(timer.hasStartedLocalSession, isTrue);
+      timer.cancelLocalSession();
+      active.fire(60);
+      expect(container.read(focusProvider).activeTargetId, isNull);
+      expect(container.read(focusProvider).durationRemaining, 60);
+      expect(await repository.watchLocalHistory().first, isEmpty);
+      expect((await db.select(db.taskTable).get()).single.isCompleted, isFalse);
+    },
+  );
+
+  test(
     'pause, resume and stale callbacks produce one local task completion',
     () async {
       final taskId = await createTask();
@@ -122,7 +143,9 @@ void main() {
       timers.last.fire(43);
       timers.last.fire(44);
       await observe((state) => state.isBreak);
-      final log = (await db.select(db.focusLogs).get()).single;
+      final entry = (await repository.watchLocalHistory().first).single;
+      expect(entry.title, 'Alvo sintético');
+      final log = entry.log;
       expect(
         (log.targetId, log.targetType, log.durationSeconds),
         (taskId, 'TASK', 60),

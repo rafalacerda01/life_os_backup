@@ -98,7 +98,11 @@ class UserDatabaseFactory {
         : await bootstrap.prepare(databaseFile: file, keyProvider: keyProvider);
     final database = AppDatabase.forUser(
       identity: identity,
-      executor: _openEncryptedDatabase(file, key),
+      executor: _openEncryptedDatabase(
+        file,
+        key,
+        syncPolicy == DatabaseSyncPolicy.localOnly,
+      ),
       syncPolicy: syncPolicy,
       localProfileOpenPermit: creationPermit,
     );
@@ -118,7 +122,7 @@ class UserDatabaseFactory {
 
 // Keep the isolate callback outside the factory's closure context: it must not
 // capture secure storage, providers or an AppDatabase under construction.
-QueryExecutor _openEncryptedDatabase(File file, String key) =>
+QueryExecutor _openEncryptedDatabase(File file, String key, bool localOnly) =>
     NativeDatabase.createInBackground(
       file,
       setup: (database) {
@@ -126,5 +130,6 @@ QueryExecutor _openEncryptedDatabase(File file, String key) =>
         database.execute('PRAGMA journal_mode = WAL;');
         database.execute('PRAGMA synchronous = NORMAL;');
         database.execute('PRAGMA foreign_keys = ON;');
+        if (localOnly) database.execute('PRAGMA secure_delete = ON;');
       },
     );

@@ -23,7 +23,7 @@ import 'package:life_os/features/notifications/presentation/screens/local_notifi
 import 'package:life_os/features/tasks/data/services/local_task_reminder.dart';
 import 'package:life_os/features/tasks/presentation/local_task_reminder_screen.dart';
 import 'package:life_os/features/health/presentation/health_screen.dart';
-import 'package:life_os/features/health/presentation/cycle/cycle_health_screen.dart';
+import 'package:life_os/features/health/presentation/cycle/local_cycle_screen.dart';
 import 'package:life_os/features/focus/presentation/providers/screens/focus_screen.dart';
 import 'package:life_os/core/utils/app_logger.dart';
 import 'package:life_os/features/tasks/presentation/tasks_screen.dart';
@@ -156,7 +156,7 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
     child: MaterialApp(
       routes: {
         '/focus': (context) => const FocusScreen(),
-        '/health/cycle': (context) => const CycleHealthScreen(),
+        '/health/cycle': (context) => const LocalCycleScreen(),
         '/tasks': (context) => TasksScreen(
           onOpenFocus: () => Navigator.of(context).pushNamed('/focus'),
         ),

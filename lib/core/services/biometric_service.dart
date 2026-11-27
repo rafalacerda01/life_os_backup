@@ -51,18 +51,25 @@ class BiometricService {
     String reason = 'Por favor, autentique-se para continuar',
   }) => _authenticate(reason, biometricOnly: true);
 
-  Future<bool> authenticateDevice({required String reason}) =>
-      _authenticate(reason, biometricOnly: false);
+  Future<bool> authenticateDevice({
+    required String reason,
+    bool persistAcrossBackgrounding = true,
+  }) => _authenticate(
+    reason,
+    biometricOnly: false,
+    persistAcrossBackgrounding: persistAcrossBackgrounding,
+  );
 
   Future<bool> _authenticate(
     String reason, {
     required bool biometricOnly,
+    bool persistAcrossBackgrounding = true,
   }) async {
     try {
       return await _platform.authenticate(
         localizedReason: reason,
         biometricOnly: biometricOnly,
-        persistAcrossBackgrounding: true,
+        persistAcrossBackgrounding: persistAcrossBackgrounding,
       );
     } catch (_) {
       return false;
