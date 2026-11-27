@@ -192,8 +192,8 @@ class AppDatabase extends _$AppDatabase {
       isLocalOnly ? currentLocalSchemaVersion : currentSchemaVersion;
 
   static const currentSchemaVersion = 11;
-  static const currentLocalSchemaVersion = 14;
-  static const localSchemaPredecessors = {11, 12, 13};
+  static const currentLocalSchemaVersion = 15;
+  static const localSchemaPredecessors = {11, 12, 13, 14};
 
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => isLocalOnly
@@ -229,11 +229,40 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  Future<void> _initializeMarketLists() async {
+    await into(marketLists).insert(
+      MarketListsCompanion.insert(
+        id: const Value(0),
+        name: 'Minha lista',
+        usableOnFree: const Value(true),
+      ),
+    );
+    await customStatement(
+      'UPDATE market_items SET list_id = 0 WHERE list_id IS NULL AND purchase_id IS NULL',
+    );
+    await customStatement(
+      'UPDATE market_lists SET usable_on_free = 1 WHERE id IN '
+      '(SELECT id FROM market_lists ORDER BY id LIMIT ${PlanLimits.free.marketLists.maximum})',
+    );
+    await customStatement(
+      'CREATE INDEX market_active_order ON market_items (list_id, position, id) WHERE purchase_id IS NULL',
+    );
+    await customStatement(
+      'CREATE INDEX market_receipt_items ON market_items (purchase_id, id) WHERE purchase_id IS NOT NULL',
+    );
+    await customStatement(
+      'CREATE INDEX market_purchase_dates ON market_purchases (purchased_at)',
+    );
+  }
+
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator migrator) async {
       if (isLocalOnly) {
-        await _commitLocalSchema(migrator.createAll);
+        await _commitLocalSchema(() async {
+          await migrator.createAll();
+          await _initializeMarketLists();
+        });
       } else {
         await migrator.createAll();
       }
@@ -248,26 +277,30 @@ class AppDatabase extends _$AppDatabase {
         }
         await _commitLocalSchema(() async {
           final expectedNewTables = <TableInfo<dynamic, dynamic>>[
-            cycleConfigurations,
-            cyclePeriods,
-            cycleDailyRecords,
-            cycleReminderEntries,
+            if (from < 14) ...[
+              cycleConfigurations,
+              cyclePeriods,
+              cycleDailyRecords,
+              cycleReminderEntries,
+            ],
             if (from < 13) ...[marketLists, studyReviewEvents, healthSymptoms],
             if (from == currentSchemaVersion) ...[marketPurchases, marketItems],
           ];
-          final placeholders = List.filled(
-            expectedNewTables.length,
-            '?',
-          ).join(', ');
-          final unexpected = await customSelect(
-            'SELECT name FROM sqlite_master WHERE lower(name) IN ($placeholders)',
-            variables: [
-              for (final table in expectedNewTables)
-                Variable(table.actualTableName),
-            ],
-          ).get();
-          if (unexpected.isNotEmpty) {
-            throw StateError('LOCAL_PROFILE_SCHEMA_MIGRATION_CONFLICT');
+          if (expectedNewTables.isNotEmpty) {
+            final placeholders = List.filled(
+              expectedNewTables.length,
+              '?',
+            ).join(', ');
+            final unexpected = await customSelect(
+              'SELECT name FROM sqlite_master WHERE lower(name) IN ($placeholders)',
+              variables: [
+                for (final table in expectedNewTables)
+                  Variable(table.actualTableName),
+              ],
+            ).get();
+            if (unexpected.isNotEmpty) {
+              throw StateError('LOCAL_PROFILE_SCHEMA_MIGRATION_CONFLICT');
+            }
           }
           if (from < 13) {
             await migrator.createTable(marketLists);
@@ -286,11 +319,16 @@ class AppDatabase extends _$AppDatabase {
               'INSERT INTO study_review_events (card_id, reviewed_at) '
               'SELECT id, last_reviewed FROM flashcards WHERE last_reviewed IS NOT NULL',
             );
+          } else {
+            await migrator.addColumn(marketLists, marketLists.usableOnFree);
           }
-          await migrator.createTable(cycleConfigurations);
-          await migrator.createTable(cyclePeriods);
-          await migrator.createTable(cycleDailyRecords);
-          await migrator.createTable(cycleReminderEntries);
+          if (from < 14) {
+            await migrator.createTable(cycleConfigurations);
+            await migrator.createTable(cyclePeriods);
+            await migrator.createTable(cycleDailyRecords);
+            await migrator.createTable(cycleReminderEntries);
+          }
+          await _initializeMarketLists();
         });
         return;
       }

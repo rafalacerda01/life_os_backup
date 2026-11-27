@@ -10,6 +10,8 @@ enum QuotaResource {
   transactions,
   aiRequests,
   marketLists,
+  marketListItems,
+  marketItems,
 }
 
 enum QuotaMode { disabled, limited, unlimited, notConfigured }
@@ -39,6 +41,9 @@ class PlanLimits {
   final QuotaLimit transactions;
   final QuotaLimit aiRequests;
   final QuotaLimit marketLists;
+  final QuotaLimit marketListItems;
+  final QuotaLimit marketItems;
+  final bool marketInsights;
   final bool analyticsAdvanced;
 
   const PlanLimits({
@@ -51,6 +56,9 @@ class PlanLimits {
     required this.transactions,
     required this.aiRequests,
     this.marketLists = const QuotaLimit.notConfigured(),
+    this.marketListItems = const QuotaLimit.notConfigured(),
+    this.marketItems = const QuotaLimit.notConfigured(),
+    this.marketInsights = false,
     required this.analyticsAdvanced,
   });
 
@@ -63,6 +71,9 @@ class PlanLimits {
     tasks: QuotaLimit.limited(3),
     transactions: QuotaLimit.limited(10),
     aiRequests: QuotaLimit.disabled(),
+    marketLists: QuotaLimit.limited(10),
+    marketListItems: QuotaLimit.limited(50),
+    marketItems: QuotaLimit.limited(500),
     analyticsAdvanced: false,
   );
 
@@ -79,7 +90,10 @@ class PlanLimits {
     // Explicitamente NÃO significa ilimitado.
     aiRequests: QuotaLimit.notConfigured(),
 
-    marketLists: QuotaLimit.limited(30),
+    marketLists: QuotaLimit.limited(50),
+    marketListItems: QuotaLimit.limited(50),
+    marketItems: QuotaLimit.limited(2500),
+    marketInsights: true,
     analyticsAdvanced: true,
   );
 
@@ -111,6 +125,10 @@ class PlanLimits {
         return transactions;
       case QuotaResource.marketLists:
         return marketLists;
+      case QuotaResource.marketListItems:
+        return marketListItems;
+      case QuotaResource.marketItems:
+        return marketItems;
       case QuotaResource.aiRequests:
         return aiRequests;
     }

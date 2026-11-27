@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/database/database_sync_policy.dart';
@@ -26,6 +30,21 @@ void main() {
     addTearDown(database.closeDatabase);
   });
 
+  Future<List<MarketReceipt>> storedHistory() async {
+    final purchases = await (database.select(
+      database.marketPurchases,
+    )..orderBy([(purchase) => OrderingTerm.desc(purchase.id)])).get();
+    return [
+      for (final purchase in purchases)
+        (
+          purchase: purchase,
+          items: await (database.select(
+            database.marketItems,
+          )..where((item) => item.purchaseId.equals(purchase.id))).get(),
+        ),
+    ];
+  }
+
   Future<int> checkItem(String name) async {
     await repository.addItem(name: name, quantity: 1);
     final item = (await repository.watchList().first).singleWhere(
@@ -38,10 +57,6 @@ void main() {
   test(
     'additional lists enforce the injected Premium quota independently of Free data',
     () async {
-      await expectLater(
-        repository.createList('Lista extra'),
-        throwsA(isA<PlanQuotaExceeded>()),
-      );
       final premiumDb = AppDatabase.localForTesting(
         identity: LocalDatabaseIdentity(
           'local-v1-68df0349-a36a-4ad7-97b1-b3dbe3f362bf',
@@ -53,10 +68,10 @@ void main() {
       final market = MarketRepository(premiumDb);
       final first = await market.createList('Feira');
       final second = await market.createList('Farmácia');
-      for (var index = 0; index < 27; index++) {
+      for (var index = 0; index < 47; index++) {
         await market.createList('Lista ${index + 3}');
       }
-      expect(await market.watchLists().first, hasLength(30));
+      expect(await market.watchLists().first, hasLength(50));
       await expectLater(
         market.createList('Acima da cota'),
         throwsA(isA<PlanQuotaExceeded>()),
@@ -136,6 +151,309 @@ void main() {
     },
   );
 
+  test(
+    'Free list quota is atomic, and deletion and editing free a slot without touching receipts',
+    () async {
+      for (var index = 0; index < 8; index++) {
+        await repository.createList('Free $index');
+      }
+      final attempts = await Future.wait([
+        for (var index = 0; index < 3; index++)
+          repository
+              .createList('Última $index')
+              .then<int?>(
+                (id) => id,
+                onError: (Object error) {
+                  expect(error, isA<PlanQuotaExceeded>());
+                  return null;
+                },
+              ),
+      ]);
+      final last = attempts.whereType<int>().single;
+      expect(await repository.watchLists().first, hasLength(10));
+      final item = await checkItem('Recibo da lista de origem');
+      await repository.checkout(totalCents: 475, recordExpense: true);
+      await repository.renameList(last, 'Renomeada');
+      await repository.deleteList(MarketRepository.defaultListId);
+      final replacement = await repository.createList('Vaga liberada');
+      expect(replacement, isNot(last));
+      final receipt = (await storedHistory()).single;
+      expect(receipt.items.single.id, item);
+      expect(receipt.items.single.listId, isNull);
+      expect(
+        (await database.select(database.transactions).get()).single.id,
+        receipt.purchase.financeTransactionId,
+      );
+      expect(
+        () => repository.watchHistory(),
+        throwsA(isA<MarketInsightsRestricted>()),
+      );
+      expect(
+        () => repository.watchMonthlyReport(DateTime(2026, 11), 6),
+        throwsA(isA<MarketInsightsRestricted>()),
+      );
+    },
+  );
+
+  test(
+    '49 rows leave only one item slot and full lists remain editable and reorderable',
+    () async {
+      for (var index = 0; index < 49; index++) {
+        await repository.addItem(name: 'Free item $index', quantity: 999);
+      }
+      final results = await Future.wait([
+        for (var index = 0; index < 3; index++)
+          repository
+              .addItem(name: 'Concorrente $index', quantity: 2)
+              .then(
+                (_) => true,
+                onError: (Object error) {
+                  expect(
+                    error,
+                    isA<PlanQuotaExceeded>().having(
+                      (value) => value.resource,
+                      'resource',
+                      QuotaResource.marketListItems,
+                    ),
+                  );
+                  return false;
+                },
+              ),
+      ]);
+      expect(results.where((result) => result), hasLength(1));
+      final full = await repository.watchList().first;
+      expect(full, hasLength(50));
+      await repository.editItem(
+        full.first.id,
+        name: 'Editado',
+        quantity: 999,
+        unitPriceCents: 3,
+      );
+      await repository.setChecked(full.first.id, true);
+      await repository.setChecked(full.first.id, false);
+      await repository.reorder(
+        MarketRepository.defaultListId,
+        full.reversed.map((item) => item.id).toList(),
+      );
+      expect((await repository.watchList().first).first.id, full.last.id);
+      await repository.removeItem(full.first.id);
+      await repository.addItem(name: 'Reposição', quantity: 2);
+      expect(await repository.watchList().first, hasLength(50));
+    },
+  );
+
+  test(
+    'downgrade preserves checkout links and limits active choices without destroying stored lists',
+    () async {
+      var plan = PlanLimits.premium;
+      final paidDb = AppDatabase.localForTesting(
+        identity: LocalDatabaseIdentity(
+          'local-v1-7818ef82-40f9-4322-91eb-d2726dd6fdcd',
+        ),
+        executor: NativeDatabase.memory(
+          setup: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        ),
+        readSyntheticPlan: () => plan,
+      );
+      addTearDown(paidDb.closeDatabase);
+      final market = MarketRepository(paidDb);
+      for (var index = 0; index < 11; index++) {
+        await market.createList('Premium $index');
+      }
+      final all = await market.watchLists().first;
+      final restricted = all.last.id;
+      await market.addItem(listId: restricted, name: 'Vinculado', quantity: 2);
+      final checked = (await market.watchList(listId: restricted).first).single;
+      await market.setChecked(checked.id, true);
+      await market.checkout(
+        listId: restricted,
+        totalCents: 750,
+        recordExpense: true,
+      );
+      await market.addItem(listId: restricted, name: 'Pendente', quantity: 3);
+      final pending = (await market.watchList(listId: restricted).first).single;
+      final paid = (await market.watchHistory().first).single;
+
+      plan = PlanLimits.free;
+      final freeCatalog = await market.watchCatalog().first;
+      expect(freeCatalog.lists, hasLength(12));
+      expect(freeCatalog.usableIds, hasLength(10));
+      expect(freeCatalog.usableIds, isNot(contains(restricted)));
+      expect(
+        () => market.watchHistory(),
+        throwsA(isA<MarketInsightsRestricted>()),
+      );
+      await expectLater(
+        market.createList('Outra'),
+        throwsA(isA<PlanQuotaExceeded>()),
+      );
+      await expectLater(
+        market.setChecked(pending.id, true),
+        throwsA(isA<MarketListRestricted>()),
+      );
+      await expectLater(
+        market.prepareShare(restricted),
+        throwsA(isA<MarketListRestricted>()),
+      );
+      await expectLater(
+        market.chooseUsableLists(all.take(11).map((item) => item.id).toSet()),
+        throwsArgumentError,
+      );
+      final chosen = {for (final list in all.skip(2)) list.id};
+      await market.chooseUsableLists(chosen);
+      expect((await market.watchCatalog().first).usableIds, chosen);
+      expect(
+        (await market.prepareShare(restricted)).items.single.id,
+        pending.id,
+      );
+      await market.renameList(restricted, 'Escolhida');
+      await market.deleteList(all.first.id);
+      expect(await market.watchLists().first, hasLength(11));
+
+      plan = PlanLimits.premium;
+      expect((await market.watchCatalog().first).usableIds, hasLength(11));
+      expect(
+        (await market.watchHistory().first).single.purchase,
+        paid.purchase,
+      );
+      expect(
+        (await market.watchList(listId: restricted).first).single,
+        pending,
+      );
+    },
+  );
+
+  test(
+    'monthly totals use only confirmed integer cents and handle a zero comparison month',
+    () async {
+      final paidDb = AppDatabase.localForTesting(
+        identity: LocalDatabaseIdentity(
+          'local-v1-9f8bbc4e-6c4d-4d3c-931a-d086a9761042',
+        ),
+        executor: NativeDatabase.memory(),
+        readSyntheticPlan: () => PlanLimits.premium,
+      );
+      addTearDown(paidDb.closeDatabase);
+      final market = MarketRepository(paidDb);
+      final empty = await market
+          .watchMonthlyReport(DateTime(2026, 11), 3)
+          .first;
+      expect(empty.purchases, 0);
+      expect(empty.changePercent, isNull);
+      await paidDb
+          .into(paidDb.marketPurchases)
+          .insert(
+            MarketPurchasesCompanion.insert(
+              purchasedAt: DateTime(2026, 11, 1),
+              totalCents: 1200,
+            ),
+          );
+      final withoutPrior = await market
+          .watchMonthlyReport(DateTime(2026, 11), 3)
+          .first;
+      expect(withoutPrior.changePercent, isNull);
+      await FinanceRepository.local(paidDb).addLocalExpense(
+        title: 'Despesa de compra',
+        amount: 8,
+        category: 'Alimentação',
+      );
+      final expense = await paidDb.select(paidDb.transactions).getSingle();
+      await paidDb
+          .into(paidDb.marketPurchases)
+          .insert(
+            MarketPurchasesCompanion.insert(
+              purchasedAt: DateTime(2026, 10, 31, 23, 59),
+              totalCents: 800,
+              financeTransactionId: Value(expense.id),
+            ),
+          );
+      await paidDb
+          .into(paidDb.marketPurchases)
+          .insert(
+            MarketPurchasesCompanion.insert(
+              purchasedAt: DateTime(2026, 12, 1),
+              totalCents: 4000,
+            ),
+          );
+      final report = await market
+          .watchMonthlyReport(DateTime(2026, 11), 3)
+          .first;
+      expect(report.months.map((month) => month.cents), [0, 800, 1200]);
+      expect(report.purchases, 2);
+      expect(report.averageCents, 667);
+      expect(report.highestCents, 1200);
+      expect(report.changePercent, 50);
+    },
+  );
+
+  test(
+    'full 50 × 50 capacity reads only the selected list and retains quota on moves',
+    () async {
+      final paidDb = AppDatabase.localForTesting(
+        identity: LocalDatabaseIdentity(
+          'local-v1-f8af6ef5-637b-4482-9793-78c41ca2beb8',
+        ),
+        executor: NativeDatabase.memory(),
+        readSyntheticPlan: () => PlanLimits.premium,
+      );
+      addTearDown(paidDb.closeDatabase);
+      final market = MarketRepository(paidDb);
+      final fixture = Stopwatch()..start();
+      final rssStart = ProcessInfo.currentRss;
+      for (var index = 1; index < 50; index++) {
+        await market.createList('Lista $index');
+      }
+      final lists = await market.watchLists().first;
+      for (final list in lists) {
+        for (var index = 0; index < 50; index++) {
+          await market.addItem(
+            listId: list.id,
+            name: 'Item ${list.id} $index',
+            quantity: 12,
+            unitPriceCents: 25,
+          );
+        }
+      }
+      fixture.stop();
+      final list = lists.last.id;
+      final opening = Stopwatch()..start();
+      final items = await market.watchList(listId: list).first;
+      opening.stop();
+      expect(items, hasLength(50));
+      expect(
+        await paidDb
+            .customSelect('SELECT COUNT(*) AS count FROM market_items')
+            .map((row) => row.read<int>('count'))
+            .getSingle(),
+        2500,
+      );
+      await expectLater(
+        market.addItem(listId: list, name: 'Acima da cota', quantity: 1),
+        throwsA(isA<PlanQuotaExceeded>()),
+      );
+      final reorder = Stopwatch()..start();
+      await market.reorder(
+        list,
+        items.reversed.map((item) => item.id).toList(),
+      );
+      reorder.stop();
+      expect(
+        (await market.watchList(listId: list).first).first.id,
+        items.last.id,
+      );
+      final aggregation = Stopwatch()..start();
+      expect(
+        (await market.watchMonthlyReport(DateTime(2026, 11), 12).first)
+            .purchases,
+        0,
+      );
+      aggregation.stop();
+      debugPrint(
+        'MARKET_CAPACITY_METRICS fixturesMs=${fixture.elapsedMilliseconds} openUs=${opening.elapsedMicroseconds} reorderUs=${reorder.elapsedMicroseconds} aggregateUs=${aggregation.elapsedMicroseconds} rssDeltaBytes=${ProcessInfo.currentRss - rssStart}',
+      );
+    },
+  );
+
   test('validates item quantities, amount and empty selection', () async {
     await expectLater(
       repository.addItem(name: ' ', quantity: 1),
@@ -154,7 +472,7 @@ void main() {
       throwsStateError,
     );
     expect(await repository.watchList().first, isEmpty);
-    expect(await repository.watchHistory().first, isEmpty);
+    expect(await storedHistory(), isEmpty);
   });
 
   test('edits active items and keeps archived items tied to expense', () async {
@@ -173,7 +491,7 @@ void main() {
     );
     final list = await repository.watchList().first;
     expect(list.single.name, 'Café');
-    final receipt = (await repository.watchHistory().first).single;
+    final receipt = (await storedHistory()).single;
     expect(receipt.purchase.id, purchase);
     expect(receipt.purchase.totalCents, 4875);
     expect(receipt.items.single.name, 'Arroz integral');
@@ -186,7 +504,7 @@ void main() {
     await expectLater(repository.setChecked(rice, false), throwsStateError);
     await expectLater(repository.removeItem(rice), throwsStateError);
     await FinanceRepository.local(database).deleteTransaction(expense.id);
-    final retained = (await repository.watchHistory().first).single;
+    final retained = (await storedHistory()).single;
     expect(retained.purchase.financeTransactionId, isNull);
     expect(retained.items, receipt.items);
     expect(retained.purchase.totalCents, 4875);
@@ -199,7 +517,7 @@ void main() {
       await repository.checkout(totalCents: 4875, recordExpense: true);
       final finance = FinanceRepository.local(database);
       final original = await database.select(database.transactions).getSingle();
-      final history = (await repository.watchHistory().first).single;
+      final history = (await storedHistory()).single;
       final draft = await finance.prepareLocalEdit(
         owner: database.identity!,
         original: original,
@@ -233,7 +551,7 @@ void main() {
       expect(revised.type, original.type);
       expect(revised.category, 'Compras');
       expect(revised.title, 'Compra corrigida');
-      final retained = (await repository.watchHistory().first).single;
+      final retained = (await storedHistory()).single;
       expect(retained.purchase, history.purchase);
       expect(retained.items, history.items);
       expect(await database.select(database.syncQueueTable).get(), isEmpty);
@@ -246,7 +564,7 @@ void main() {
     final second = repository.checkout(totalCents: 597, recordExpense: true);
     await expectLater(second, throwsStateError);
     await first;
-    expect(await repository.watchHistory().first, hasLength(1));
+    expect(await storedHistory(), hasLength(1));
     expect(await database.select(database.transactions).get(), hasLength(1));
   });
 
@@ -274,17 +592,14 @@ void main() {
         ),
       );
       expect(await database.select(database.transactions).get(), before);
-      expect(await repository.watchHistory().first, isEmpty);
+      expect(await storedHistory(), isEmpty);
       final retained = (await repository.watchList().first).single;
       expect(retained.id, coffee);
       expect(retained.checked, true);
 
       await repository.checkout(totalCents: 1279, recordExpense: false);
       expect(
-        (await repository.watchHistory().first)
-            .single
-            .purchase
-            .financeTransactionId,
+        (await storedHistory()).single.purchase.financeTransactionId,
         isNull,
       );
       expect(await database.select(database.transactions).get(), before);
@@ -320,7 +635,7 @@ void main() {
       expect(result.where((accepted) => accepted), hasLength(1));
       final transactions = await database.select(database.transactions).get();
       expect(transactions, hasLength(10));
-      final receipts = await repository.watchHistory().first;
+      final receipts = await storedHistory();
       if (result.first) {
         expect(receipts.single.items.single.id, item);
         expect(
@@ -361,7 +676,7 @@ void main() {
         ),
       ),
     );
-    expect(await repository.watchHistory().first, isEmpty);
+    expect(await storedHistory(), isEmpty);
     expect((await repository.watchList().first).single.checked, true);
     expect(await database.select(database.transactions).get(), isEmpty);
     expect(await database.select(database.syncQueueTable).get(), isEmpty);

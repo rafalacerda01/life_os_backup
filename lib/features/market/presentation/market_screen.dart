@@ -12,8 +12,8 @@ import 'package:life_os/features/premium/domain/services/quota_service.dart';
 final _marketRepository = Provider.autoDispose<MarketRepository>((ref) {
   return MarketRepository(ref.watch(databaseProvider));
 });
-final _marketLists = StreamProvider.autoDispose<List<MarketList>>((ref) {
-  return ref.watch(_marketRepository).watchLists();
+final _marketLists = StreamProvider.autoDispose<MarketCatalog>((ref) {
+  return ref.watch(_marketRepository).watchCatalog();
 });
 final _marketList = StreamProvider.autoDispose.family<List<MarketItem>, int>((
   ref,
@@ -39,6 +39,13 @@ final _marketHistory = StreamProvider.autoDispose<List<MarketReceipt>>((ref) {
   return ref.watch(_marketRepository).watchHistory();
 });
 
+final _marketMonthly = StreamProvider.autoDispose
+    .family<MarketMonthlyReport, int>(
+      (ref, months) => ref
+          .watch(_marketRepository)
+          .watchMonthlyReport(DateTime.now(), months),
+    );
+
 class MarketScreen extends ConsumerStatefulWidget {
   const MarketScreen({super.key});
 
@@ -48,15 +55,28 @@ class MarketScreen extends ConsumerStatefulWidget {
 
 class _MarketScreenState extends ConsumerState<MarketScreen> {
   bool _busy = false;
-  int _listId = MarketRepository.defaultList.id;
+  int? _listId;
+  int _months = 6;
 
-  Future<void> _createList() async {
-    var name = '';
+  Future<void> _editList(MarketCatalog catalog, [MarketList? list]) async {
+    if (list == null &&
+        catalog.lists.length >= catalog.limits.marketLists.maximum!) {
+      if (!catalog.limits.marketInsights) {
+        await _offerPremium(
+          'O plano Free permite até dez listas. O Premium permite até 50.',
+        );
+      } else {
+        _message('O limite de 50 listas foi atingido.');
+      }
+      return;
+    }
+    var name = list?.name ?? '';
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nova lista'),
-        content: TextField(
+        title: Text(list == null ? 'Nova lista' : 'Editar lista'),
+        content: TextFormField(
+          initialValue: name,
           autofocus: true,
           maxLength: 120,
           decoration: const InputDecoration(labelText: 'Nome da lista'),
@@ -69,42 +89,138 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, name),
-            child: const Text('Criar lista'),
+            child: Text(list == null ? 'Criar lista' : 'Salvar lista'),
           ),
         ],
       ),
     );
     if (!mounted || result == null) return;
     await _save((repository) async {
+      if (list != null) {
+        await repository.renameList(list.id, result);
+        return;
+      }
       final id = await repository.createList(result);
       if (mounted) setState(() => _listId = id);
     });
   }
 
-  Future<void> _share(MarketList list, List<MarketItem> items) async {
-    final text = [
-      list.name,
-      for (final item in items)
-        '${item.checked ? '[x]' : '[ ]'} ${item.quantity} × ${item.name}'
-            '${item.totalCents == null ? '' : ' — ${_formatCents(item.totalCents!)}'}',
-    ].join('\n');
+  Future<void> _deleteList(MarketList list) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir lista de compras?'),
+        content: const Text(
+          'Os itens em andamento serão excluídos. Compras já concluídas e seus lançamentos serão preservados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Excluir lista'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && confirmed == true)
+      await _save((repository) => repository.deleteList(list.id));
+  }
+
+  Future<void> _chooseLists(MarketCatalog catalog) async {
+    final selected = catalog.usableIds.toSet();
+    final maximum = catalog.limits.marketLists.maximum!;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text('Listas utilizáveis ${selected.length}/$maximum'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 360,
+            child: ListView.builder(
+              itemCount: catalog.lists.length,
+              itemBuilder: (context, index) {
+                final list = catalog.lists[index];
+                final checked = selected.contains(list.id);
+                return CheckboxListTile(
+                  value: checked,
+                  title: Text(list.name),
+                  onChanged: !checked && selected.length >= maximum
+                      ? null
+                      : (value) {
+                          update(() {
+                            if (value == true) {
+                              selected.add(list.id);
+                            } else {
+                              selected.remove(list.id);
+                            }
+                          });
+                        },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Salvar seleção'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && accepted == true)
+      await _save((repository) => repository.chooseUsableLists(selected));
+  }
+
+  Future<void> _offerPremium(String feature) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Mercado Premium'),
+      content: Text(
+        '$feature O Premium inclui histórico detalhado e gráficos mensais. A assinatura ainda está indisponível neste aplicativo.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Fechar'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _share(int listId) async {
     try {
+      final list = await ref.read(_marketRepository).prepareShare(listId);
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final text = [
+        list.name,
+        for (final item in list.items)
+          '${item.checked ? '[x]' : '[ ]'} ${item.quantity} × ${item.name}'
+              '${item.totalCents == null ? '' : ' — ${_formatCents(item.totalCents!)}'}',
+      ].join('\n');
       await const MethodChannel(
         'lifeos.official_local_candidate',
       ).invokeMethod<void>('shareMarketList', text);
-    } on PlatformException {
-      if (mounted) _message('Não foi possível abrir o compartilhamento.');
     } on MissingPluginException {
       if (mounted) _message('Compartilhamento indisponível neste dispositivo.');
+    } catch (_) {
+      if (mounted) _message('Não foi possível abrir o compartilhamento.');
     }
   }
 
-  void _reorder(List<MarketItem> items, int from, int to) {
+  void _reorder(int listId, List<MarketItem> items, int from, int to) {
     if (_busy || from == to) return;
     final ids = items.map((item) => item.id).toList();
     final moved = ids.removeAt(from);
     ids.insert(to, moved);
-    final listId = _listId;
     _save((repository) => repository.reorder(listId, ids));
   }
 
@@ -116,12 +232,32 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       return true;
     } on PlanQuotaExceeded catch (error) {
       if (mounted) {
-        _message(
-          error.resource == QuotaResource.transactions
-              ? 'Limite de Finanças atingido. Você pode salvar a compra sem lançar a despesa.'
-              : 'Você atingiu a quantidade de listas disponível no seu plano.',
-        );
+        final plan = ref.read(databaseProvider).localPlan;
+        switch (error.resource) {
+          case QuotaResource.transactions:
+            _message(
+              'Limite de Finanças atingido. Você pode salvar a compra sem lançar a despesa.',
+            );
+          case QuotaResource.marketLists when !plan.marketInsights:
+            await _offerPremium(
+              'A capacidade de listas do plano Free foi atingida.',
+            );
+          case QuotaResource.marketLists:
+            _message('A capacidade de listas do plano foi atingida.');
+          case QuotaResource.marketListItems:
+            _message(
+              'Esta lista já tem 50 itens. Exclua um item para liberar espaço.',
+            );
+          default:
+            _message('A capacidade de itens do plano foi atingida.');
+        }
       }
+      return false;
+    } on MarketListRestricted {
+      if (mounted)
+        _message(
+          'A lista está em modo somente leitura. Revise as listas utilizáveis.',
+        );
       return false;
     } on ArgumentError catch (error) {
       if (mounted) _message(error.message as String);
@@ -140,8 +276,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _edit([MarketItem? item]) async {
-    final listId = _listId;
+  Future<void> _edit(int listId, [MarketItem? item]) async {
     final result = await showDialog<({String name, int quantity, int? price})>(
       context: context,
       builder: (context) => _ItemDialog(item: item),
@@ -164,8 +299,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     );
   }
 
-  Future<void> _checkout(List<MarketItem> items) async {
-    final listId = _listId;
+  Future<void> _checkout(int listId, List<MarketItem> items) async {
     final selected = items.where((item) => item.checked).toList();
     final priced = selected.every((item) => item.unitPriceCents != null);
     final estimated = selected.fold(
@@ -186,65 +320,192 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
         expectedItems: selected,
       );
     });
-    if (mounted && saved) _message('Compra salva no histórico.');
+    if (mounted && saved) _message('Compra concluída.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = ref.watch(_marketList(_listId));
-    final lists = ref.watch(_marketLists);
-    final canCreate =
-        ref.watch(databaseProvider).localPlan.marketLists.mode ==
-        QuotaMode.limited;
-    final history = ref.watch(_marketHistory);
+    final catalogs = ref.watch(_marketLists);
+    final premium = ref.watch(databaseProvider).localPlan.marketInsights;
+    final history = premium ? ref.watch(_marketHistory) : null;
+    final monthly = premium ? ref.watch(_marketMonthly(_months)) : null;
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Mercado'),
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Lista'),
-              Tab(text: 'Histórico'),
+              const Tab(text: 'Lista'),
+              Tab(
+                text: 'Histórico',
+                icon: premium ? null : const Icon(Icons.lock_outline, size: 16),
+              ),
+              Tab(
+                text: 'Gráficos',
+                icon: premium ? null : const Icon(Icons.lock_outline, size: 16),
+              ),
             ],
           ),
         ),
         body: TabBarView(
           children: [
-            items.when(
+            catalogs.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => _retry(
-                'Não foi possível abrir a lista.',
-                () => ref.invalidate(_marketList(_listId)),
+                'Não foi possível abrir suas listas.',
+                () => ref.invalidate(_marketLists),
               ),
-              data: (items) => lists.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => _retry(
-                  'Não foi possível abrir suas listas.',
-                  () => ref.invalidate(_marketLists),
+              data: (catalog) {
+                final list =
+                    catalog.lists
+                        .where((entry) => entry.id == _listId)
+                        .firstOrNull ??
+                    catalog.lists.firstOrNull;
+                if (list == null) {
+                  return Center(
+                    child: FilledButton(
+                      onPressed: _busy ? null : () => _editList(catalog),
+                      child: const Text('Nova lista'),
+                    ),
+                  );
+                }
+                final items = ref.watch(_marketList(list.id));
+                return items.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => _retry(
+                    'Não foi possível abrir a lista.',
+                    () => ref.invalidate(_marketList(list.id)),
+                  ),
+                  data: (items) => _list(catalog, list, items),
+                );
+              },
+            ),
+            history?.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => _retry(
+                    'Não foi possível abrir o histórico.',
+                    () => ref.invalidate(_marketHistory),
+                  ),
+                  data: _history,
+                ) ??
+                _premiumNotice(
+                  'Histórico detalhado',
+                  'Consulte os recibos completos das compras concluídas com o Premium.',
                 ),
-                data: (lists) => _list(lists, items, canCreate),
-              ),
-            ),
-            history.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => _retry(
-                'Não foi possível abrir o histórico.',
-                () => ref.invalidate(_marketHistory),
-              ),
-              data: _history,
-            ),
+            monthly?.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (_, _) => _retry(
+                    'Não foi possível abrir os gráficos.',
+                    () => ref.invalidate(_marketMonthly(_months)),
+                  ),
+                  data: _monthlyReport,
+                ) ??
+                _premiumNotice(
+                  'Gráficos mensais',
+                  'Acompanhe gastos, comparações e estatísticas mensais com o Premium.',
+                ),
           ],
         ),
       ),
     );
   }
 
-  Widget _list(List<MarketList> lists, List<MarketItem> items, bool canCreate) {
-    final list = lists.firstWhere(
-      (list) => list.id == _listId,
-      orElse: () => MarketRepository.defaultList,
+  Widget _premiumNotice(String title, String description) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.lock_outline),
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text(description, textAlign: TextAlign.center),
+          TextButton(
+            onPressed: () => _offerPremium(description),
+            child: const Text('Conhecer Premium'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _monthlyReport(MarketMonthlyReport report) {
+    final format = DateFormat('MMM yyyy', 'pt_BR');
+    final current = report.months.last;
+    final previous = report.months[report.months.length - 2];
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        DropdownButtonFormField<int>(
+          initialValue: _months,
+          decoration: const InputDecoration(labelText: 'Período'),
+          items: [
+            for (final count in [3, 6, 12])
+              DropdownMenuItem(
+                value: count,
+                child: Text('Últimos $count meses'),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _months = value);
+          },
+        ),
+        if (report.purchases == 0)
+          const ListTile(title: Text('Nenhuma compra concluída neste período.'))
+        else ...[
+          ListTile(
+            title: const Text('Gasto neste mês'),
+            trailing: Text(_formatCents(current.cents)),
+          ),
+          ListTile(
+            title: const Text('Mês anterior'),
+            trailing: Text(_formatCents(previous.cents)),
+          ),
+          ListTile(
+            title: const Text('Variação sobre o mês anterior'),
+            trailing: Text(
+              report.changePercent == null
+                  ? 'Indisponível'
+                  : '${NumberFormat.decimalPatternDigits(locale: 'pt_BR', decimalDigits: 1).format(report.changePercent)}%',
+            ),
+          ),
+          ListTile(
+            title: const Text('Média mensal do período'),
+            trailing: Text(_formatCents(report.averageCents)),
+          ),
+          ListTile(
+            title: const Text('Maior gasto mensal'),
+            trailing: Text(_formatCents(report.highestCents)),
+          ),
+          ListTile(
+            title: const Text('Compras concluídas'),
+            trailing: Text('${report.purchases}'),
+          ),
+          for (final month in report.months)
+            ListTile(
+              title: Text(format.format(month.month)),
+              subtitle: LinearProgressIndicator(
+                value: report.highestCents == 0
+                    ? 0
+                    : month.cents / report.highestCents,
+                semanticsLabel: 'Gasto em ${format.format(month.month)}',
+                semanticsValue: _formatCents(month.cents),
+              ),
+              trailing: Text(_formatCents(month.cents)),
+            ),
+        ],
+      ],
     );
+  }
+
+  Widget _list(MarketCatalog catalog, MarketList list, List<MarketItem> items) {
+    final usable = catalog.usableIds.contains(list.id);
+    final listLimit = catalog.limits.marketLists.maximum!;
+    final itemLimit = catalog.limits.marketListItems.maximum!;
     final checked = items.where((item) => item.checked).length;
     final total = items.fold(0, (sum, item) => sum + (item.totalCents ?? 0));
     final missing = items.any((item) => item.unitPriceCents == null);
@@ -264,28 +525,59 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                           if (id != null) setState(() => _listId = id);
                         },
                   items: [
-                    for (final entry in lists)
+                    for (final entry in catalog.lists)
                       DropdownMenuItem(
                         value: entry.id,
                         child: Text(
-                          entry.name,
+                          catalog.usableIds.contains(entry.id)
+                              ? entry.name
+                              : '${entry.name} · Somente leitura',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
                 ),
               ),
-              if (canCreate)
-                IconButton(
-                  tooltip: 'Nova lista',
-                  onPressed: _busy ? null : _createList,
-                  icon: const Icon(Icons.playlist_add),
-                ),
+              IconButton(
+                tooltip: 'Nova lista',
+                onPressed: _busy ? null : () => _editList(catalog),
+                icon: const Icon(Icons.playlist_add),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Opções da lista',
+                enabled: !_busy,
+                onSelected: (action) {
+                  switch (action) {
+                    case 'edit':
+                      _editList(catalog, list);
+                    case 'delete':
+                      _deleteList(list);
+                    case 'choose':
+                      _chooseLists(catalog);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (usable)
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Editar lista'),
+                    ),
+                  if (catalog.canChoose)
+                    const PopupMenuItem(
+                      value: 'choose',
+                      child: Text('Escolher listas utilizáveis'),
+                    ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Excluir lista'),
+                  ),
+                ],
+              ),
               IconButton(
                 tooltip: 'Compartilhar lista',
-                onPressed: _busy || items.isEmpty
+                onPressed: _busy || !usable || items.isEmpty
                     ? null
-                    : () => _share(list, items),
+                    : () => _share(list.id),
                 icon: const Icon(Icons.share_outlined),
               ),
             ],
@@ -296,6 +588,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'Listas ${catalog.lists.length}/$listLimit · Itens ${items.length}/$itemLimit',
+              ),
+              if (!usable)
+                const Text('Lista preservada em modo somente leitura.'),
               Text(
                 '${missing ? 'Subtotal dos itens com preço' : 'Total da lista'} ${_formatCents(total)}',
               ),
@@ -317,7 +614,15 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _edit,
+                  onPressed: _busy || !usable
+                      ? null
+                      : () {
+                          if (items.length >= itemLimit) {
+                            _message('Esta lista já tem $itemLimit itens.');
+                          } else {
+                            _edit(list.id);
+                          }
+                        },
                   icon: const Icon(Icons.add),
                   label: const Text('Adicionar item'),
                 ),
@@ -325,8 +630,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  onPressed: !_busy && checked > 0
-                      ? () => _checkout(items)
+                  onPressed: !_busy && usable && checked > 0
+                      ? () => _checkout(list.id, items)
                       : null,
                   child: const Text('Finalizar compra'),
                 ),
@@ -341,7 +646,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                   buildDefaultDragHandles: false,
                   itemCount: items.length,
                   onReorder: (from, to) =>
-                      _reorder(items, from, to > from ? to - 1 : to),
+                      _reorder(list.id, items, from, to > from ? to - 1 : to),
                   itemBuilder: (context, index) {
                     final item = items[index];
                     return ListTile(
@@ -349,7 +654,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                       leading: Checkbox(
                         semanticLabel: 'Marcar ${item.name}',
                         value: item.checked,
-                        onChanged: _busy
+                        onChanged: _busy || !usable
                             ? null
                             : (value) {
                                 if (value != null)
@@ -368,7 +673,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (!_busy)
+                          if (!_busy && usable)
                             ReorderableDragStartListener(
                               index: index,
                               child: const Tooltip(
@@ -382,11 +687,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                             onSelected: (action) {
                               switch (action) {
                                 case 'edit':
-                                  _edit(item);
+                                  _edit(list.id, item);
                                 case 'up':
-                                  _reorder(items, index, index - 1);
+                                  _reorder(list.id, items, index, index - 1);
                                 case 'down':
-                                  _reorder(items, index, index + 1);
+                                  _reorder(list.id, items, index, index + 1);
                                 case 'remove':
                                   _save(
                                     (repository) =>
@@ -395,16 +700,17 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                               }
                             },
                             itemBuilder: (context) => [
-                              const PopupMenuItem(
-                                value: 'edit',
-                                child: Text('Editar'),
-                              ),
-                              if (index > 0)
+                              if (usable)
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Editar'),
+                                ),
+                              if (usable && index > 0)
                                 const PopupMenuItem(
                                   value: 'up',
                                   child: Text('Mover para cima'),
                                 ),
-                              if (index + 1 < items.length)
+                              if (usable && index + 1 < items.length)
                                 const PopupMenuItem(
                                   value: 'down',
                                   child: Text('Mover para baixo'),

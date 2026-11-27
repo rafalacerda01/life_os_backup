@@ -5,6 +5,7 @@ import 'package:life_os/features/finance/data/local/transaction_table.dart';
 class MarketLists extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 120)();
+  BoolColumn get usableOnFree => boolean().withDefault(const Constant(false))();
 }
 
 class MarketPurchases extends Table {

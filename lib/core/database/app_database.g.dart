@@ -8000,8 +8000,23 @@ class $MarketListsTable extends MarketLists
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _usableOnFreeMeta = const VerificationMeta(
+    'usableOnFree',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, name];
+  late final GeneratedColumn<bool> usableOnFree = GeneratedColumn<bool>(
+    'usable_on_free',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("usable_on_free" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, usableOnFree];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -8025,6 +8040,15 @@ class $MarketListsTable extends MarketLists
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
+    if (data.containsKey('usable_on_free')) {
+      context.handle(
+        _usableOnFreeMeta,
+        usableOnFree.isAcceptableOrUnknown(
+          data['usable_on_free']!,
+          _usableOnFreeMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -8042,6 +8066,10 @@ class $MarketListsTable extends MarketLists
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      usableOnFree: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}usable_on_free'],
+      )!,
     );
   }
 
@@ -8054,17 +8082,27 @@ class $MarketListsTable extends MarketLists
 class MarketList extends DataClass implements Insertable<MarketList> {
   final int id;
   final String name;
-  const MarketList({required this.id, required this.name});
+  final bool usableOnFree;
+  const MarketList({
+    required this.id,
+    required this.name,
+    required this.usableOnFree,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
+    map['usable_on_free'] = Variable<bool>(usableOnFree);
     return map;
   }
 
   MarketListsCompanion toCompanion(bool nullToAbsent) {
-    return MarketListsCompanion(id: Value(id), name: Value(name));
+    return MarketListsCompanion(
+      id: Value(id),
+      name: Value(name),
+      usableOnFree: Value(usableOnFree),
+    );
   }
 
   factory MarketList.fromJson(
@@ -8075,6 +8113,7 @@ class MarketList extends DataClass implements Insertable<MarketList> {
     return MarketList(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      usableOnFree: serializer.fromJson<bool>(json['usableOnFree']),
     );
   }
   @override
@@ -8083,15 +8122,23 @@ class MarketList extends DataClass implements Insertable<MarketList> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
+      'usableOnFree': serializer.toJson<bool>(usableOnFree),
     };
   }
 
-  MarketList copyWith({int? id, String? name}) =>
-      MarketList(id: id ?? this.id, name: name ?? this.name);
+  MarketList copyWith({int? id, String? name, bool? usableOnFree}) =>
+      MarketList(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        usableOnFree: usableOnFree ?? this.usableOnFree,
+      );
   MarketList copyWithCompanion(MarketListsCompanion data) {
     return MarketList(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      usableOnFree: data.usableOnFree.present
+          ? data.usableOnFree.value
+          : this.usableOnFree,
     );
   }
 
@@ -8099,42 +8146,59 @@ class MarketList extends DataClass implements Insertable<MarketList> {
   String toString() {
     return (StringBuffer('MarketList(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('usableOnFree: $usableOnFree')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode => Object.hash(id, name, usableOnFree);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is MarketList && other.id == this.id && other.name == this.name);
+      (other is MarketList &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.usableOnFree == this.usableOnFree);
 }
 
 class MarketListsCompanion extends UpdateCompanion<MarketList> {
   final Value<int> id;
   final Value<String> name;
+  final Value<bool> usableOnFree;
   const MarketListsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.usableOnFree = const Value.absent(),
   });
   MarketListsCompanion.insert({
     this.id = const Value.absent(),
     required String name,
+    this.usableOnFree = const Value.absent(),
   }) : name = Value(name);
   static Insertable<MarketList> custom({
     Expression<int>? id,
     Expression<String>? name,
+    Expression<bool>? usableOnFree,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (usableOnFree != null) 'usable_on_free': usableOnFree,
     });
   }
 
-  MarketListsCompanion copyWith({Value<int>? id, Value<String>? name}) {
-    return MarketListsCompanion(id: id ?? this.id, name: name ?? this.name);
+  MarketListsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<bool>? usableOnFree,
+  }) {
+    return MarketListsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      usableOnFree: usableOnFree ?? this.usableOnFree,
+    );
   }
 
   @override
@@ -8146,6 +8210,9 @@ class MarketListsCompanion extends UpdateCompanion<MarketList> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (usableOnFree.present) {
+      map['usable_on_free'] = Variable<bool>(usableOnFree.value);
+    }
     return map;
   }
 
@@ -8153,7 +8220,8 @@ class MarketListsCompanion extends UpdateCompanion<MarketList> {
   String toString() {
     return (StringBuffer('MarketListsCompanion(')
           ..write('id: $id, ')
-          ..write('name: $name')
+          ..write('name: $name, ')
+          ..write('usableOnFree: $usableOnFree')
           ..write(')'))
         .toString();
   }
@@ -15475,9 +15543,17 @@ typedef $$MarketPurchasesTableProcessedTableManager =
       PrefetchHooks Function({bool financeTransactionId, bool marketItemsRefs})
     >;
 typedef $$MarketListsTableCreateCompanionBuilder =
-    MarketListsCompanion Function({Value<int> id, required String name});
+    MarketListsCompanion Function({
+      Value<int> id,
+      required String name,
+      Value<bool> usableOnFree,
+    });
 typedef $$MarketListsTableUpdateCompanionBuilder =
-    MarketListsCompanion Function({Value<int> id, Value<String> name});
+    MarketListsCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<bool> usableOnFree,
+    });
 
 final class $$MarketListsTableReferences
     extends BaseReferences<_$AppDatabase, $MarketListsTable, MarketList> {
@@ -15518,6 +15594,11 @@ class $$MarketListsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get usableOnFree => $composableBuilder(
+    column: $table.usableOnFree,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15565,6 +15646,11 @@ class $$MarketListsTableOrderingComposer
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get usableOnFree => $composableBuilder(
+    column: $table.usableOnFree,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MarketListsTableAnnotationComposer
@@ -15581,6 +15667,11 @@ class $$MarketListsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<bool> get usableOnFree => $composableBuilder(
+    column: $table.usableOnFree,
+    builder: (column) => column,
+  );
 
   Expression<T> marketItemsRefs<T extends Object>(
     Expression<T> Function($$MarketItemsTableAnnotationComposer a) f,
@@ -15638,10 +15729,22 @@ class $$MarketListsTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
-              }) => MarketListsCompanion(id: id, name: name),
+                Value<bool> usableOnFree = const Value.absent(),
+              }) => MarketListsCompanion(
+                id: id,
+                name: name,
+                usableOnFree: usableOnFree,
+              ),
           createCompanionCallback:
-              ({Value<int> id = const Value.absent(), required String name}) =>
-                  MarketListsCompanion.insert(id: id, name: name),
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                Value<bool> usableOnFree = const Value.absent(),
+              }) => MarketListsCompanion.insert(
+                id: id,
+                name: name,
+                usableOnFree: usableOnFree,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
