@@ -4,9 +4,11 @@ import 'package:life_os/core/services/emulator_account_runtime.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:intl/intl.dart';
 import 'package:life_os/core/services/sync_manager_provider.dart';
 import 'package:life_os/core/utils/app_logger.dart';
+import 'package:life_os/features/habits/data/models/habit_model.dart';
 import 'package:life_os/features/habits/presentation/providers/habits_provider.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
@@ -63,13 +65,29 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     );
   }
 
-  void _showAddHabitDialog(BuildContext context, WidgetRef ref) {
+  void _showAddHabitDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    HabitModel? habit,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => _AddHabitSheet(
-        onCreate: (title) async {
+        initialTitle: habit?.title,
+        onSave: (title) async {
+          final repository = ref.read(habitsRepositoryProvider);
+          if (habit != null) {
+            await repository.editLocalHabit(habit.id, title);
+            if (sheetContext.mounted) Navigator.pop(sheetContext);
+            return;
+          }
+          if (ref.read(appRuntimeModeProvider) == AppRuntimeMode.localFirst) {
+            await repository.addHabit(title);
+            if (sheetContext.mounted) Navigator.pop(sheetContext);
+            return;
+          }
           final habitsAsync = ref.read(habitsStreamProvider);
 
           if (!habitsAsync.hasValue) {
@@ -192,6 +210,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   @override
   Widget build(BuildContext context) {
     final habitsAsync = ref.watch(habitsStreamProvider);
+    final localFirst =
+        ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
     final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
     // Algoritmo para descobrir as datas da semana atual (Segunda a Domingo)
@@ -570,6 +590,23 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                 ),
                                               ),
                                             ),
+                                            if (localFirst)
+                                              IconButton(
+                                                key: ValueKey(
+                                                  'habit-edit-${habit.id}',
+                                                ),
+                                                tooltip: 'Editar hábito',
+                                                icon: const Icon(
+                                                  Icons.edit_outlined,
+                                                  size: 20,
+                                                ),
+                                                onPressed: () =>
+                                                    _showAddHabitDialog(
+                                                      context,
+                                                      ref,
+                                                      habit: habit,
+                                                    ),
+                                              ),
                                             IconButton(
                                               key: ValueKey(
                                                 'habit-delete-${habit.id}',
@@ -694,16 +731,19 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
 }
 
 class _AddHabitSheet extends StatefulWidget {
-  final Future<void> Function(String title) onCreate;
+  final Future<void> Function(String title) onSave;
+  final String? initialTitle;
 
-  const _AddHabitSheet({required this.onCreate});
+  const _AddHabitSheet({required this.onSave, this.initialTitle});
 
   @override
   State<_AddHabitSheet> createState() => _AddHabitSheetState();
 }
 
 class _AddHabitSheetState extends State<_AddHabitSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialTitle);
+  bool _saving = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -758,20 +798,22 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Novo hábito',
-                            style: TextStyle(
+                            widget.initialTitle == null
+                                ? 'Novo hábito'
+                                : 'Editar hábito',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 21,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          SizedBox(height: 3),
-                          Text(
+                          const SizedBox(height: 3),
+                          const Text(
                             'Escolha um ritual simples para repetir.',
                             style: TextStyle(
                               color: Colors.white54,
@@ -799,7 +841,11 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   textInputAction: TextInputAction.done,
                   style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
+                    labelText: 'Nome do hábito',
                     hintText: 'Ex.: Meditar 10 minutos',
+                    error: _error == null
+                        ? null
+                        : Semantics(liveRegion: true, child: Text(_error!)),
                     hintStyle: const TextStyle(color: Colors.white38),
                     filled: true,
                     fillColor: _backgroundColor,
@@ -825,7 +871,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _saving ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primaryColor,
                       foregroundColor: Colors.white,
@@ -834,9 +880,11 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text(
-                      'Criar hábito',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    child: Text(
+                      widget.initialTitle == null
+                          ? 'Criar hábito'
+                          : 'Salvar hábito',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -849,8 +897,21 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   }
 
   Future<void> _submit() async {
-    final title = _controller.text.trim();
-    if (title.isEmpty) return;
-    await widget.onCreate(title);
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(_controller.text);
+    } on PlanQuotaExceeded catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } on ArgumentError catch (error) {
+      if (mounted) setState(() => _error = error.message as String);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Não foi possível salvar o hábito.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }

@@ -4,7 +4,9 @@ import 'package:life_os/core/services/emulator_account_runtime.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/sync_manager_provider.dart';
+import 'package:life_os/features/goals/domain/entities/goal_entity.dart';
 import 'package:life_os/features/goals/presentation/goals_provider.dart';
 import 'package:life_os/core/security/input_sanitizer.dart';
 import 'package:life_os/core/utils/app_logger.dart';
@@ -167,10 +169,16 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   // CRIAÇÃO DE META
   // ===========================================================================
 
-  void _showAddGoalModal(BuildContext context, WidgetRef ref) {
-    final titleController = TextEditingController();
-    final targetController = TextEditingController();
-    String selectedTimeframe = 'DIÁRIA';
+  void _showAddGoalModal(
+    BuildContext context,
+    WidgetRef ref, {
+    GoalEntity? goal,
+  }) {
+    var titleInput = goal?.title ?? '';
+    var targetInput = goal?.targetValue.toString() ?? '';
+    var selectedTimeframe = goal?.period ?? 'DIÁRIA';
+    var saving = false;
+    String? formError;
 
     showModalBottomSheet(
       context: context,
@@ -209,24 +217,24 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        const Row(
+                        Row(
                           children: [
-                            _ModalIcon(),
-                            SizedBox(width: 14),
+                            const _ModalIcon(),
+                            const SizedBox(width: 14),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Nova meta',
-                                    style: TextStyle(
+                                    goal == null ? 'Nova meta' : 'Editar meta',
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 21,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  SizedBox(height: 3),
-                                  Text(
+                                  const SizedBox(height: 3),
+                                  const Text(
                                     'Defina um resultado mensurável para acompanhar por ciclo.',
                                     style: TextStyle(
                                       color: _white45,
@@ -244,8 +252,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           label: 'Nome da meta',
                         ),
                         const SizedBox(height: 8),
-                        TextField(
-                          controller: titleController,
+                        TextFormField(
+                          initialValue: titleInput,
+                          onChanged: (value) => titleInput = value,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 15,
@@ -311,8 +320,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           label: 'Alvo do ciclo',
                         ),
                         const SizedBox(height: 8),
-                        TextField(
-                          controller: targetController,
+                        TextFormField(
+                          initialValue: targetInput,
+                          onChanged: (value) => targetInput = value,
                           keyboardType: TextInputType.number,
                           style: const TextStyle(
                             color: Colors.white,
@@ -327,6 +337,14 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           'O progresso é ajustado em passos de 1.',
                           style: TextStyle(color: _white45, fontSize: 11),
                         ),
+                        if (formError != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              formError!,
+                              style: const TextStyle(color: _dangerColor),
+                            ),
+                          ),
                         const SizedBox(height: 24),
                         SizedBox(
                           width: double.infinity,
@@ -340,134 +358,208 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                                 borderRadius: BorderRadius.circular(16),
                               ),
                             ),
-                            onPressed: () async {
-                              final title = InputSanitizer.sanitize(
-                                titleController.text,
-                              );
-                              final target = int.tryParse(
-                                targetController.text.trim(),
-                              );
-
-                              if (title.isEmpty) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Informe um nome para a meta.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                                return;
-                              }
-
-                              if (title.length > 200) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'O nome da meta deve ter no máximo 200 caracteres.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                                return;
-                              }
-
-                              if (target == null || target <= 0) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Informe um objetivo numérico maior que zero.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                                return;
-                              }
-
-                              final goalsAsync = ref.read(goalsStreamProvider);
-
-                              if (!goalsAsync.hasValue) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Não foi possível verificar suas metas agora. Tente novamente.',
-                                      ),
-                                    ),
-                                  );
-                                }
-                                return;
-                              }
-
-                              final goals = goalsAsync.requireValue;
-
-                              final limits = ref.read(planLimitsProvider);
-                              const quotaService = QuotaService();
-
-                              final goalLimit = limits.limitFor(
-                                QuotaResource.goals,
-                              );
-
-                              final canCreate = quotaService.canCreate(
-                                limit: goalLimit,
-                                currentCount: goals.length,
-                              );
-
-                              if (!canCreate) {
-                                final message = switch (goalLimit.mode) {
-                                  QuotaMode.disabled =>
-                                    'Este recurso não está disponível no seu plano.',
-                                  QuotaMode.limited =>
-                                    'Você atingiu o limite de ${goalLimit.maximum} metas do seu plano.',
-                                  QuotaMode.unlimited =>
-                                    'Você não possui limite de metas.',
-                                  QuotaMode.notConfigured =>
-                                    'O limite deste recurso ainda não está configurado.',
-                                };
-
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(message)),
-                                  );
-                                }
-
-                                return;
-                              }
-
-                              try {
-                                await ref
-                                    .read(goalRepositoryProvider)
-                                    .createGoal(
-                                      title,
-                                      selectedTimeframe,
-                                      target,
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    final title = InputSanitizer.sanitize(
+                                      titleInput,
                                     );
-                              } on PlanQuotaExceeded catch (error) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(error.toString())),
-                                  );
-                                }
-                                return;
-                              }
+                                    final target = int.tryParse(
+                                      targetInput.trim(),
+                                    );
+                                    if (ref.read(appRuntimeModeProvider) ==
+                                        AppRuntimeMode.localFirst) {
+                                      if (target == null) {
+                                        setModalState(
+                                          () => formError =
+                                              'Informe um objetivo numérico válido.',
+                                        );
+                                        return;
+                                      }
+                                      setModalState(() {
+                                        saving = true;
+                                        formError = null;
+                                      });
+                                      try {
+                                        final repository = ref.read(
+                                          goalRepositoryProvider,
+                                        );
+                                        if (goal == null) {
+                                          await repository.createGoal(
+                                            title,
+                                            selectedTimeframe,
+                                            target,
+                                          );
+                                        } else {
+                                          await repository.editLocalGoal(
+                                            goal.id,
+                                            title,
+                                            selectedTimeframe,
+                                            target,
+                                          );
+                                        }
+                                        if (context.mounted)
+                                          Navigator.pop(context);
+                                      } on ArgumentError catch (error) {
+                                        if (context.mounted)
+                                          setModalState(
+                                            () => formError =
+                                                error.message as String,
+                                          );
+                                      } on PlanQuotaExceeded catch (error) {
+                                        if (context.mounted)
+                                          setModalState(
+                                            () => formError = error.toString(),
+                                          );
+                                      } catch (_) {
+                                        if (context.mounted)
+                                          setModalState(
+                                            () => formError =
+                                                'Não foi possível salvar a meta.',
+                                          );
+                                      } finally {
+                                        if (context.mounted)
+                                          setModalState(() => saving = false);
+                                      }
+                                      return;
+                                    }
 
-                              _schedulePendingGoalSync();
+                                    if (title.isEmpty) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Informe um nome para a meta.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
 
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                              }
-                            },
-                            child: const Row(
+                                    if (title.length > 200) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'O nome da meta deve ter no máximo 200 caracteres.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+
+                                    if (target == null || target <= 0) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Informe um objetivo numérico maior que zero.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+
+                                    final goalsAsync = ref.read(
+                                      goalsStreamProvider,
+                                    );
+
+                                    if (!goalsAsync.hasValue) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Não foi possível verificar suas metas agora. Tente novamente.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+
+                                    final goals = goalsAsync.requireValue;
+
+                                    final limits = ref.read(planLimitsProvider);
+                                    const quotaService = QuotaService();
+
+                                    final goalLimit = limits.limitFor(
+                                      QuotaResource.goals,
+                                    );
+
+                                    final canCreate = quotaService.canCreate(
+                                      limit: goalLimit,
+                                      currentCount: goals.length,
+                                    );
+
+                                    if (!canCreate) {
+                                      final message = switch (goalLimit.mode) {
+                                        QuotaMode.disabled =>
+                                          'Este recurso não está disponível no seu plano.',
+                                        QuotaMode.limited =>
+                                          'Você atingiu o limite de ${goalLimit.maximum} metas do seu plano.',
+                                        QuotaMode.unlimited =>
+                                          'Você não possui limite de metas.',
+                                        QuotaMode.notConfigured =>
+                                          'O limite deste recurso ainda não está configurado.',
+                                      };
+
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(content: Text(message)),
+                                        );
+                                      }
+
+                                      return;
+                                    }
+
+                                    try {
+                                      await ref
+                                          .read(goalRepositoryProvider)
+                                          .createGoal(
+                                            title,
+                                            selectedTimeframe,
+                                            target,
+                                          );
+                                    } on PlanQuotaExceeded catch (error) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(error.toString()),
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+
+                                    _schedulePendingGoalSync();
+
+                                    if (context.mounted) {
+                                      Navigator.pop(context);
+                                    }
+                                  },
+                            child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.check_rounded, size: 20),
-                                SizedBox(width: 8),
+                                const Icon(Icons.check_rounded, size: 20),
+                                const SizedBox(width: 8),
                                 Text(
-                                  'Criar meta',
-                                  style: TextStyle(
+                                  goal == null ? 'Criar meta' : 'Salvar meta',
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -495,6 +587,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   @override
   Widget build(BuildContext context) {
     final goalsAsync = ref.watch(goalsStreamProvider);
+    final localFirst =
+        ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
 
     return DefaultTabController(
       length: 3,
@@ -670,6 +764,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                               1,
                             )
                           : null,
+                      onEdit: localFirst
+                          ? () => _showAddGoalModal(context, ref, goal: goal)
+                          : null,
                       onDelete: () => _showDeleteConfirmationDialog(
                         context,
                         ref,
@@ -735,11 +832,12 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
 // =============================================================================
 
 class _GoalCard extends StatelessWidget {
-  final dynamic goal;
+  final GoalEntity goal;
   final double progress;
   final bool isCompleted;
   final VoidCallback? onDecrease;
   final VoidCallback? onIncrease;
+  final VoidCallback? onEdit;
   final VoidCallback onDelete;
 
   const _GoalCard({
@@ -748,6 +846,7 @@ class _GoalCard extends StatelessWidget {
     required this.isCompleted,
     required this.onDecrease,
     required this.onIncrease,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -880,6 +979,7 @@ class _GoalCard extends StatelessWidget {
               children: [
                 _ProgressButton(
                   key: ValueKey('goal-minus-${goal.id}'),
+                  label: 'Diminuir progresso de ${goal.title}',
                   icon: Icons.remove_rounded,
                   onPressed: onDecrease,
                   enabled: onDecrease != null,
@@ -899,12 +999,20 @@ class _GoalCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 _ProgressButton(
                   key: ValueKey('goal-plus-${goal.id}'),
+                  label: 'Aumentar progresso de ${goal.title}',
                   icon: Icons.add_rounded,
                   primary: true,
                   onPressed: onIncrease,
                   enabled: onIncrease != null,
                 ),
                 const SizedBox(width: 4),
+                if (onEdit != null)
+                  IconButton(
+                    key: ValueKey('goal-edit-${goal.id}'),
+                    tooltip: 'Editar meta',
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
                 IconButton(
                   key: ValueKey('goal-delete-${goal.id}'),
                   tooltip: 'Excluir meta',
@@ -1013,6 +1121,7 @@ class _CycleSummary extends StatelessWidget {
 
 class _ProgressButton extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback? onPressed;
   final bool enabled;
   final bool primary;
@@ -1020,6 +1129,7 @@ class _ProgressButton extends StatelessWidget {
   const _ProgressButton({
     super.key,
     required this.icon,
+    required this.label,
     required this.onPressed,
     required this.enabled,
     this.primary = false,
@@ -1037,24 +1147,33 @@ class _ProgressButton extends StatelessWidget {
         ? _GoalsScreenState._white60
         : _GoalsScreenState._white38;
 
-    return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(11),
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(11),
-        child: Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: label,
+        enabled: enabled,
+        child: Material(
+          color: background,
+          borderRadius: BorderRadius.circular(11),
+          child: InkWell(
+            onTap: onPressed,
             borderRadius: BorderRadius.circular(11),
-            border: Border.all(
-              color: primary
-                  ? Colors.transparent
-                  : Colors.white.withValues(alpha: 0.05),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: primary
+                      ? Colors.transparent
+                      : Colors.white.withValues(alpha: 0.05),
+                ),
+              ),
+              child: Icon(icon, color: foreground, size: 20),
             ),
           ),
-          child: Icon(icon, color: foreground, size: 20),
         ),
       ),
     );

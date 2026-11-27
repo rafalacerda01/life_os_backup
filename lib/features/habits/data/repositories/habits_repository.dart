@@ -61,9 +61,9 @@ class HabitsRepository {
       throw ArgumentError('LOCAL_PROFILE_SYNC_POLICY_REQUIRED');
   }
 
-  Future<void> _enforceLocalFreeQuota() async {
+  Future<void> _enforceLocalQuota() async {
     if (!_db.isLocalOnly) return;
-    final limit = PlanLimits.free.habits;
+    final limit = _db.localPlan.habits;
     final count = _db.habits.id.count();
     final current = await (_db.selectOnly(
       _db.habits,
@@ -131,10 +131,34 @@ class HabitsRepository {
   // 2. ESCRITA (OFFLINE-FIRST)
   // ===========================================================================
 
+  String _validatedLocalTitle(String title) {
+    final clean = InputSanitizer.sanitize(title);
+    if (clean.isEmpty) throw ArgumentError('Informe o nome do hábito.');
+    return clean;
+  }
+
+  Future<void> editLocalHabit(String id, String title) async {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final cleanTitle = _validatedLocalTitle(title);
+    final admission = _db.localMutations.capture(
+      expectedUid: _db.identity!.uid,
+    );
+    await _db.transaction(
+      () async {
+        final changed =
+            await (_db.update(_db.habits)
+                  ..where((habit) => habit.id.equals(id)))
+                .write(HabitsCompanion(title: Value(cleanTitle)));
+        if (changed != 1) throw StateError('Hábito indisponível.');
+      },
+      admission: admission,
+      waitForReopen: false,
+    );
+  }
+
   Future<void> addHabit(String title) async {
     if (_db.isLocalOnly) {
-      title = InputSanitizer.sanitize(title);
-      if (title.isEmpty) throw ArgumentError('HABIT_TITLE_REQUIRED');
+      title = _validatedLocalTitle(title);
     }
     final ownerUid = _ownerUid;
 
@@ -147,7 +171,7 @@ class HabitsRepository {
       await _db.transactionWithSync(
         ownerUid: ownerUid,
         localOperation: () async {
-          await _enforceLocalFreeQuota();
+          await _enforceLocalQuota();
           await _db
               .into(_db.habits)
               .insert(

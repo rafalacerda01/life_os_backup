@@ -170,7 +170,7 @@ class FinanceRepository {
     // Capture the plan for this submission before entering the async writer.
     // Local-First stays Free until it has a verified entitlement authority.
     final limit = _db.isLocalOnly
-        ? PlanLimits.free.transactions
+        ? _db.localPlan.transactions
         : (_readTransactionLimit?.call() ?? PlanLimits.free.transactions);
 
     try {

@@ -235,9 +235,9 @@ class StudyRepository {
     return row.read<int>('due_count');
   }
 
-  Future<void> _enforceLocalFreeQuota() async {
+  Future<void> _enforceLocalQuota() async {
     if (!_db.isLocalOnly) return;
-    final limit = PlanLimits.free.subjects;
+    final limit = _db.localPlan.subjects;
     final count = _db.subjects.id.count();
     final current = await (_db.selectOnly(
       _db.subjects,
@@ -719,6 +719,119 @@ class StudyRepository {
   // 2. ESCRITA (OFFLINE-FIRST)
   // ===========================================================================
 
+  Stream<List<Flashcard>> watchLocalSubjectCards(String subjectId) {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    return (_db.select(_db.flashcards)
+          ..where((card) => card.subjectId.equals(subjectId))
+          ..orderBy([
+            (card) => OrderingTerm.asc(card.question),
+            (card) => OrderingTerm.asc(card.id),
+          ]))
+        .watch();
+  }
+
+  Future<void> editLocalSubject(
+    String id,
+    String title, {
+    required bool hasExam,
+    DateTime? examDate,
+  }) async {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final cleanTitle = InputSanitizer.sanitize(title);
+    if (cleanTitle.isEmpty ||
+        cleanTitle.length > 200 ||
+        (hasExam && examDate == null)) {
+      throw ArgumentError(
+        'Informe um nome válido e a data da prova, se aplicável.',
+      );
+    }
+    final admission = _db.localMutations.capture(
+      expectedUid: _db.identity!.uid,
+    );
+    await _db.transaction(
+      () async {
+        final changed =
+            await (_db.update(
+              _db.subjects,
+            )..where((subject) => subject.id.equals(id))).write(
+              SubjectsCompanion(
+                title: Value(cleanTitle),
+                hasExam: Value(hasExam),
+                examDate: Value(
+                  hasExam ? examDate?.millisecondsSinceEpoch : null,
+                ),
+              ),
+            );
+        if (changed != 1) throw StateError('Disciplina indisponível.');
+      },
+      admission: admission,
+      waitForReopen: false,
+    );
+  }
+
+  Future<void> editLocalFlashcard(
+    String id,
+    String question,
+    String answer,
+  ) async {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final cleanQuestion = InputSanitizer.sanitize(question);
+    final cleanAnswer = InputSanitizer.sanitize(answer);
+    if (cleanQuestion.isEmpty || cleanAnswer.isEmpty) {
+      throw ArgumentError('Informe a pergunta e a resposta.');
+    }
+    final admission = _db.localMutations.capture(
+      expectedUid: _db.identity!.uid,
+    );
+    await _db.transaction(
+      () async {
+        final changed =
+            await (_db.update(
+              _db.flashcards,
+            )..where((card) => card.id.equals(id))).write(
+              FlashcardsCompanion(
+                question: Value(cleanQuestion),
+                answer: Value(cleanAnswer),
+              ),
+            );
+        if (changed != 1) throw StateError('Flashcard indisponível.');
+      },
+      admission: admission,
+      waitForReopen: false,
+    );
+  }
+
+  Future<void> removeLocalFlashcard(String id) async {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final admission = _db.localMutations.capture(
+      expectedUid: _db.identity!.uid,
+    );
+    await _db.transaction(
+      () async {
+        final card = await (_db.select(
+          _db.flashcards,
+        )..where((row) => row.id.equals(id))).getSingleOrNull();
+        if (card == null) return;
+        await (_db.delete(
+          _db.flashcards,
+        )..where((row) => row.id.equals(id))).go();
+        final subjectDue = await _localDueCount(subjectId: card.subjectId);
+        await (_db.update(_db.subjects)
+              ..where((row) => row.id.equals(card.subjectId)))
+            .write(SubjectsCompanion(cardsToReview: Value(subjectDue)));
+        final stats = await _db.select(_db.studyStats).getSingleOrNull();
+        if (stats != null) {
+          await _upsertStudyStats(
+            current: stats,
+            reviewQueue: await _localDueCount(),
+          );
+        }
+      },
+      admission: admission,
+      waitForReopen: false,
+    );
+  }
+
   Future<void> createSubject(
     String title, {
     bool hasExam = false,
@@ -741,7 +854,7 @@ class StudyRepository {
         ownerUid: expectedUid,
         localOperation: () async {
           _requireCurrentUser(expectedUid);
-          await _enforceLocalFreeQuota();
+          await _enforceLocalQuota();
           await _db
               .into(_db.subjects)
               .insert(

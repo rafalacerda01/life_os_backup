@@ -61,9 +61,9 @@ class GoalRepository {
       throw ArgumentError('LOCAL_PROFILE_SYNC_POLICY_REQUIRED');
   }
 
-  Future<void> _enforceLocalFreeQuota() async {
+  Future<void> _enforceLocalQuota() async {
     if (!_db.isLocalOnly) return;
-    final limit = PlanLimits.free.goals;
+    final limit = _db.localPlan.goals;
     final count = _db.goals.id.count();
     final current = await (_db.selectOnly(
       _db.goals,
@@ -176,13 +176,7 @@ class GoalRepository {
   // 2. ESCRITA (OFFLINE-FIRST)
   // ===========================================================================
 
-  Future<void> createGoal(String title, String period, int targetValue) async {
-    final ownerUid = _ownerUid;
-
-    if (ownerUid == null) {
-      return;
-    }
-
+  String _validatedGoalTitle(String title, String period, int targetValue) {
     final cleanTitle = InputSanitizer.sanitize(title);
     if (cleanTitle.isEmpty || cleanTitle.length > 200) {
       throw ArgumentError('Título da meta inválido.');
@@ -193,6 +187,55 @@ class GoalRepository {
     if (!const {'DIÁRIA', 'SEMANAL', 'MENSAL'}.contains(period)) {
       throw ArgumentError('Período da meta inválido.');
     }
+    return cleanTitle;
+  }
+
+  Future<void> editLocalGoal(
+    String id,
+    String title,
+    String period,
+    int targetValue,
+  ) async {
+    if (!_db.isLocalOnly) throw const LocalRemoteSyncDisabled();
+    final cleanTitle = _validatedGoalTitle(title, period, targetValue);
+    final admission = _db.localMutations.capture(
+      expectedUid: _db.identity!.uid,
+    );
+    await _db.transaction(
+      () async {
+        final query = _db.select(_db.goals)
+          ..where((goal) => goal.id.equals(id));
+        final current = await query.getSingleOrNull();
+        if (current == null) throw StateError('Meta indisponível.');
+        if (current.currentValue > targetValue || current.currentValue < 0) {
+          throw ArgumentError('O objetivo deve comportar o progresso atual.');
+        }
+        await (_db.update(
+          _db.goals,
+        )..where((goal) => goal.id.equals(id))).write(
+          GoalsCompanion(
+            title: Value(cleanTitle),
+            period: Value(period),
+            targetValue: Value(targetValue),
+            lastReset: period == current.period
+                ? const Value.absent()
+                : Value(DateTime.now().millisecondsSinceEpoch),
+          ),
+        );
+      },
+      admission: admission,
+      waitForReopen: false,
+    );
+  }
+
+  Future<void> createGoal(String title, String period, int targetValue) async {
+    final ownerUid = _ownerUid;
+
+    if (ownerUid == null) {
+      return;
+    }
+
+    final cleanTitle = _validatedGoalTitle(title, period, targetValue);
 
     final id = _uuid.v4();
     final now = DateTime.now();
@@ -201,7 +244,7 @@ class GoalRepository {
       await _db.transactionWithSync(
         ownerUid: ownerUid,
         localOperation: () async {
-          await _enforceLocalFreeQuota();
+          await _enforceLocalQuota();
           await _db
               .into(_db.goals)
               .insert(

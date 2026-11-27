@@ -13,6 +13,8 @@ import 'database_sync_policy.dart';
 import 'local_profile_bootstrap_journal.dart';
 import 'package:life_os/features/market/data/market_tables.dart';
 import 'package:life_os/core/db/db_key_manager.dart';
+import 'package:life_os/features/premium/domain/services/plan_limits.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:life_os/features/checkin/data/local/checkin_table.dart';
 import 'package:life_os/features/finance/data/local/transaction_table.dart';
 import 'package:life_os/features/goals/data/models/local/goals_table.dart';
@@ -76,6 +78,20 @@ class AppDatabase extends _$AppDatabase {
          localProfileOpenPermit,
        );
 
+  @visibleForTesting
+  AppDatabase.localForTesting({
+    required LocalDatabaseIdentity identity,
+    required QueryExecutor executor,
+    required PlanLimits Function() readSyntheticPlan,
+  }) : this._(
+         executor,
+         _mutationGateFor(identity, DatabaseSyncPolicy.localOnly),
+         identity,
+         DatabaseSyncPolicy.localOnly,
+         null,
+         readSyntheticPlan,
+       );
+
   static LocalMutationGate _mutationGateFor(
     LocalDatabaseIdentity identity,
     DatabaseSyncPolicy policy,
@@ -95,18 +111,22 @@ class AppDatabase extends _$AppDatabase {
     this.localMutations,
     this.identity,
     this.syncPolicy,
-    this._localProfileOpenPermit,
-  ) : super(
-        executor
-            .interceptWith(LocalMutationInterceptor(localMutations))
-            .interceptWith(_TransactionCommitGuardInterceptor()),
-      );
+    this._localProfileOpenPermit, [
+    this._readSyntheticPlan,
+  ]) : super(
+         executor
+             .interceptWith(LocalMutationInterceptor(localMutations))
+             .interceptWith(_TransactionCommitGuardInterceptor()),
+       );
 
   final LocalMutationGate localMutations;
   final LocalDatabaseIdentity? identity;
   final DatabaseSyncPolicy syncPolicy;
   final LocalProfileOpenPermit? _localProfileOpenPermit;
   bool get isLocalOnly => syncPolicy == DatabaseSyncPolicy.localOnly;
+
+  final PlanLimits Function()? _readSyntheticPlan;
+  PlanLimits get localPlan => _readSyntheticPlan?.call() ?? PlanLimits.free;
 
   @override
   Future<T> transaction<T>(

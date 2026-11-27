@@ -573,7 +573,7 @@ class HealthRepository {
                 await (_db.selectOnly(_db.medications)..addColumns([count]))
                     .map((row) => row.read(count) ?? 0)
                     .getSingle();
-            final limit = PlanLimits.free.medications;
+            final limit = _db.localPlan.medications;
             if (!const QuotaService().canCreate(
               limit: limit,
               currentCount: current,
