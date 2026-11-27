@@ -314,6 +314,33 @@ void main() {
   );
 
   test(
+    'legacy cycle data survives opt-in and is removed only by an explicit history deletion',
+    () async {
+      final health = HealthRepository.local(db, now: () => now);
+      await health.addWater();
+      await db.customStatement(
+        'UPDATE health_entries SET menstrual_cycle_json = ?, has_taken_pill_today = 1 WHERE doc_id = ?',
+        [
+          '{"isEnabled":true,"cycleLengthDays":28,"periodLengthDays":5,"lastPeriodStart":"2026-11-20"}',
+          '2026-11-26',
+        ],
+      );
+      final before = await db.select(db.healthEntries).getSingle();
+      final access = await open();
+      await repository.activate(access);
+      final data = await repository.watch(access).first;
+      expect(data.periods.single.startDay, '2026-11-20');
+      expect(data.days.single.contraceptiveTaken, isTrue);
+      expect(await db.select(db.healthEntries).getSingle(), before);
+      await repository.deleteHistory(access);
+      final remaining = await db.select(db.healthEntries).getSingle();
+      expect(remaining.menstrualCycleJson, isNull);
+      expect(remaining.hasTakenPillToday, isFalse);
+      expect(remaining.waterIntakeMl, 250);
+    },
+  );
+
+  test(
     'forecasts use civil dates across leap years and suppress uncertainty',
     () {
       final dates = [

@@ -193,7 +193,7 @@ final class CycleRepository {
               ),
             );
       }
-      await _clearLegacyFields();
+      // Keep legacy records until the user explicitly deletes the history.
     }
   });
 
