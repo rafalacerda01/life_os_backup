@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/database/database_encryption.dart';
 import 'package:life_os/core/database/database_provider.dart';
@@ -75,7 +76,8 @@ void main() {
       final market = MarketRepository(db);
       final frameTimes = <FrameTiming>[];
       binding.addTimingsCallback(frameTimes.addAll);
-      final rssBefore = ProcessInfo.currentRss;
+      final now = DateTime.now();
+      metrics['rssBeforeBytes'] = ProcessInfo.currentRss;
 
       Future<T> measure<T>(String name, Future<T> Function() action) async {
         final clock = Stopwatch()..start();
@@ -112,7 +114,6 @@ void main() {
                     position: Value(item),
                   ),
             ]);
-            final now = DateTime.now();
             batch.insertAll(db.marketPurchases, [
               for (var month = 0; month < 12; month++)
                 MarketPurchasesCompanion.insert(
@@ -159,7 +160,7 @@ void main() {
         );
         final month = await measure(
           'monthlyAggregation',
-          () => market.watchMonthlyReport(DateTime.now(), 12).first,
+          () => market.watchMonthlyReport(now, 12).first,
         );
         expect(month.purchases, 12);
         expect(month.months.last.cents, 1500);
@@ -189,11 +190,20 @@ void main() {
         });
         expect(find.text('Produto ${ids.first}-49'), findsNothing);
 
-        final list = find.byType(ListView).first;
+        metrics['activeLists'] = ids.length;
+        metrics['individualItems'] = 2500;
+        await tester.pumpAndSettle();
+        final list = find
+            .descendant(
+              of: find.byType(ReorderableListView),
+              matching: find.byType(Scrollable),
+            )
+            .hitTestable();
+        expect(list, findsOneWidget);
         for (var repeat = 0; repeat < 4; repeat++) {
-          await tester.fling(list, const Offset(0, -340), 950);
+          await tester.drag(list, const Offset(0, -340));
           await tester.pumpAndSettle();
-          await tester.fling(list, const Offset(0, 340), 950);
+          await tester.drag(list, const Offset(0, 340));
           await tester.pumpAndSettle();
         }
         await measure('historyFirstContent', () async {
@@ -204,29 +214,43 @@ void main() {
           await tester.tap(find.text('Gráficos'));
           await ready(find.text('Gasto neste mês'));
         });
-        expect(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is LinearProgressIndicator &&
-                (widget.semanticsLabel?.startsWith('Gasto em ') ?? false),
-          ),
-          findsWidgets,
-        );
         expect(find.textContaining('15,00'), findsWidgets);
         await tester.pumpAndSettle();
+        final monthLabel = DateFormat('MMM yyyy', 'pt_BR').format(now);
+        final currentBar = find.byWidgetPredicate(
+          (widget) =>
+              widget is LinearProgressIndicator &&
+              widget.semanticsLabel == 'Gasto em $monthLabel',
+        );
+        final chartScroll = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .hitTestable();
+        await measure('chartBarVisible', () async {
+          await tester.scrollUntilVisible(
+            currentBar,
+            180,
+            scrollable: chartScroll,
+          );
+          expect(
+            tester.getRect(currentBar).overlaps(tester.getRect(chartScroll)),
+            isTrue,
+          );
+        });
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 600));
         final sample =
             frameTimes.map((frame) => frame.totalSpan.inMicroseconds).toList()
               ..sort();
         metrics.addAll({
           'runtime': Platform.operatingSystemVersion,
-          'activeLists': ids.length,
-          'individualItems': 2500,
           'recentAndroidFrames': sample.length,
           'frameP95Us': sample.isEmpty
               ? null
               : sample[(sample.length * .95).ceil() - 1],
           'framesOver16ms': sample.where((duration) => duration > 16667).length,
-          'rssBeforeBytes': rssBefore,
           'rssAfterRepeatedOperationsBytes': ProcessInfo.currentRss,
         });
       } finally {
