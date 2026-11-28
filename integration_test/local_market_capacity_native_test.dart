@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show FrameTiming;
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show QueryExecutor, Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -20,6 +20,16 @@ import 'package:life_os/features/market/presentation/market_screen.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/main_local.dart' show localLabChannel;
 import 'package:path_provider/path_provider.dart';
+
+QueryExecutor _openEncryptedFixture(File file, String key) {
+  return NativeDatabase.createInBackground(
+    file,
+    setup: (raw) {
+      DatabaseEncryptionBootstrap.configureEncryptedConnection(raw, key);
+      raw.execute('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
+    },
+  );
+}
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -59,13 +69,7 @@ void main() {
         identity: LocalDatabaseIdentity(
           'local-v1-f8af6ef5-637b-4482-9793-78c41ca2beb8',
         ),
-        executor: NativeDatabase.createInBackground(
-          file,
-          setup: (raw) {
-            DatabaseEncryptionBootstrap.configureEncryptedConnection(raw, key);
-            raw.execute('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
-          },
-        ),
+        executor: _openEncryptedFixture(file, key),
         readSyntheticPlan: () => PlanLimits.premium,
       );
       final market = MarketRepository(db);
@@ -175,14 +179,15 @@ void main() {
           );
           await ready(find.text('Listas 50/50 · Itens 50/50'));
         });
-        expect(find.text('Produto 1-0'), findsNothing);
+        final firstSwitchedItem = find.text('Produto ${ids[1]}-0');
+        expect(firstSwitchedItem, findsNothing);
         await measure('switchList', () async {
           await tester.tap(find.byType(DropdownButton<int>));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Lista de ensaio 1').last);
-          await ready(find.text('Produto 1-0'));
+          await ready(firstSwitchedItem);
         });
-        expect(find.text('Produto 0-49'), findsNothing);
+        expect(find.text('Produto ${ids.first}-49'), findsNothing);
 
         final list = find.byType(ListView).first;
         for (var repeat = 0; repeat < 4; repeat++) {
