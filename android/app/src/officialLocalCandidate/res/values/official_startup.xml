@@ -8,5 +8,7 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
-    <style name="OfficialStartupTheme" parent="OfficialStartupBase" />
+    <style name="OfficialStartupTheme" parent="OfficialStartupBase">
+        <item name="android:windowBackground">@drawable/official_startup_window</item>
+    </style>
 </resources>

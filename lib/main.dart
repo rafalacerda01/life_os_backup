@@ -12,6 +12,8 @@ import 'package:life_os/features/settings/data/local_profile_settings.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'package:life_os/features/onboarding/presentation/cosmic_dawn_splash.dart';
+
 import 'main_local.dart'
     show LocalFirstDevelopmentApp, prepareLocalDeviceSession;
 
@@ -19,7 +21,13 @@ const _host = MethodChannel('lifeos.official_local_candidate');
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const _StartupMessage('Verificando armazenamento local…'));
+  runApp(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(useMaterial3: true),
+      home: const CosmicDawnSplash(),
+    ),
+  );
   unawaited(_start());
 }
 
@@ -163,7 +171,7 @@ class _StartupMessage extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(),
     home: Scaffold(
-      backgroundColor: const Color(0xFF070B14),
+      backgroundColor: cosmicDawnBackground,
       body: SafeArea(
         child: Center(
           child: Padding(
