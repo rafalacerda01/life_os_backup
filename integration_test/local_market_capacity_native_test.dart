@@ -102,7 +102,7 @@ void main() {
                   MarketItemsCompanion.insert(
                     name: 'Produto $id-$item',
                     quantity: 1,
-                    checked: false,
+                    checked: const Value(false),
                     listId: Value(id),
                     unitPriceCents: const Value(275),
                     position: Value(item),
