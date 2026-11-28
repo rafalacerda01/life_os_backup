@@ -8,6 +8,7 @@ import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/features/market/data/market_repository.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
+import 'package:life_os/features/premium/presentation/local_premium_screen.dart';
 
 final _marketRepository = Provider.autoDispose<MarketRepository>((ref) {
   return MarketRepository(ref.watch(databaseProvider));
@@ -63,10 +64,12 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
         catalog.lists.length >= catalog.limits.marketLists.maximum!) {
       if (!catalog.limits.marketInsights) {
         await _offerPremium(
-          'O plano Free permite até dez listas. O Premium permite até 50.',
+          'O plano Free permite até ${PlanLimits.free.marketLists.maximum} listas. O Premium permite até ${PlanLimits.premium.marketLists.maximum}.',
         );
       } else {
-        _message('O limite de 50 listas foi atingido.');
+        _message(
+          'O limite de ${catalog.limits.marketLists.maximum} listas foi atingido.',
+        );
       }
       return;
     }
@@ -182,15 +185,26 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
 
   Future<void> _offerPremium(String feature) => showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (dialogContext) => AlertDialog(
       title: const Text('Mercado Premium'),
       content: Text(
         '$feature O Premium inclui histórico detalhado e gráficos mensais. A assinatura ainda está indisponível neste aplicativo.',
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(dialogContext),
           child: const Text('Fechar'),
+        ),
+        TextButton(
+          onPressed: () {
+            Navigator.pop(dialogContext);
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LocalPremiumScreen(),
+              ),
+            );
+          },
+          child: const Text('Ver planos'),
         ),
       ],
     ),
@@ -246,7 +260,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
             _message('A capacidade de listas do plano foi atingida.');
           case QuotaResource.marketListItems:
             _message(
-              'Esta lista já tem 50 itens. Exclua um item para liberar espaço.',
+              'Esta lista já tem ${plan.marketListItems.maximum} itens. Exclua um item para liberar espaço.',
             );
           default:
             _message('A capacidade de itens do plano foi atingida.');

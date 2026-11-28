@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="OfficialStartupTheme" parent="OfficialStartupBase">
+        <item name="android:windowSplashScreenBackground">@color/official_startup_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/features/settings/data/local_profile_settings.dart';
+import 'package:life_os/features/premium/presentation/local_premium_screen.dart';
 
 class LocalProfileScreen extends ConsumerStatefulWidget {
   const LocalProfileScreen({super.key});
@@ -81,6 +82,25 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
                             .read(localProfileSettingsProvider.notifier)
                             .setDeviceLock(enabled),
                       ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.workspace_premium_outlined),
+                title: const Text('Planos Free e Premium'),
+                subtitle: const Text('Plano atual: Free'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LocalPremiumScreen(),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacidade e dados locais'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const _LocalDataInfo(),
+                  ),
+                ),
               ),
               ListTile(
                 leading: const Icon(Icons.notifications_outlined),
@@ -195,7 +215,10 @@ class _LocalProfileAppLockState extends ConsumerState<LocalProfileAppLock>
     final settings = ref.watch(localProfileSettingsProvider);
     final unlocked = ref.watch(localProfileUnlockedProvider);
     final values = settings.asData?.value;
-    final visible = values != null && (!values.requireDeviceUnlock || unlocked);
+    final visible =
+        values != null &&
+        values.onboardingComplete &&
+        (!values.requireDeviceUnlock || unlocked);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -206,7 +229,16 @@ class _LocalProfileAppLockState extends ConsumerState<LocalProfileAppLock>
             child: TickerMode(enabled: visible, child: widget.child),
           ),
         ),
-        if (!visible)
+        if (values?.onboardingComplete == false)
+          HeroControllerScope.none(
+            child: Navigator(
+              key: const ValueKey('local-welcome'),
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (_) => const _LocalWelcome(),
+              ),
+            ),
+          )
+        else if (!visible)
           Material(
             color: Theme.of(context).scaffoldBackgroundColor,
             child: SafeArea(
@@ -254,4 +286,138 @@ class _LocalProfileAppLockState extends ConsumerState<LocalProfileAppLock>
       ],
     );
   }
+}
+
+class _LocalWelcome extends ConsumerStatefulWidget {
+  const _LocalWelcome();
+
+  @override
+  ConsumerState<_LocalWelcome> createState() => _LocalWelcomeState();
+}
+
+class _LocalWelcomeState extends ConsumerState<_LocalWelcome> {
+  final _form = GlobalKey<FormState>();
+  String _name = '';
+  bool _saving = false;
+  bool _error = false;
+
+  Future<void> _complete() async {
+    if (_saving || !(_form.currentState?.validate() ?? false)) return;
+    setState(() {
+      _saving = true;
+      _error = false;
+    });
+    try {
+      final saved = await ref
+          .read(localProfileSettingsProvider.notifier)
+          .finishOnboarding(_name);
+      if (mounted && !saved) setState(() => _error = true);
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Image.asset(
+                'assets/branding/life_os_mark.png',
+                width: 64,
+                height: 64,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Boas-vindas ao Life OS',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Organize sua rotina e acompanhe seus registros no mesmo lugar. Seu perfil fica neste dispositivo, com armazenamento criptografado e acesso offline.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Em Perfil e ajustes, você pode ativar o bloqueio com a credencial do Android. O Ciclo menstrual tem uma proteção independente.',
+            ),
+            const SizedBox(height: 24),
+            TextFormField(
+              decoration: const InputDecoration(
+                labelText: 'Nome ou apelido (opcional)',
+              ),
+              maxLength: 60,
+              textCapitalization: TextCapitalization.words,
+              enabled: !_saving,
+              onChanged: (value) => _name = value,
+              validator: (value) =>
+                  LocalProfileSettingsStore.validDisplayName(
+                    value?.trim() ?? '',
+                  )
+                  ? null
+                  : 'Use um nome sem quebras de linha ou caracteres de controle.',
+              onFieldSubmitted: (_) => _complete(),
+            ),
+            if (_error)
+              Semantics(
+                liveRegion: true,
+                child: const Text(
+                  'Não foi possível salvar o perfil. Tente novamente.',
+                ),
+              ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _saving ? null : _complete,
+              child: Text(_saving ? 'Salvando perfil…' : 'Abrir o Life OS'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _LocalDataInfo extends StatelessWidget {
+  const _LocalDataInfo();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Privacidade e dados locais')),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: const [
+        ListTile(
+          title: Text('Dados neste dispositivo'),
+          subtitle: Text(
+            'O Life OS usa um perfil local e armazena os registros em um banco criptografado. O aplicativo funciona offline e não sincroniza esses dados.',
+          ),
+        ),
+        ListTile(
+          title: Text('Proteção de acesso'),
+          subtitle: Text(
+            'O bloqueio do app e o bloqueio do Ciclo são independentes. A confirmação de PIN ou biometria é feita pelo Android.',
+          ),
+        ),
+        ListTile(
+          title: Text('Exclusão local'),
+          subtitle: Text(
+            'Alterar seu nome preserva os registros. Para remover todos os dados desta instalação, use as configurações de armazenamento do Life OS no Android. Confira o perfil antes de confirmar.',
+          ),
+        ),
+        ListTile(
+          title: Text('Documentos e suporte'),
+          subtitle: Text(
+            'Os termos e a política de privacidade de lançamento estão em revisão. O canal de suporte do aplicativo ainda está indisponível.',
+          ),
+        ),
+      ],
+    ),
+  );
 }

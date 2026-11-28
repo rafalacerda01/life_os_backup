@@ -8,6 +8,7 @@ import 'package:life_os/core/database/local_device_session.dart';
 import 'package:life_os/core/database/local_installation_storage_inspector.dart';
 import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'package:life_os/features/tasks/data/services/local_task_reminder.dart';
+import 'package:life_os/features/settings/data/local_profile_settings.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -51,6 +52,9 @@ Future<void> _start() async {
       expectedInstallationId: uid as String?,
     );
     final identity = session.requirePrepared().identity!;
+    if (uid == null) {
+      await LocalProfileSettingsStore(identity).initializeOnboarding();
+    }
     if (!identical(
       await _host.invokeMethod<bool>('opened', {
         'uid': identity.uid,
@@ -63,6 +67,7 @@ Future<void> _start() async {
     runApp(
       LocalFirstDevelopmentApp(
         session: session,
+        startOnDashboard: true,
         taskReminder: const _NativeTaskReminder(),
         medicationReminder: _NativeMedicationReminder(
           identity.namespace,
@@ -155,6 +160,33 @@ class _StartupMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    home: Scaffold(body: Center(child: Text(message))),
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark(),
+    home: Scaffold(
+      backgroundColor: const Color(0xFF070B14),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  'assets/branding/life_os_mark.png',
+                  width: 76,
+                  height: 76,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  semanticsLabel: message,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }

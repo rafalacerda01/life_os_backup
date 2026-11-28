@@ -12,9 +12,11 @@ class LocalProfileSettings {
   const LocalProfileSettings({
     this.displayName = '',
     this.requireDeviceUnlock = false,
+    this.onboardingComplete = true,
   });
   final String displayName;
   final bool requireDeviceUnlock;
+  final bool onboardingComplete;
 }
 
 /// Presentation and device-lock preferences belong to the installation and
@@ -45,9 +47,11 @@ class LocalProfileSettingsStore {
     if (stored == null) return const LocalProfileSettings();
     final decoded = jsonDecode(stored);
     if (decoded is! Map<String, dynamic> ||
-        decoded.length != 3 ||
         decoded['v'] is! int ||
-        decoded['v'] != 1) {
+        !(decoded['v'] == 1 && decoded.length == 3 ||
+            decoded['v'] == 2 &&
+                decoded.length == 4 &&
+                decoded['onboardingComplete'] is bool)) {
       throw const FormatException('LOCAL_PROFILE_SETTINGS_INVALID');
     }
     final name = decoded['displayName'];
@@ -58,7 +62,19 @@ class LocalProfileSettingsStore {
         locked is! bool) {
       throw const FormatException('LOCAL_PROFILE_SETTINGS_INVALID');
     }
-    return LocalProfileSettings(displayName: name, requireDeviceUnlock: locked);
+    return LocalProfileSettings(
+      displayName: name,
+      requireDeviceUnlock: locked,
+      onboardingComplete:
+          decoded['v'] == 1 || decoded['onboardingComplete'] == true,
+    );
+  }
+
+  /// Called only for a freshly admitted installation, before attesting it.
+  Future<void> initializeOnboarding() async {
+    if (await _storage.read(key: _key) == null) {
+      await write(const LocalProfileSettings(onboardingComplete: false));
+    }
   }
 
   Future<void> write(LocalProfileSettings settings) async {
@@ -66,9 +82,10 @@ class LocalProfileSettingsStore {
     if (name != name.trim() || !validDisplayName(name))
       throw ArgumentError('LOCAL_PROFILE_NAME_INVALID');
     final encoded = jsonEncode({
-      'v': 1,
+      'v': 2,
       'displayName': name,
       'requireDeviceUnlock': settings.requireDeviceUnlock,
+      'onboardingComplete': settings.onboardingComplete,
     });
     await _storage.write(key: _key, value: encoded);
     if (await _storage.read(key: _key) != encoded)
@@ -164,8 +181,17 @@ class LocalProfileSettingsController
     (current) async => LocalProfileSettings(
       displayName: name.trim(),
       requireDeviceUnlock: current.requireDeviceUnlock,
+      onboardingComplete: current.onboardingComplete,
     ),
   );
+
+  Future<bool> finishOnboarding(String name) => _change((current) async {
+    if (current.onboardingComplete) return null;
+    return LocalProfileSettings(
+      displayName: name.trim(),
+      requireDeviceUnlock: current.requireDeviceUnlock,
+    );
+  });
 
   Future<bool> setDeviceLock(bool enabled) => _change((current) async {
     if (enabled == current.requireDeviceUnlock) return current;
@@ -180,6 +206,7 @@ class LocalProfileSettingsController
     return LocalProfileSettings(
       displayName: current.displayName,
       requireDeviceUnlock: enabled,
+      onboardingComplete: current.onboardingComplete,
     );
   });
 

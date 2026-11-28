@@ -116,10 +116,12 @@ class LocalFirstDevelopmentApp extends StatefulWidget {
     required this.session,
     this.taskReminder,
     this.medicationReminder,
+    this.startOnDashboard = false,
     super.key,
   });
   final TaskReminder? taskReminder;
   final MedicationReminder? medicationReminder;
+  final bool startOnDashboard;
   final LocalDeviceSession session;
   @override
   State<LocalFirstDevelopmentApp> createState() =>
@@ -127,7 +129,7 @@ class LocalFirstDevelopmentApp extends StatefulWidget {
 }
 
 class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
-  int _selectedModule = 0;
+  late int _selectedModule = widget.startOnDashboard ? 7 : 0;
   late final _reminderDatabase = widget.session.requirePrepared();
   late final _taskReminder = LocalTaskReminder(
     identity: _reminderDatabase.identity!,

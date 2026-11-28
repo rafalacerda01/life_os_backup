@@ -136,6 +136,7 @@ android {
         sourceSets.getByName("main").java.setSrcDirs(emptyList<String>())
         listOf("debug", "profile", "release").forEach { buildType ->
             sourceSets.getByName(buildType).manifest.srcFile("src/officialLocalCandidate/AndroidManifest.xml")
+            sourceSets.getByName(buildType).res.srcDir("src/officialLocalCandidate/res")
         }
     }
 }
@@ -168,7 +169,7 @@ if (localLab || fenceLab || officialCandidate) {
 tasks.matching { it.name.startsWith("compileFlutterBuild") }.configureEach {
     doFirst {
         val target = project.findProperty("target")?.toString()?.replace('\\', '/') ?: "lib/main.dart"
-        val allowed = listOf("lib/main_local.dart", "integration_test/local_tasks_native_test.dart", "integration_test/local_finance_native_test.dart", "integration_test/local_habits_native_test.dart", "integration_test/local_goals_native_test.dart", "integration_test/local_checkin_native_test.dart", "integration_test/local_study_native_test.dart", "integration_test/local_focus_native_test.dart", "integration_test/local_health_native_test.dart", "integration_test/local_home_native_test.dart", "integration_test/local_market_native_test.dart", "integration_test/local_profile_native_test.dart", "integration_test/local_task_reminder_native_test.dart", "integration_test/local_notification_center_native_test.dart")
+        val allowed = listOf("lib/main_local.dart", "integration_test/local_tasks_native_test.dart", "integration_test/local_finance_native_test.dart", "integration_test/local_habits_native_test.dart", "integration_test/local_goals_native_test.dart", "integration_test/local_checkin_native_test.dart", "integration_test/local_study_native_test.dart", "integration_test/local_focus_native_test.dart", "integration_test/local_health_native_test.dart", "integration_test/local_home_native_test.dart", "integration_test/local_market_native_test.dart", "integration_test/local_market_capacity_native_test.dart", "integration_test/local_profile_native_test.dart", "integration_test/local_task_reminder_native_test.dart", "integration_test/local_notification_center_native_test.dart")
         val localTarget = allowed.any { target == it || target.endsWith("/$it") }
         val candidateTarget = "lib/main_official_local_candidate.dart"
         fun isTarget(entry: String) = target == entry || target.endsWith("/$entry")

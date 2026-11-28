@@ -64,6 +64,71 @@ void main() {
     expect(storage.deletes, isEmpty);
   });
 
+  test(
+    'first launch is resumable and does not replace existing settings',
+    () async {
+      await store.initializeOnboarding();
+      expect((await store.read()).onboardingComplete, false);
+      await store.initializeOnboarding();
+      expect((await store.read()).onboardingComplete, false);
+      await store.write(
+        const LocalProfileSettings(displayName: 'Perfil de ensaio'),
+      );
+      await store.initializeOnboarding();
+      final reopened = await LocalProfileSettingsStore(
+        identity,
+        storage: storage,
+      ).read();
+      expect(reopened.onboardingComplete, true);
+      expect(reopened.displayName, 'Perfil de ensaio');
+      expect(storage.values.length, 1);
+    },
+  );
+
+  test(
+    'an upgraded profile retains its version one settings and skips onboarding',
+    () async {
+      await store.write(const LocalProfileSettings());
+      final key = storage.values.keys.single;
+      storage.values[key] =
+          '{"v":1,"displayName":"Perfil anterior","requireDeviceUnlock":true}';
+      final previous = Map.of(storage.values);
+      final current = await store.read();
+      expect(current.displayName, 'Perfil anterior');
+      expect(current.requireDeviceUnlock, true);
+      expect(current.onboardingComplete, true);
+      expect(storage.values, previous);
+    },
+  );
+
+  testWidgets('welcome keeps the dashboard private until settings are saved', (
+    tester,
+  ) async {
+    await store.initializeOnboarding();
+    Widget app() => ProviderScope(
+      overrides: [localProfileSettingsStoreProvider.overrideWithValue(store)],
+      child: MaterialApp(
+        builder: (context, child) => LocalProfileAppLock(child: child!),
+        home: const Scaffold(body: Text('Painel sintético')),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Boas-vindas ao Life OS'), findsOneWidget);
+    expect(find.text('Painel sintético').hitTestable(), findsNothing);
+    await tester.enterText(find.byType(TextFormField), 'Perfil de ensaio');
+    await tester.ensureVisible(find.text('Abrir o Life OS'));
+    await tester.tap(find.text('Abrir o Life OS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Painel sintético').hitTestable(), findsOneWidget);
+    expect((await store.read()).displayName, 'Perfil de ensaio');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.text('Boas-vindas ao Life OS'), findsNothing);
+    expect(find.text('Painel sintético').hitTestable(), findsOneWidget);
+  });
+
   test('malformed record is refused without being reset', () async {
     await store.write(const LocalProfileSettings(requireDeviceUnlock: true));
     final key = storage.values.keys.single;

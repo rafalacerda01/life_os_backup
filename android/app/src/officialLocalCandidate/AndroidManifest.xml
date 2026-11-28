@@ -16,7 +16,7 @@
         <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />
         <activity android:name=".MainActivity" tools:node="remove" />
         <activity android:name=".candidate.OfficialStartupActivity" android:exported="true"
-            android:launchMode="singleTop" android:theme="@style/NormalTheme"
+            android:launchMode="singleTop" android:theme="@style/OfficialStartupTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">

@@ -12,6 +12,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.WindowManager
 import android.view.View
+import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
@@ -43,8 +44,17 @@ class OfficialStartupActivity : FragmentActivity() {
         // An Android-restored task must pass admission again before attaching an engine.
         super.onCreate(null)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        val message = TextView(this).apply { text = "Verificando armazenamento local…"; textSize = 18f }
-        val content = FrameLayout(this).apply { id = View.generateViewId(); addView(message) }
+        val message = TextView(this).apply {
+            text = "Verificando armazenamento local…"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setPadding(32, 16, 32, 16)
+        }
+        val content = FrameLayout(this).apply {
+            id = View.generateViewId()
+            addView(message, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        }
         setContentView(content)
         if (!CandidateWork.submit {
             val denial = try {
@@ -150,14 +160,18 @@ private object CandidateSession {
                                 admission = fence.attest(previous, call.argument<String>("uid") ?: throw StartupDenied("IDENTITY_MISSING"),
                                     call.argument<String>("namespace") ?: throw StartupDenied("IDENTITY_MISSING"))
                                 attested = true
-                                try {
-                                    fence.readyWork { state ->
-                                        if (state != admission) throw StartupDenied("STALE_SESSION")
-                                        OfficialHealthAlarm(context, fence, state).restore(false)
+                                fun restore(label: String, reconcile: (OfficialStartupFence.Admission) -> Unit) {
+                                    try {
+                                        fence.readyWork { state ->
+                                            if (state != admission) throw StartupDenied("STALE_SESSION")
+                                            reconcile(state)
+                                        }
+                                    } catch (error: Exception) {
+                                        Log.i(STARTUP_LOG, "${label}_RESTORE_DENIED ${(error as? StartupDenied)?.code ?: "STORAGE_UNAVAILABLE"}")
                                     }
-                                } catch (error: Exception) {
-                                    Log.i(STARTUP_LOG, "HEALTH_RESTORE_DENIED ${(error as? StartupDenied)?.code ?: "STORAGE_UNAVAILABLE"}")
                                 }
+                                restore("TASK") { OfficialTaskAlarm(context, fence, it).restore() }
+                                restore("HEALTH") { OfficialHealthAlarm(context, fence, it).restore(false) }
                                 Log.i(STARTUP_LOG, "DART_SESSION_READY epoch=${admission!!.epoch}")
                                 true
                             }

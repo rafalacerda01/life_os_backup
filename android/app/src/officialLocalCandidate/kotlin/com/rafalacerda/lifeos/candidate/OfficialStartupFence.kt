@@ -148,6 +148,20 @@ internal class OfficialStartupFence(private val context: Context) {
         syncDirectory()
     }
 
+    // The writer lock is held. No alarm operation precedes publication of its
+    // intent, so only the validated, committed target can authorize recovery.
+    fun discardUnpublishedAlarmRecord(staging: File) {
+        if (staging.parentFile != root ||
+            staging.name !in setOf("reminder.pending", "health-reminders.pending") ||
+            staging.canonicalFile != staging.absoluteFile) {
+            throw StartupDenied("ALARM_JOURNAL_INVALID")
+        }
+        if (staging.exists()) {
+            if (!staging.isFile || !staging.delete()) throw StartupDenied("ALARM_JOURNAL_UNAVAILABLE")
+            syncDirectory()
+        }
+    }
+
     private fun syncDirectory() {
         val fd = Os.open(root.path, OsConstants.O_RDONLY, 0)
         try { Os.fsync(fd) } finally { Os.close(fd) }
