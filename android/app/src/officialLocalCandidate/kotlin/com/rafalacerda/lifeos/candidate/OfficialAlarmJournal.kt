@@ -1,5 +1,8 @@
 package com.rafalacerda.lifeos.candidate
 
+import java.time.Instant
+import java.time.ZoneId
+
 /** CONFIRMED means that AlarmManager accepted this occurrence in a completed transaction. */
 internal enum class AlarmPhase {
     ARMING, CONFIRMED, FAILED, CANCELLED,
@@ -23,4 +26,15 @@ internal fun confirmAlarm(persist: (AlarmPhase) -> Unit, arm: () -> Unit) {
 internal fun consumeAlarm(advance: () -> Unit, post: () -> Boolean): Boolean {
     advance()
     return post()
+}
+
+private const val MISSED_OCCURRENCE_GRACE_MILLIS = 15 * 60 * 1000L
+
+/** Only a confirmed occurrence can be recovered shortly after its original time. */
+internal fun canRecoverMissedAlarm(phase: AlarmPhase, due: Long, now: Long, zone: ZoneId): Boolean {
+    if (phase != AlarmPhase.CONFIRMED || due > now || due < now - MISSED_OCCURRENCE_GRACE_MILLIS) {
+        return false
+    }
+    return Instant.ofEpochMilli(due).atZone(zone).toLocalDate() ==
+        Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
 }

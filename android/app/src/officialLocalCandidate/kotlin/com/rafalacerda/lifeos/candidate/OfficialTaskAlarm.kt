@@ -91,13 +91,18 @@ internal class OfficialTaskAlarm(
             disarm(schedule.token)
             cleanRetired(schedule)
             save(schedule.copy(phase = AlarmPhase.FAILED, retired = null))
+            notifications.cancel(CHANNEL, NOTIFICATION_ID)
             return false
         }
-        val current = if (clockChanged || schedule.due <= System.currentTimeMillis() ||
-            (schedule.zone != null && schedule.zone != ZoneId.systemDefault().id)) {
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val recoverMissed = schedule.zone == zone.id &&
+            canRecoverMissedAlarm(schedule.phase, schedule.due, now, zone)
+        val current = if (clockChanged || (schedule.due <= now && !recoverMissed) ||
+            (schedule.zone != null && schedule.zone != zone.id)) {
             cleanRetired(schedule)
             nextSchedule(schedule.minute, schedule.lastDate).copy(retired = schedule.token)
-        } else schedule.copy(zone = schedule.zone ?: ZoneId.systemDefault().id)
+        } else schedule.copy(zone = zone.id)
         reconcile(current)
         return true
     }
@@ -128,9 +133,14 @@ internal class OfficialTaskAlarm(
                 if (now.atZone(zone).toLocalDate() != date || !notifications.areNotificationsEnabled()) {
                     false
                 } else {
-                    postNotification()
-                    Log.i(STARTUP_LOG, "TASK_NOTIFICATION_POST_ACCEPTED")
-                    true
+                    try {
+                        postNotification()
+                        Log.i(STARTUP_LOG, "TASK_NOTIFICATION_POST_ACCEPTED")
+                        true
+                    } catch (_: RuntimeException) {
+                        Log.i(STARTUP_LOG, "TASK_NOTIFICATION_POST_FAILED")
+                        false
+                    }
                 }
             },
         )

@@ -92,7 +92,6 @@ internal class OfficialHealthAlarm(
         val entries = load()
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         var reclaimed = false
         for (old in entries.values.toList()) {
             if (old.phase == AlarmPhase.CANCELLED || (old.expires != null && old.expires <= now)) {
@@ -102,13 +101,13 @@ internal class OfficialHealthAlarm(
                 continue
             }
             val replace = clockChanged || old.zone != zone.id ||
-                Instant.ofEpochMilli(old.due).atZone(zone).toLocalDate().isBefore(today) ||
-                (old.phase != AlarmPhase.CONFIRMED && old.due <= now)
+                (old.due <= now && !canRecoverMissedAlarm(old.phase, old.due, now, zone))
             if (!allowed()) {
                 disarm(old.token)
                 cleanRetired(old)
                 entries[old.id] = old.copy(phase = AlarmPhase.FAILED, retired = null)
                 save(entries)
+                notifications.cancel(old.id, NOTIFICATION_ID)
             } else if (replace) {
                 val next = next(old.id, old.minute, old.expires, old.lastDate)
                 if (next == null) {
@@ -161,9 +160,14 @@ internal class OfficialHealthAlarm(
                 if (dueDate != today || (current.expires != null && now >= current.expires) || !allowed()) {
                     false
                 } else {
-                    postNotification(id)
-                    Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_ACCEPTED")
-                    true
+                    try {
+                        postNotification(id)
+                        Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_ACCEPTED")
+                        true
+                    } catch (_: RuntimeException) {
+                        Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_FAILED")
+                        false
+                    }
                 }
             },
         )
