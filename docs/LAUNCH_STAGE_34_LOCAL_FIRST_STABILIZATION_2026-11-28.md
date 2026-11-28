@@ -87,6 +87,8 @@ O Profile usa direito sintético e AVD x86_64 em modo avião. Na Etapa 34, os qu
 
 Ciclo conserva FLAG_SECURE, notificações genéricas SECRET, proteção independente, dados locais e ausência no Dashboard. As provas anteriores de logs, recents e amostra escura continuam vinculadas ao v10. Clipboard completo, espelhamento, biometria física e resistência a todos os fluxos seguem na matriz.
 
+Na API 34, em usuário novo e descartável, a verificação observou o cancelamento da confirmação e a abertura da página do Life OS, o retorno de sucesso da limpeza pelo gerenciador de pacotes Android, o retorno às boas-vindas, um novo perfil funcional com o registro anterior ausente, a reabertura e preservação do outro usuário sintético.
+
 ## APK e Android
 
 APK Release v11 com 54.093.941 bytes e SHA-256 `CD8F9954A20CE8C727FEDD8EF21C5DD5689304E2D56157121BCA6DAF1CD90110`.
