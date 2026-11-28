@@ -115,7 +115,7 @@ void main() {
                   ),
             ]);
             batch.insertAll(db.marketPurchases, [
-              for (var month = 0; month < 12; month++)
+              for (var month = 11; month >= 0; month--)
                 MarketPurchasesCompanion.insert(
                   purchasedAt: DateTime(now.year, now.month - month, 1),
                   totalCents: 1500 + month * 100,
@@ -206,10 +206,23 @@ void main() {
           await tester.drag(list, const Offset(0, 340));
           await tester.pumpAndSettle();
         }
+        final receipts = await market.watchHistory().first;
+        expect(receipts, hasLength(12));
+        expect(receipts.first.purchase.totalCents, 1500);
+        final latestReceipt = find.byKey(
+          ValueKey('market-purchase-${receipts.first.purchase.id}'),
+        );
         await measure('historyFirstContent', () async {
           await tester.tap(find.text('Histórico'));
-          await ready(find.textContaining('15,00'));
+          await ready(latestReceipt);
         });
+        expect(
+          find.descendant(
+            of: latestReceipt,
+            matching: find.textContaining('15,00'),
+          ),
+          findsOneWidget,
+        );
         await measure('chartFirstContent', () async {
           await tester.tap(find.text('Gráficos'));
           await ready(find.text('Gasto neste mês'));
