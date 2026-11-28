@@ -101,6 +101,15 @@ final medicationsStreamProvider = StreamProvider.autoDispose<List<Medication>>((
       .watch();
 });
 
+bool isMedicationActiveAt(Medication medication, DateTime time) {
+  final local = time.toLocal();
+  final startOfDay = DateTime(local.year, local.month, local.day);
+  final end = medication.endDate?.toLocal();
+  return !medication.startDate.isAfter(local) &&
+      (end == null ||
+          !DateTime(end.year, end.month, end.day).isBefore(startOfDay));
+}
+
 final localWaterGoalProvider = StreamProvider<int>(
   (ref) => ref.watch(healthRepositoryProvider).watchLocalWaterGoal(),
 );

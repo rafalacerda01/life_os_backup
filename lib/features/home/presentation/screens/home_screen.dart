@@ -23,6 +23,7 @@ import 'package:life_os/features/study/presentation/providers/study_provider.dar
 import 'package:life_os/features/tasks/presentation/providers/tasks_provider.dart';
 
 void _retryHomeData(WidgetRef ref) {
+  ref.invalidate(dashboardStateProvider);
   ref.invalidate(financeStreamProvider);
   ref.invalidate(studyStreamProvider);
   ref.invalidate(healthStreamProvider);
@@ -116,7 +117,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _refreshTime() {
     if (!mounted) return;
-    setState(() => _now = _readNow());
+    final current = _readNow();
+    if (ref.read(appRuntimeModeProvider) == AppRuntimeMode.localFirst) {
+      ref.invalidate(homeStateProvider);
+      if (DateUtils.dateOnly(current) != DateUtils.dateOnly(_now) ||
+          current.timeZoneOffset != _now.timeZoneOffset) {
+        ref.invalidate(healthStreamProvider);
+        ref.invalidate(studyDayProvider);
+      }
+    }
+    setState(() => _now = current);
     _scheduleNextBoundary();
   }
 
@@ -255,11 +265,13 @@ class _HomeReadyContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dashboard = homeState.dashboard;
+    final dashboard = homeState.dashboard!;
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 380),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 380),
       curve: Curves.easeOutCubic,
       builder: (context, animation, child) => Opacity(
         opacity: animation,
@@ -546,7 +558,9 @@ class _MainScoreCard extends StatelessWidget {
                 ),
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: progress),
-                  duration: const Duration(milliseconds: 750),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 750),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, _) => SizedBox.square(
                     dimension: 102,
@@ -742,7 +756,9 @@ class _MetricCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: progress),
-                  duration: const Duration(milliseconds: 700),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 700),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, _) => LinearProgressIndicator(
                     value: value,
@@ -818,7 +834,7 @@ class _PlanDayButton extends StatelessWidget {
 }
 
 void _showDayPlanner(BuildContext context, HomeStateData homeState) {
-  final dashboard = homeState.dashboard;
+  final dashboard = homeState.dashboard!;
 
   showModalBottomSheet<void>(
     context: context,
@@ -1038,7 +1054,7 @@ class _QuickSummaryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dashboard = homeState.dashboard;
+    final dashboard = homeState.dashboard!;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1391,7 +1407,9 @@ class _SkeletonBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0.2, end: 0.6),
-      duration: const Duration(milliseconds: 800),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 800),
       curve: Curves.easeInOut,
       builder: (context, opacity, child) {
         return Container(

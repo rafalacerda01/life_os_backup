@@ -836,7 +836,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             data: (value) {
               final owner = value.owner;
               final allTransactions = value.transactions;
-              final summary = calculateFinanceSummary(allTransactions);
+              final FinanceSummary summary;
+              try {
+                summary = calculateFinanceSummary(allTransactions);
+              } on FormatException {
+                return const _FinanceLoadError();
+              }
               final visibleTransactions = visibleFinanceTransactions(
                 transactions: allTransactions,
                 filters: _filters,

@@ -26,6 +26,15 @@ final currentInsightProvider = Provider<InsightModel>((ref) {
   final engine = ref.watch(insightEngineProvider);
   final homeState = ref.watch(homeStateProvider);
   final dashboard = homeState.dashboard;
+  if (dashboard == null) {
+    return const InsightModel(
+      id: 'home-data-unavailable',
+      title: 'Dados indisponíveis',
+      message: 'Tente novamente após carregar seus dados.',
+      category: InsightCategory.balance,
+      priority: InsightPriority.low,
+    );
+  }
   final health = ref.watch(healthStreamProvider);
 
   final context = InsightContext(

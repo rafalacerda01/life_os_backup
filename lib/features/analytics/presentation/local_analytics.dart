@@ -68,16 +68,20 @@ final localAnalyticsProvider = Provider<AsyncValue<LocalAnalyticsSummary>>((
     if (value.hasError) return AsyncError(value.error!, value.stackTrace!);
   }
   if (values.any((value) => !value.hasValue)) return const AsyncLoading();
-  return AsyncData(
-    summarizeLocalAnalytics(
-      tasks: tasks.requireValue,
-      habits: habits.requireValue,
-      transactions: transactions.requireValue,
-      health: health.requireValue,
-      waterGoalMl: goal.requireValue,
-      now: ref.watch(healthDayClockProvider)(),
-    ),
-  );
+  try {
+    return AsyncData(
+      summarizeLocalAnalytics(
+        tasks: tasks.requireValue,
+        habits: habits.requireValue,
+        transactions: transactions.requireValue,
+        health: health.requireValue,
+        waterGoalMl: goal.requireValue,
+        now: ref.watch(healthDayClockProvider)(),
+      ),
+    );
+  } catch (error, stack) {
+    return AsyncError(error, stack);
+  }
 });
 
 class LocalAnalyticsScreen extends ConsumerWidget {

@@ -32,6 +32,39 @@ QueryExecutor _openEncryptedFixture(File file, String key) {
   );
 }
 
+final class _MarketQueryObserver extends ProviderObserver {
+  final started = <String, int>{};
+  final active = <String, int>{};
+
+  bool _tracks(String? name) =>
+      name == 'marketHistory' || name == 'marketMonthlyReport';
+
+  @override
+  void didAddProvider(ProviderObserverContext context, Object? value) {
+    final name = context.provider.name;
+    if (name == null || !_tracks(name)) return;
+    started.update(name, (count) => count + 1, ifAbsent: () => 1);
+    active.update(name, (count) => count + 1, ifAbsent: () => 1);
+  }
+
+  @override
+  void didDisposeProvider(ProviderObserverContext context) {
+    final name = context.provider.name;
+    if (name == null || !_tracks(name)) return;
+    active.update(name, (count) => count - 1, ifAbsent: () => 0);
+  }
+}
+
+Map<String, int> _sampleStats(Iterable<int> times) {
+  final samples = times.toList()..sort();
+  if (samples.isEmpty) return const {'count': 0};
+  return {
+    'count': samples.length,
+    'p50Us': samples[(samples.length * .50).ceil() - 1],
+    'p95Us': samples[(samples.length * .95).ceil() - 1],
+  };
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
@@ -74,6 +107,8 @@ void main() {
         readSyntheticPlan: () => PlanLimits.premium,
       );
       final market = MarketRepository(db);
+      final observer = _MarketQueryObserver();
+      final repeatedScrolls = <int>[];
       final frameTimes = <FrameTiming>[];
       binding.addTimingsCallback(frameTimes.addAll);
       final now = DateTime.now();
@@ -170,6 +205,7 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [databaseProvider.overrideWithValue(db)],
+              observers: [observer],
               child: const MaterialApp(
                 locale: Locale('pt', 'BR'),
                 supportedLocales: [Locale('pt', 'BR')],
@@ -180,6 +216,7 @@ void main() {
           );
           await ready(find.text('Listas 50/50 · Itens 50/50'));
         });
+        expect(observer.started, isEmpty);
         final firstSwitchedItem = find.text('Produto ${ids[1]}-0');
         expect(firstSwitchedItem, findsNothing);
         await measure('switchList', () async {
@@ -195,17 +232,22 @@ void main() {
         await tester.pumpAndSettle();
         final list = find
             .descendant(
-              of: find.byType(ReorderableListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             )
             .hitTestable();
         expect(list, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 500));
+        frameTimes.clear();
         for (var repeat = 0; repeat < 4; repeat++) {
+          final scroll = Stopwatch()..start();
           await tester.drag(list, const Offset(0, -340));
           await tester.pumpAndSettle();
           await tester.drag(list, const Offset(0, 340));
           await tester.pumpAndSettle();
+          repeatedScrolls.add(scroll.elapsedMicroseconds);
         }
+        expect(observer.started, isEmpty);
         final receipts = await market.watchHistory().first;
         expect(receipts, hasLength(12));
         expect(receipts.first.purchase.totalCents, 1500);
@@ -216,6 +258,8 @@ void main() {
           await tester.tap(find.text('Histórico'));
           await ready(latestReceipt);
         });
+        expect(observer.started['marketHistory'], 1);
+        expect(observer.started['marketMonthlyReport'], isNull);
         expect(
           find.descendant(
             of: latestReceipt,
@@ -229,6 +273,8 @@ void main() {
         });
         expect(find.textContaining('15,00'), findsWidgets);
         await tester.pumpAndSettle();
+        expect(observer.started['marketMonthlyReport'], 1);
+        expect(observer.active['marketHistory'] ?? 0, 0);
         final monthLabel = DateFormat('MMM yyyy', 'pt_BR').format(now);
         final currentBar = find.byWidgetPredicate(
           (widget) =>
@@ -264,6 +310,15 @@ void main() {
               ? null
               : sample[(sample.length * .95).ceil() - 1],
           'framesOver16ms': sample.where((duration) => duration > 16667).length,
+          'scrollRoundTrip': _sampleStats(repeatedScrolls),
+          'frameTotal': _sampleStats(sample),
+          'frameBuild': _sampleStats(
+            frameTimes.map((frame) => frame.buildDuration.inMicroseconds),
+          ),
+          'frameRaster': _sampleStats(
+            frameTimes.map((frame) => frame.rasterDuration.inMicroseconds),
+          ),
+          'insightsSubscriptions': observer.started,
           'rssAfterRepeatedOperationsBytes': ProcessInfo.currentRss,
         });
       } finally {

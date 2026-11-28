@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:life_os/features/settings/data/local_profile_settings.dart';
 import 'package:life_os/features/premium/presentation/local_premium_screen.dart';
 
@@ -387,31 +388,72 @@ class _LocalWelcomeState extends ConsumerState<_LocalWelcome> {
 class _LocalDataInfo extends StatelessWidget {
   const _LocalDataInfo();
 
+  Future<void> _openAndroidSettings(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Abrir Ajustes do Android?'),
+        content: const Text(
+          'Os Ajustes abrem a página do Life OS. A limpeza em Armazenamento '
+          'apaga o perfil local e os registros desta instalação. Confira o '
+          'usuário Android antes de limpar.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Voltar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Abrir Ajustes do Android'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    var opened = false;
+    try {
+      opened = await openAppSettings();
+    } on Exception catch (_) {
+      // Keep the navigation failure on this screen.
+    }
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir os Ajustes.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Privacidade e dados locais')),
     body: ListView(
       padding: const EdgeInsets.all(20),
-      children: const [
-        ListTile(
+      children: [
+        const ListTile(
           title: Text('Dados neste dispositivo'),
           subtitle: Text(
             'O Life OS usa um perfil local e armazena os registros em um banco criptografado. O aplicativo funciona offline e não sincroniza esses dados.',
           ),
         ),
-        ListTile(
+        const ListTile(
           title: Text('Proteção de acesso'),
           subtitle: Text(
             'O bloqueio do app e o bloqueio do Ciclo são independentes. A confirmação de PIN ou biometria é feita pelo Android.',
           ),
         ),
-        ListTile(
+        const ListTile(
           title: Text('Exclusão local'),
           subtitle: Text(
             'Alterar seu nome preserva os registros. Para remover todos os dados desta instalação, use as configurações de armazenamento do Life OS no Android. Confira o perfil antes de confirmar.',
           ),
         ),
-        ListTile(
+        if (Theme.of(context).platform == TargetPlatform.android)
+          OutlinedButton(
+            onPressed: () => _openAndroidSettings(context),
+            child: const Text('Abrir Ajustes do Android'),
+          ),
+        const ListTile(
           title: Text('Documentos e suporte'),
           subtitle: Text(
             'Os termos e a política de privacidade de lançamento estão em revisão. O canal de suporte do aplicativo ainda está indisponível.',

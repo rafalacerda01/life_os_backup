@@ -34,10 +34,13 @@ class _HomeHarness {
 
   _HomeHarness({
     DashboardLoadState dashboardLoadState = DashboardLoadState.ready,
+    DashboardModel Function()? calculate,
   }) {
     container = ProviderContainer(
       overrides: [
-        dashboardStateProvider.overrideWith((ref) => _dashboard),
+        dashboardStateProvider.overrideWith(
+          (ref) => calculate?.call() ?? _dashboard,
+        ),
         dashboardLoadStateProvider.overrideWith((ref) => dashboardLoadState),
         habitsStreamProvider.overrideWith((ref) => habits.stream),
         medicationsStreamProvider.overrideWith((ref) => medications.stream),
@@ -136,6 +139,17 @@ void main() {
       );
     });
 
+    test('falha do cálculo fica indisponível sem modelo zerado', () async {
+      final harness = _HomeHarness(
+        calculate: () => throw const FormatException('fixture inválido'),
+      );
+      addTearDown(harness.dispose);
+      await harness.emitReady();
+      final state = harness.container.read(homeStateProvider);
+      expect(state.loadState, HomeLoadState.unavailable);
+      expect(state.dashboard, isNull);
+    });
+
     test('erro sem cache deixa Home unavailable', () async {
       final harness = _HomeHarness();
       addTearDown(harness.dispose);
@@ -225,8 +239,8 @@ void main() {
       expect(state.completedHabitsToday, 0);
       expect(state.totalHabits, 0);
       expect(state.medicationCount, 0);
-      expect(state.dashboard.productivityScore, 85);
-      expect(state.dashboard.studyStreak, 5);
+      expect(state.dashboard?.productivityScore, 85);
+      expect(state.dashboard?.studyStreak, 5);
     });
   });
 }

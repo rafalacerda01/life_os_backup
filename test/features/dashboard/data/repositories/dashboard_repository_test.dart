@@ -225,24 +225,32 @@ void main() {
       expect(dashboard.hasProductivityData, isTrue);
     });
 
-    test('entrada inválida aciona fallback seguro sem dados', () {
-      final dashboard = repository.generateDashboard(
-        transactions: const [_InvalidTransaction()],
-        studyData: null,
-        healthData: const _FakeHealthData(
-          mood: 'Radiante',
-          waterIntakeMl: 3000,
-        ),
-        taskList: const [],
-        medicationsList: const [],
+    test('saldo soma centavos de entradas e saídas antes de subtrair', () {
+      final dashboard = generate(
+        transactions: [
+          const _FakeTransaction('income', 0.10),
+          const _FakeTransaction('income', 0.20),
+          const _FakeTransaction('expense', 0.31),
+        ],
       );
+      expect(dashboard.financeBalance, -0.01);
+      expect(dashboard.financialScore, 0);
+    });
 
-      expect(dashboard.healthScore, 0.0);
-      expect(dashboard.financialScore, 0.0);
-      expect(dashboard.mood, '—');
-      expect(dashboard.hasProductivityData, isFalse);
-      expect(dashboard.hasHealthData, isFalse);
-      expect(dashboard.hasFinancialData, isFalse);
+    test('entrada inválida propaga falha de cálculo', () {
+      expect(
+        () => repository.generateDashboard(
+          transactions: const [_InvalidTransaction()],
+          studyData: null,
+          healthData: const _FakeHealthData(
+            mood: 'Radiante',
+            waterIntakeMl: 3000,
+          ),
+          taskList: const [],
+          medicationsList: const [],
+        ),
+        throwsA(isA<NoSuchMethodError>()),
+      );
     });
   });
 

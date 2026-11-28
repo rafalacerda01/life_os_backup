@@ -11,6 +11,8 @@ import 'package:life_os/core/services/sync_manager_provider.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
 import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
 
+import 'package:life_os/features/finance/domain/transaction_amount.dart';
+
 part 'finance_provider.g.dart';
 
 const financeOfficialCategories = <String>[
@@ -67,24 +69,21 @@ class FinanceSummary {
 
   const FinanceSummary({required this.income, required this.expense});
 
-  double get balance => income - expense;
+  double get balance =>
+      (transactionAmountInCents(income) - transactionAmountInCents(expense)) /
+      100;
 }
 
 FinanceSummary calculateFinanceSummary(
   Iterable<local_db.Transaction> transactions,
 ) {
-  var income = 0.0;
-  var expense = 0.0;
-
-  for (final transaction in transactions) {
-    if (transaction.type == 'income') {
-      income += transaction.amount;
-    } else if (transaction.type == 'expense') {
-      expense += transaction.amount;
-    }
-  }
-
-  return FinanceSummary(income: income, expense: expense);
+  final totals = totalTransactionsInCents(
+    transactions.map((row) => (type: row.type, amount: row.amount)),
+  );
+  return FinanceSummary(
+    income: totals.income / 100,
+    expense: totals.expense / 100,
+  );
 }
 
 List<local_db.Transaction> filterFinanceTransactions(

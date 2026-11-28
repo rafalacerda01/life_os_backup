@@ -1,4 +1,6 @@
-import 'package:life_os/core/utils/app_logger.dart';
+import 'dart:math' as math;
+
+import 'package:life_os/features/finance/domain/transaction_amount.dart';
 import 'package:life_os/features/dashboard/data/models/dashboard_model.dart';
 
 class DashboardRepository {
@@ -10,104 +12,83 @@ class DashboardRepository {
     required List<dynamic> medicationsList,
     int waterGoalMl = 3000,
   }) {
-    try {
-      // 1. Cálculos de Finanças
-      double transactionsCount = transactions.length.toDouble();
-      double incomeSum = 0;
-      double expenseSum = 0;
+    final totals = totalTransactionsInCents(
+      transactions.map(
+        (transaction) => (
+          type: transaction.type as String,
+          amount: transaction.amount as num,
+        ),
+      ),
+    );
+    final balanceCents = totals.income - totals.expense;
 
-      for (var t in transactions) {
-        if (t.type == 'income') {
-          incomeSum += t.amount;
-        } else {
-          expenseSum += t.amount;
-        }
-      }
-      double financeBalance = incomeSum - expenseSum;
-
-      // 2. Cálculos de produtividade e scores
-      double studyProgress = studyData?.progress ?? 0.0;
-      double studyRatio = studyProgress * 100;
-      double productivityScore = 0.0;
-
-      bool hasTasks = taskList.isNotEmpty;
-      bool hasStudyGoals =
-          studyProgress > 0.0 ||
-          (studyData != null && studyData.reviewQueue > 0);
-      final hasProductivityData = hasTasks || hasStudyGoals;
-
-      if (!hasTasks && !hasStudyGoals) {
-        productivityScore = 0.0;
-      } else if (!hasTasks) {
-        productivityScore = studyRatio.clamp(0.0, 100.0);
-      } else if (!hasStudyGoals) {
-        final completed = taskList.where((t) => t.isCompleted).length;
-        double taskCompletionRatio = (completed / taskList.length) * 100;
-        productivityScore = taskCompletionRatio.clamp(0.0, 100.0);
-      } else {
-        final completed = taskList.where((t) => t.isCompleted).length;
-        double taskCompletionRatio = (completed / taskList.length) * 100;
-
-        productivityScore = ((taskCompletionRatio * 0.7) + (studyRatio * 0.3))
-            .clamp(0.0, 100.0);
-      }
-
-      // 3. Cálculos de Saúde e Finanças (Scores)
-      final double waterScore = _calculateWaterScore(healthData, waterGoalMl);
-      final double moodScore = _calculateMoodScore(healthData);
-      final hasWaterData = _hasWaterData(healthData);
-      final hasMoodData = _hasMoodData(healthData);
-      final hasHealthData = hasWaterData || hasMoodData;
-      final double healthScore;
-      if (hasWaterData && hasMoodData) {
-        healthScore = waterScore + moodScore;
-      } else if (hasWaterData) {
-        healthScore = waterScore / 50 * 100;
-      } else if (hasMoodData) {
-        healthScore = moodScore / 50 * 100;
-      } else {
-        healthScore = 0.0;
-      }
-
-      final hasFinancialData = transactions.isNotEmpty;
-      final double financialScore = incomeSum > 0
-          ? ((financeBalance / incomeSum) * 100).clamp(0.0, 100.0)
-          : 0.0;
-
-      return DashboardModel(
-        productivityScore: productivityScore,
-        hasProductivityData: hasProductivityData,
-        healthScore: healthScore.clamp(0.0, 100.0),
-        hasHealthData: hasHealthData,
-        financialScore: financialScore,
-        hasFinancialData: hasFinancialData,
-        studyStreak: studyData?.streak ?? 0,
-        studyReviewQueue: studyData?.reviewQueue ?? 0,
-        studyProgress: studyProgress,
-        activeMedications: medicationsList.length,
-        mood: healthData?.mood ?? "—",
-        financeBalance: financeBalance,
-        transactionsCount: transactionsCount.toInt(),
-      );
-    } catch (e, stack) {
-      AppLogger.e('Erro ao gerar dados do Dashboard', e, stack);
-      // Retorno de fallback seguro em caso de erro nos cálculos
-      return const DashboardModel(
-        productivityScore: 0.0,
-        hasProductivityData: false,
-        healthScore: 0.0,
-        hasHealthData: false,
-        financialScore: 0.0,
-        hasFinancialData: false,
-        studyStreak: 0,
-        studyReviewQueue: 0,
-        studyProgress: 0.0,
-        activeMedications: 0,
-        mood: "—",
-        financeBalance: 0.0,
-        transactionsCount: 0,
-      );
+    // 2. Cálculos de produtividade e scores
+    final rawStudyProgress = (studyData?.progress as num?)?.toDouble() ?? 0.0;
+    if (!rawStudyProgress.isFinite) {
+      throw const FormatException('Progresso de estudo inválido.');
     }
+    final studyProgress = rawStudyProgress.clamp(0.0, 1.0).toDouble();
+    double studyRatio = studyProgress * 100;
+    double productivityScore = 0.0;
+
+    bool hasTasks = taskList.isNotEmpty;
+    bool hasStudyGoals =
+        studyProgress > 0.0 || (studyData != null && studyData.reviewQueue > 0);
+    final hasProductivityData = hasTasks || hasStudyGoals;
+
+    if (!hasTasks && !hasStudyGoals) {
+      productivityScore = 0.0;
+    } else if (!hasTasks) {
+      productivityScore = studyRatio.clamp(0.0, 100.0);
+    } else if (!hasStudyGoals) {
+      final completed = taskList.where((t) => t.isCompleted).length;
+      double taskCompletionRatio = (completed / taskList.length) * 100;
+      productivityScore = taskCompletionRatio.clamp(0.0, 100.0);
+    } else {
+      final completed = taskList.where((t) => t.isCompleted).length;
+      double taskCompletionRatio = (completed / taskList.length) * 100;
+
+      productivityScore = ((taskCompletionRatio * 0.7) + (studyRatio * 0.3))
+          .clamp(0.0, 100.0);
+    }
+
+    // 3. Cálculos de Saúde e Finanças (Scores)
+    final double waterScore = _calculateWaterScore(healthData, waterGoalMl);
+    final double moodScore = _calculateMoodScore(healthData);
+    final hasWaterData = _hasWaterData(healthData);
+    final hasMoodData = _hasMoodData(healthData);
+    final hasHealthData = hasWaterData || hasMoodData;
+    final double healthScore;
+    if (hasWaterData && hasMoodData) {
+      healthScore = waterScore + moodScore;
+    } else if (hasWaterData) {
+      healthScore = waterScore / 50 * 100;
+    } else if (hasMoodData) {
+      healthScore = moodScore / 50 * 100;
+    } else {
+      healthScore = 0.0;
+    }
+
+    final hasFinancialData = totals.count > 0;
+    final double financialScore = totals.income > 0
+        ? ((balanceCents / totals.income) * 100).clamp(0.0, 100.0)
+        : 0.0;
+
+    return DashboardModel(
+      productivityScore: productivityScore,
+      hasProductivityData: hasProductivityData,
+      healthScore: healthScore.clamp(0.0, 100.0),
+      hasHealthData: hasHealthData,
+      financialScore: financialScore,
+      hasFinancialData: hasFinancialData,
+      studyStreak: studyData?.streak ?? 0,
+      studyReviewQueue: studyData?.reviewQueue ?? 0,
+      studyProgress: studyProgress,
+      activeMedications: medicationsList.length,
+      mood: healthData?.mood ?? "—",
+      financeBalance: balanceCents / 100,
+      transactionsCount: totals.count,
+    );
   }
 
   double _calculateWaterScore(dynamic healthData, int waterGoalMl) {
@@ -152,10 +133,10 @@ class DashboardRepository {
   }
 
   int _readPositiveInt(dynamic value, {required int fallback}) {
-    if (value is num) {
-      return value.toInt();
+    if (value is num && value.isFinite) {
+      return math.max(0, value.toInt());
     }
 
-    return int.tryParse(value?.toString() ?? '') ?? fallback;
+    return math.max(0, int.tryParse(value?.toString() ?? '') ?? fallback);
   }
 }

@@ -28,7 +28,7 @@ HomeLoadState classifyHomeLoadState(
 }
 
 class HomeStateData {
-  final DashboardModel dashboard;
+  final DashboardModel? dashboard;
   final int completedHabitsToday;
   final int totalHabits;
   final dynamic nextExam;
@@ -50,7 +50,6 @@ class HomeStateData {
 
 final homeStateProvider = Provider<HomeStateData>((ref) {
   final repository = ref.watch(homeRepositoryProvider);
-  final dashboard = ref.watch(dashboardStateProvider);
   final dashboardLoadState = ref.watch(dashboardLoadStateProvider);
   final habitsAsync = ref.watch(habitsStreamProvider);
   final medicationsAsync = ref.watch(medicationsStreamProvider);
@@ -62,18 +61,35 @@ final homeStateProvider = Provider<HomeStateData>((ref) {
     subjectsAsync,
   ]);
 
-  final now = DateTime.now();
-  final habits = habitsAsync.value ?? [];
-  final subjects = subjectsAsync.value ?? [];
-
-  final medicationsCount = medicationsAsync.value?.length ?? 0;
-
-  return HomeStateData(
-    dashboard: dashboard,
-    completedHabitsToday: repository.getCompletedHabitsCount(habits, now),
-    totalHabits: habits.length,
-    nextExam: repository.getNextExam(subjects, now),
-    medicationCount: medicationsCount,
-    loadState: loadState,
-  );
+  if (loadState == HomeLoadState.ready) {
+    try {
+      final dashboard = ref.watch(dashboardStateProvider);
+      final now = ref.watch(healthDayClockProvider)().toLocal();
+      final habits = habitsAsync.value ?? [];
+      final subjects = subjectsAsync.value ?? [];
+      return HomeStateData(
+        dashboard: dashboard,
+        completedHabitsToday: repository.getCompletedHabitsCount(habits, now),
+        totalHabits: habits.length,
+        nextExam: repository.getNextExam(subjects, now),
+        medicationCount:
+            medicationsAsync.value
+                ?.where((medication) => isMedicationActiveAt(medication, now))
+                .length ??
+            0,
+      );
+    } catch (_) {
+      return _withoutProjection(HomeLoadState.unavailable);
+    }
+  }
+  return _withoutProjection(loadState);
 });
+
+HomeStateData _withoutProjection(HomeLoadState loadState) => HomeStateData(
+  dashboard: null,
+  completedHabitsToday: 0,
+  totalHabits: 0,
+  nextExam: null,
+  medicationCount: 0,
+  loadState: loadState,
+);

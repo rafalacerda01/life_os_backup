@@ -56,7 +56,10 @@ final dashboardStateProvider = Provider<DashboardModel>((ref) {
   final studyData = studyAsync.value;
   final healthData = healthAsync.value;
   final taskList = tasksAsync.value ?? [];
-  final medicationsList = medicationsAsync.value ?? [];
+  final now = ref.watch(healthDayClockProvider)();
+  final medicationsList = (medicationsAsync.value ?? [])
+      .where((medication) => isMedicationActiveAt(medication, now))
+      .toList();
 
   // 3. Delega o processamento pesado para o Repositório
   return ref

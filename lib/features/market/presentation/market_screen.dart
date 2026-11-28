@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/database/database_provider.dart';
+import 'package:life_os/features/finance/presentation/providers/finance_provider.dart';
 import 'package:life_os/features/market/data/market_repository.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
@@ -23,6 +24,11 @@ final _marketList = StreamProvider.autoDispose.family<List<MarketItem>, int>((
   return ref.watch(_marketRepository).watchList(listId: listId);
 });
 
+const _marketBackground = Color(0xFF070B14);
+const _marketSurface = Color(0xFF121625);
+const _marketOutline = Color(0xFF2B2940);
+const _marketAccent = Color(0xFFB026FF);
+
 final _currency = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
 String _formatCents(int cents) => _currency.format(cents / 100);
 
@@ -38,13 +44,14 @@ int? _parseCents(String? value) {
 
 final _marketHistory = StreamProvider.autoDispose<List<MarketReceipt>>((ref) {
   return ref.watch(_marketRepository).watchHistory();
-});
+}, name: 'marketHistory');
 
 final _marketMonthly = StreamProvider.autoDispose
     .family<MarketMonthlyReport, int>(
       (ref, months) => ref
           .watch(_marketRepository)
           .watchMonthlyReport(DateTime.now(), months),
+      name: 'marketMonthlyReport',
     );
 
 class MarketScreen extends ConsumerStatefulWidget {
@@ -54,10 +61,29 @@ class MarketScreen extends ConsumerStatefulWidget {
   ConsumerState<MarketScreen> createState() => _MarketScreenState();
 }
 
-class _MarketScreenState extends ConsumerState<MarketScreen> {
+class _MarketScreenState extends ConsumerState<MarketScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  int _activeTab = 0;
   bool _busy = false;
   int? _listId;
   int _months = 6;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 3, vsync: this)..addListener(_selectTab);
+  }
+
+  void _selectTab() {
+    if (_activeTab != _tabs.index) setState(() => _activeTab = _tabs.index);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
 
   Future<void> _editList(MarketCatalog catalog, [MarketList? list]) async {
     if (list == null &&
@@ -339,93 +365,126 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final catalogs = ref.watch(_marketLists);
     final premium = ref.watch(databaseProvider).localPlan.marketInsights;
-    final history = premium ? ref.watch(_marketHistory) : null;
-    final monthly = premium ? ref.watch(_marketMonthly(_months)) : null;
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Mercado'),
-          bottom: TabBar(
-            tabs: [
-              const Tab(text: 'Lista'),
-              Tab(
-                text: 'Histórico',
-                icon: premium ? null : const Icon(Icons.lock_outline, size: 16),
-              ),
-              Tab(
-                text: 'Gráficos',
-                icon: premium ? null : const Icon(Icons.lock_outline, size: 16),
-              ),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            catalogs.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => _retry(
-                'Não foi possível abrir suas listas.',
-                () => ref.invalidate(_marketLists),
-              ),
-              data: (catalog) {
-                final list =
-                    catalog.lists
-                        .where((entry) => entry.id == _listId)
-                        .firstOrNull ??
-                    catalog.lists.firstOrNull;
-                if (list == null) {
-                  return Center(
-                    child: FilledButton(
-                      onPressed: _busy ? null : () => _editList(catalog),
-                      child: const Text('Nova lista'),
-                    ),
-                  );
-                }
-                final items = ref.watch(_marketList(list.id));
-                return items.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (_, _) => _retry(
-                    'Não foi possível abrir a lista.',
-                    () => ref.invalidate(_marketList(list.id)),
-                  ),
-                  data: (items) => _list(catalog, list, items),
-                );
-              },
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final balanceInPage = MediaQuery.sizeOf(context).height < 420 * scale;
+    final views = TabBarView(
+      controller: _tabs,
+      children: [
+        if (_activeTab == 0)
+          _activeList(showBalance: balanceInPage)
+        else
+          const SizedBox.shrink(),
+        if (_activeTab == 1)
+          _activeHistory(premium)
+        else
+          const SizedBox.shrink(),
+        if (_activeTab == 2) _activeChart(premium) else const SizedBox.shrink(),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: _marketBackground,
+      appBar: AppBar(
+        title: const Text('Mercado'),
+        backgroundColor: _marketBackground,
+        bottom: TabBar(
+          indicatorColor: _marketAccent,
+          controller: _tabs,
+          tabs: [
+            const Tab(text: 'Lista'),
+            Tab(
+              text: 'Histórico',
+              icon: premium ? null : const Icon(Icons.lock_outline, size: 16),
             ),
-            history?.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (_, _) => _retry(
-                    'Não foi possível abrir o histórico.',
-                    () => ref.invalidate(_marketHistory),
-                  ),
-                  data: _history,
-                ) ??
-                _premiumNotice(
-                  'Histórico detalhado',
-                  'Consulte os recibos completos das compras concluídas com o Premium.',
-                ),
-            monthly?.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (_, _) => _retry(
-                    'Não foi possível abrir os gráficos.',
-                    () => ref.invalidate(_marketMonthly(_months)),
-                  ),
-                  data: _monthlyReport,
-                ) ??
-                _premiumNotice(
-                  'Gráficos mensais',
-                  'Acompanhe gastos, comparações e estatísticas mensais com o Premium.',
-                ),
+            Tab(
+              text: 'Gráficos',
+              icon: premium ? null : const Icon(Icons.lock_outline, size: 16),
+            ),
           ],
         ),
       ),
+      body: balanceInPage
+          ? views
+          : Column(
+              children: [
+                const MarketBalanceCard(),
+                Expanded(child: views),
+              ],
+            ),
     );
+  }
+
+  Widget _activeList({required bool showBalance}) => ref
+      .watch(_marketLists)
+      .when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, _) => _retry(
+          'Não foi possível abrir suas listas.',
+          () => ref.invalidate(_marketLists),
+        ),
+        data: (catalog) {
+          final list =
+              catalog.lists.where((entry) => entry.id == _listId).firstOrNull ??
+              catalog.lists.firstOrNull;
+          if (list == null) {
+            return Center(
+              child: FilledButton(
+                onPressed: _busy ? null : () => _editList(catalog),
+                child: const Text('Nova lista'),
+              ),
+            );
+          }
+          return ref
+              .watch(_marketList(list.id))
+              .when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => _retry(
+                  'Não foi possível abrir a lista.',
+                  () => ref.invalidate(_marketList(list.id)),
+                ),
+                data: (items) =>
+                    _list(catalog, list, items, showBalance: showBalance),
+              );
+        },
+      );
+
+  Widget _activeHistory(bool premium) {
+    if (!premium) {
+      return _premiumNotice(
+        'Histórico detalhado',
+        'Consulte os recibos completos das compras concluídas com o Premium.',
+      );
+    }
+    return ref
+        .watch(_marketHistory)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => _retry(
+            'Não foi possível abrir o histórico.',
+            () => ref.invalidate(_marketHistory),
+          ),
+          data: _history,
+        );
+  }
+
+  Widget _activeChart(bool premium) {
+    if (!premium) {
+      return _premiumNotice(
+        'Gráficos mensais',
+        'Acompanhe gastos, comparações e estatísticas mensais com o Premium.',
+      );
+    }
+    final provider = _marketMonthly(_months);
+    return ref
+        .watch(provider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => _retry(
+            'Não foi possível abrir os gráficos.',
+            () => ref.invalidate(provider),
+          ),
+          data: _monthlyReport,
+        );
   }
 
   Widget _premiumNotice(String title, String description) => Center(
@@ -516,231 +575,278 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     );
   }
 
-  Widget _list(MarketCatalog catalog, MarketList list, List<MarketItem> items) {
+  Widget _list(
+    MarketCatalog catalog,
+    MarketList list,
+    List<MarketItem> items, {
+    required bool showBalance,
+  }) {
     final usable = catalog.usableIds.contains(list.id);
     final listLimit = catalog.limits.marketLists.maximum!;
     final itemLimit = catalog.limits.marketListItems.maximum!;
     final checked = items.where((item) => item.checked).length;
     final total = items.fold(0, (sum, item) => sum + (item.totalCents ?? 0));
     final missing = items.any((item) => item.unitPriceCents == null);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: DropdownButton<int>(
-                  isExpanded: true,
-                  value: list.id,
-                  onChanged: _busy
-                      ? null
-                      : (id) {
-                          if (id != null) setState(() => _listId = id);
-                        },
-                  items: [
-                    for (final entry in catalog.lists)
-                      DropdownMenuItem(
-                        value: entry.id,
-                        child: Text(
-                          catalog.usableIds.contains(entry.id)
-                              ? entry.name
-                              : '${entry.name} · Somente leitura',
-                          overflow: TextOverflow.ellipsis,
+    final checkedTotal = items
+        .where((item) => item.checked && item.totalCents != null)
+        .fold<int?>(null, (sum, item) => (sum ?? 0) + item.totalCents!);
+    final markedWithoutPrice = items.any(
+      (item) => item.checked && item.totalCents == null,
+    );
+    return CustomScrollView(
+      key: PageStorageKey(('market-list', list.id)),
+      slivers: [
+        if (showBalance) const SliverToBoxAdapter(child: MarketBalanceCard()),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DropdownButton<int>(
+                    isExpanded: true,
+                    value: list.id,
+                    onChanged: _busy
+                        ? null
+                        : (id) {
+                            if (id != null) setState(() => _listId = id);
+                          },
+                    items: [
+                      for (final entry in catalog.lists)
+                        DropdownMenuItem(
+                          value: entry.id,
+                          child: Text(
+                            catalog.usableIds.contains(entry.id)
+                                ? entry.name
+                                : '${entry.name} · Somente leitura',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Nova lista',
+                  onPressed: _busy ? null : () => _editList(catalog),
+                  icon: const Icon(Icons.playlist_add),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Opções da lista',
+                  enabled: !_busy,
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'edit':
+                        _editList(catalog, list);
+                      case 'delete':
+                        _deleteList(list);
+                      case 'choose':
+                        _chooseLists(catalog);
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    if (usable)
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Editar lista'),
                       ),
+                    if (catalog.canChoose)
+                      const PopupMenuItem(
+                        value: 'choose',
+                        child: Text('Escolher listas utilizáveis'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Excluir lista'),
+                    ),
                   ],
                 ),
-              ),
-              IconButton(
-                tooltip: 'Nova lista',
-                onPressed: _busy ? null : () => _editList(catalog),
-                icon: const Icon(Icons.playlist_add),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Opções da lista',
-                enabled: !_busy,
-                onSelected: (action) {
-                  switch (action) {
-                    case 'edit':
-                      _editList(catalog, list);
-                    case 'delete':
-                      _deleteList(list);
-                    case 'choose':
-                      _chooseLists(catalog);
-                  }
-                },
-                itemBuilder: (_) => [
-                  if (usable)
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Editar lista'),
-                    ),
-                  if (catalog.canChoose)
-                    const PopupMenuItem(
-                      value: 'choose',
-                      child: Text('Escolher listas utilizáveis'),
-                    ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Excluir lista'),
-                  ),
-                ],
-              ),
-              IconButton(
-                tooltip: 'Compartilhar lista',
-                onPressed: _busy || !usable || items.isEmpty
-                    ? null
-                    : () => _share(list.id),
-                icon: const Icon(Icons.share_outlined),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Listas ${catalog.lists.length}/$listLimit · Itens ${items.length}/$itemLimit',
-              ),
-              if (!usable)
-                const Text('Lista preservada em modo somente leitura.'),
-              Text(
-                '${missing ? 'Subtotal dos itens com preço' : 'Total da lista'} ${_formatCents(total)}',
-              ),
-              const SizedBox(height: 4),
-              Text('$checked de ${items.length} itens marcados'),
-              const SizedBox(height: 6),
-              TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 250),
-                tween: Tween(end: items.isEmpty ? 0.0 : checked / items.length),
-                builder: (context, value, _) =>
-                    LinearProgressIndicator(value: value),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _busy || !usable
+                IconButton(
+                  tooltip: 'Compartilhar lista',
+                  onPressed: _busy || !usable || items.isEmpty
                       ? null
-                      : () {
-                          if (items.length >= itemLimit) {
-                            _message('Esta lista já tem $itemLimit itens.');
-                          } else {
-                            _edit(list.id);
-                          }
-                        },
-                  icon: const Icon(Icons.add),
-                  label: const Text('Adicionar item'),
+                      : () => _share(list.id),
+                  icon: const Icon(Icons.share_outlined),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: !_busy && usable && checked > 0
-                      ? () => _checkout(list.id, items)
-                      : null,
-                  child: const Text('Finalizar compra'),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        Expanded(
-          child: items.isEmpty
-              ? const Center(child: Text('Sua lista está vazia.'))
-              : ReorderableListView.builder(
-                  buildDefaultDragHandles: false,
-                  itemCount: items.length,
-                  onReorder: (from, to) =>
-                      _reorder(list.id, items, from, to > from ? to - 1 : to),
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return ListTile(
-                      key: ValueKey('market-item-${item.id}'),
-                      leading: Checkbox(
-                        semanticLabel: 'Marcar ${item.name}',
-                        value: item.checked,
-                        onChanged: _busy || !usable
-                            ? null
-                            : (value) {
-                                if (value != null)
-                                  _save(
-                                    (repository) =>
-                                        repository.setChecked(item.id, value),
-                                  );
-                              },
-                      ),
-                      title: Text(item.name),
-                      subtitle: Text(
-                        item.totalCents == null
-                            ? 'Quantidade ${item.quantity}'
-                            : '${item.quantity} × ${_formatCents(item.unitPriceCents!)} · ${_formatCents(item.totalCents!)}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!_busy && usable)
-                            ReorderableDragStartListener(
-                              index: index,
-                              child: const Tooltip(
-                                message: 'Arrastar para reordenar',
-                                child: Icon(Icons.drag_handle),
-                              ),
-                            ),
-                          PopupMenuButton<String>(
-                            enabled: !_busy,
-                            tooltip: 'Opções de ${item.name}',
-                            onSelected: (action) {
-                              switch (action) {
-                                case 'edit':
-                                  _edit(list.id, item);
-                                case 'up':
-                                  _reorder(list.id, items, index, index - 1);
-                                case 'down':
-                                  _reorder(list.id, items, index, index + 1);
-                                case 'remove':
-                                  _save(
-                                    (repository) =>
-                                        repository.removeItem(item.id),
-                                  );
-                              }
-                            },
-                            itemBuilder: (context) => [
-                              if (usable)
-                                const PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Editar'),
-                                ),
-                              if (usable && index > 0)
-                                const PopupMenuItem(
-                                  value: 'up',
-                                  child: Text('Mover para cima'),
-                                ),
-                              if (usable && index + 1 < items.length)
-                                const PopupMenuItem(
-                                  value: 'down',
-                                  child: Text('Mover para baixo'),
-                                ),
-                              const PopupMenuItem(
-                                value: 'remove',
-                                child: Text('Remover da lista'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+        SliverToBoxAdapter(
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _marketSurface,
+              border: Border.all(color: _marketOutline),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Listas ${catalog.lists.length}/$listLimit · Itens ${items.length}/$itemLimit',
                 ),
+                if (!usable)
+                  const Text('Lista preservada em modo somente leitura.'),
+                Text(
+                  '${missing ? 'Subtotal dos itens com preço' : 'Total da lista'} ${_formatCents(total)}',
+                ),
+                const SizedBox(height: 4),
+                Text('$checked de ${items.length} itens marcados'),
+                if (checkedTotal != null)
+                  Text(
+                    '${markedWithoutPrice ? 'Estimativa dos marcados com preço' : 'Estimativa dos marcados'} ${_formatCents(checkedTotal)}',
+                  ),
+                const SizedBox(height: 6),
+                TweenAnimationBuilder<double>(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 250),
+                  tween: Tween(
+                    end: items.isEmpty ? 0.0 : checked / items.length,
+                  ),
+                  builder: (context, value, _) => LinearProgressIndicator(
+                    value: value,
+                    color: _marketAccent,
+                    backgroundColor: _marketOutline,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _busy || !usable
+                        ? null
+                        : () {
+                            if (items.length >= itemLimit) {
+                              _message('Esta lista já tem $itemLimit itens.');
+                            } else {
+                              _edit(list.id);
+                            }
+                          },
+                    icon: const Icon(Icons.add),
+                    label: const Text('Adicionar item'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: !_busy && usable && checked > 0
+                        ? () => _checkout(list.id, items)
+                        : null,
+                    child: const Text('Finalizar compra'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (items.isEmpty)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: Text('Sua lista está vazia.')),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            sliver: SliverReorderableList(
+              itemCount: items.length,
+              onReorder: (from, to) =>
+                  _reorder(list.id, items, from, to > from ? to - 1 : to),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return DecoratedBox(
+                  key: ValueKey('market-item-${item.id}'),
+                  decoration: const BoxDecoration(
+                    color: _marketSurface,
+                    border: Border(bottom: BorderSide(color: _marketOutline)),
+                  ),
+                  child: ListTile(
+                    leading: Checkbox(
+                      semanticLabel: 'Marcar ${item.name}',
+                      value: item.checked,
+                      onChanged: _busy || !usable
+                          ? null
+                          : (value) {
+                              if (value != null)
+                                _save(
+                                  (repository) =>
+                                      repository.setChecked(item.id, value),
+                                );
+                            },
+                    ),
+                    title: Text(item.name),
+                    subtitle: Text(
+                      item.totalCents == null
+                          ? 'Quantidade ${item.quantity}'
+                          : '${item.quantity} × ${_formatCents(item.unitPriceCents!)} · ${_formatCents(item.totalCents!)}',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!_busy && usable)
+                          ReorderableDragStartListener(
+                            index: index,
+                            child: const Tooltip(
+                              message: 'Arrastar para reordenar',
+                              child: Icon(Icons.drag_handle),
+                            ),
+                          ),
+                        PopupMenuButton<String>(
+                          enabled: !_busy,
+                          tooltip: 'Opções de ${item.name}',
+                          onSelected: (action) {
+                            switch (action) {
+                              case 'edit':
+                                _edit(list.id, item);
+                              case 'up':
+                                _reorder(list.id, items, index, index - 1);
+                              case 'down':
+                                _reorder(list.id, items, index, index + 1);
+                              case 'remove':
+                                _save(
+                                  (repository) =>
+                                      repository.removeItem(item.id),
+                                );
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            if (usable)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Editar'),
+                              ),
+                            if (usable && index > 0)
+                              const PopupMenuItem(
+                                value: 'up',
+                                child: Text('Mover para cima'),
+                              ),
+                            if (usable && index + 1 < items.length)
+                              const PopupMenuItem(
+                                value: 'down',
+                                child: Text('Mover para baixo'),
+                              ),
+                            const PopupMenuItem(
+                              value: 'remove',
+                              child: Text('Remover da lista'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -751,12 +857,21 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     final currency = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
     final date = DateFormat('dd/MM/yyyy HH:mm', 'pt_BR');
     return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
       itemCount: receipts.length,
       itemBuilder: (context, index) {
         final receipt = receipts[index];
         final purchase = receipt.purchase;
         return ExpansionTile(
           key: ValueKey('market-purchase-${purchase.id}'),
+          backgroundColor: _marketSurface,
+          collapsedBackgroundColor: _marketSurface,
+          shape: const RoundedRectangleBorder(
+            side: BorderSide(color: _marketOutline),
+          ),
+          collapsedShape: const RoundedRectangleBorder(
+            side: BorderSide(color: _marketOutline),
+          ),
           title: Text(currency.format(purchase.totalCents / 100)),
           subtitle: Text(date.format(purchase.purchasedAt.toLocal())),
           children: [
@@ -789,6 +904,73 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       ],
     ),
   );
+}
+
+class MarketBalanceCard extends ConsumerWidget {
+  const MarketBalanceCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ledger = ref.watch(localFinanceLedgerProvider);
+    Widget unavailable() => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Saldo indisponível'),
+        TextButton(
+          onPressed: () => ref.invalidate(localFinanceLedgerProvider),
+          child: const Text('Tentar novamente'),
+        ),
+      ],
+    );
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: _marketSurface,
+        border: Border.all(color: _marketOutline),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Saldo disponível'),
+          const SizedBox(height: 3),
+          ledger.when(
+            skipLoadingOnRefresh: false,
+            loading: () => const Text('Carregando saldo…'),
+            error: (_, _) => unavailable(),
+            data: (value) {
+              final FinanceSummary summary;
+              try {
+                summary = calculateFinanceSummary(value.transactions);
+              } on FormatException {
+                return unavailable();
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _currency.format(summary.balance),
+                    key: const ValueKey('market-finance-balance'),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFFE5CEF9),
+                    ),
+                  ),
+                  if (value.transactions.isEmpty)
+                    const Text('Nenhuma transação registrada'),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ItemDialog extends StatefulWidget {
