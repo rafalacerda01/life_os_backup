@@ -224,7 +224,7 @@ class _CycleWorkspace extends StatefulWidget {
 }
 
 class _CycleWorkspaceState extends State<_CycleWorkspace> {
-  late final _stream = widget.repository.watch(widget.access);
+  late Stream<CycleSnapshot> _stream = widget.repository.watch(widget.access);
   late DateTime _selected = cycleCivilDate(widget.now());
   late DateTime _month = DateTime.utc(_selected.year, _selected.month);
   bool _busy = false;
@@ -321,7 +321,12 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
             try {
               await _run(() async {
                 await _repository.activate(_access, setup: options);
-                if (mounted && protect) widget.onProtect(true);
+                if (!mounted) return;
+                if (protect) {
+                  widget.onProtect(true);
+                } else {
+                  setState(() => _stream = _repository.watch(_access));
+                }
               });
             } finally {
               if (mounted) setState(() => _settingUp = false);

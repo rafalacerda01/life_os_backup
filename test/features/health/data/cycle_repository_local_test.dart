@@ -74,6 +74,35 @@ void main() {
   Future<CycleAccess> open() async =>
       (await repository.openAccess(isCurrent: () => routeCurrent))!;
 
+  test('guided activation preserves unknown duration and onset', () async {
+    final access = await open();
+    await repository.activate(
+      access,
+      setup: (
+        lastStart: null,
+        usualCycleDays: null,
+        usualPeriodDays: null,
+        contraceptiveTracking: false,
+      ),
+    );
+    final snapshot = await repository.watch(access).first;
+    final configuration = snapshot.configuration!;
+    expect(configuration.enabled, isTrue);
+    expect(configuration.usualCycleDays, 0);
+    expect(configuration.usualPeriodDays, 0);
+    expect(snapshot.periods, isEmpty);
+    expect(
+      estimateCycle(
+        today: now,
+        periodStarts: const [],
+        usualCycleDays: configuration.usualCycleDays,
+        usualPeriodDays: configuration.usualPeriodDays,
+        contraceptiveTracking: configuration.contraceptive,
+      ),
+      isNull,
+    );
+  });
+
   test(
     'activation, changes and deletion preserve the rest of Health and invalidate old callbacks',
     () async {
