@@ -366,6 +366,8 @@ class _HomeHeader extends ConsumerWidget {
         ? ref.watch(localUnreadNotificationsProvider)
         : ref.watch(unreadNotificationsCountProvider);
 
+    void openNotifications() => _openHomeRoute(context, '/notifications');
+
     return Row(
       children: [
         if (onOpenMenu != null)
@@ -440,26 +442,25 @@ class _HomeHeader extends ConsumerWidget {
             shape: CircleBorder(
               side: BorderSide(color: Colors.white.withOpacity(0.07)),
             ),
-            child: Tooltip(
-              message: 'Notificações',
-              excludeFromSemantics: true,
-              child: Semantics(
-                label: 'Notificações',
-                value: unreadCount == 0
-                    ? null
-                    : '$unreadCount ${unreadCount == 1 ? 'não lida' : 'não lidas'}',
-                child: IconButton(
-                  onPressed: () => _openHomeRoute(context, '/notifications'),
-                  icon: ExcludeSemantics(
-                    child: Badge(
-                      isLabelVisible: unreadCount > 0,
-                      label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-                      backgroundColor: AppColors.primary,
-                      child: const Icon(
-                        Icons.notifications_none_rounded,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
+            child: Semantics(
+              container: true,
+              excludeSemantics: true,
+              button: true,
+              label: 'Notificações',
+              value: unreadCount == 0
+                  ? null
+                  : '$unreadCount ${unreadCount == 1 ? 'não lida' : 'não lidas'}',
+              onTap: openNotifications,
+              child: IconButton(
+                tooltip: 'Notificações',
+                onPressed: openNotifications,
+                icon: Badge(
+                  isLabelVisible: unreadCount > 0,
+                  label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+                  backgroundColor: AppColors.primary,
+                  child: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ),

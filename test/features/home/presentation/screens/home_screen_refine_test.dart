@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -138,7 +139,9 @@ void main() {
       await tester.pumpAndSettle();
       final bell = find.bySemanticsLabel('Notificações');
       expect(bell, findsOneWidget);
-      expect(tester.getSemantics(bell).getSemanticsData().value, '2 não lidas');
+      final data = tester.getSemantics(bell).getSemanticsData();
+      expect(data.value, '2 não lidas');
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
     } finally {
       semantics.dispose();
     }
