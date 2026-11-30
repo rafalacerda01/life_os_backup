@@ -74,6 +74,7 @@ Widget _homeApp({
   String displayName = 'Usuário',
   int reviewQueue = 4,
   int medicationCount = 2,
+  int unreadCount = 0,
   DateTime Function()? now,
   Timer Function(Duration, void Function())? scheduleBoundary,
 }) => ProviderScope(
@@ -89,7 +90,7 @@ Widget _homeApp({
     ),
     authNotifierProvider.overrideWith(() => _StaticAuthNotifier(displayName)),
     premiumProvider.overrideWith(_StaticPremiumNotifier.new),
-    unreadNotificationsCountProvider.overrideWith((ref) => 0),
+    unreadNotificationsCountProvider.overrideWith((ref) => unreadCount),
     currentInsightProvider.overrideWithValue(_insight),
   ],
   child: MaterialApp(
@@ -128,6 +129,21 @@ class _BoundaryTimer implements Timer {
 }
 
 void main() {
+  testWidgets('notification bell has a name and a separate unread value', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpWidget(_homeApp(unreadCount: 2));
+      await tester.pumpAndSettle();
+      final bell = find.bySemanticsLabel('Notificações');
+      expect(bell, findsOneWidget);
+      expect(tester.getSemantics(bell).getSemanticsData().value, '2 não lidas');
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
   for (final (hour, minute, greeting) in [

@@ -440,16 +440,27 @@ class _HomeHeader extends ConsumerWidget {
             shape: CircleBorder(
               side: BorderSide(color: Colors.white.withOpacity(0.07)),
             ),
-            child: IconButton(
-              tooltip: 'Notificações',
-              onPressed: () => _openHomeRoute(context, '/notifications'),
-              icon: Badge(
-                isLabelVisible: unreadCount > 0,
-                label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-                backgroundColor: AppColors.primary,
-                child: const Icon(
-                  Icons.notifications_none_rounded,
-                  color: AppColors.textSecondary,
+            child: Tooltip(
+              message: 'Notificações',
+              excludeFromSemantics: true,
+              child: Semantics(
+                label: 'Notificações',
+                value: unreadCount == 0
+                    ? null
+                    : '$unreadCount ${unreadCount == 1 ? 'não lida' : 'não lidas'}',
+                child: IconButton(
+                  onPressed: () => _openHomeRoute(context, '/notifications'),
+                  icon: ExcludeSemantics(
+                    child: Badge(
+                      isLabelVisible: unreadCount > 0,
+                      label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+                      backgroundColor: AppColors.primary,
+                      child: const Icon(
+                        Icons.notifications_none_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
