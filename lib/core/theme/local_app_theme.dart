@@ -14,7 +14,7 @@ ThemeData localAppTheme({
         brightness: Brightness.dark,
       ).copyWith(
         primary: accent,
-        onPrimary: const Color(0xFF11091A),
+        onPrimary: Colors.black,
         secondary: readableAccent,
         surface: background,
         surfaceContainer: surface,
