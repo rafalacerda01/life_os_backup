@@ -106,21 +106,28 @@ class NotificationDao extends DatabaseAccessor<AppDatabase>
     final isHabitNotification =
         incomingModuleType == 'habits' &&
         incoming.id.value.startsWith('habit_');
-    final isDerivedHabitCompletion = isHabitNotification && incomingIsCompleted;
-    final wasDerivedHabitCompletion =
-        isHabitNotification && existing.priority == 'completed';
+    final isLocalCommitment =
+        attachedDatabase.isLocalOnly &&
+        (incoming.id.value.startsWith('task_due_') &&
+                incomingModuleType == 'tasks' ||
+            incoming.id.value == 'study_review_daily' &&
+                incomingModuleType == 'studies');
+    final isSourceTracked = isHabitNotification || isLocalCommitment;
+    final isDerivedCompletion = isSourceTracked && incomingIsCompleted;
+    final wasDerivedCompletion =
+        isSourceTracked && existing.priority == 'completed';
 
     bool nextIsRead;
     bool nextIsCompleted;
 
     if (!sameEventDay) {
-      nextIsRead = isDerivedHabitCompletion;
-      nextIsCompleted = isDerivedHabitCompletion;
-    } else if (isDerivedHabitCompletion) {
+      nextIsRead = isDerivedCompletion;
+      nextIsCompleted = isDerivedCompletion;
+    } else if (isDerivedCompletion) {
       nextIsRead = true;
       nextIsCompleted = true;
-    } else if (wasDerivedHabitCompletion) {
-      // O hábito foi desmarcado no módulo de origem no mesmo dia.
+    } else if (wasDerivedCompletion) {
+      // O compromisso voltou a ficar pendente no módulo de origem.
       nextIsRead = false;
       nextIsCompleted = false;
     } else {
@@ -134,11 +141,11 @@ class NotificationDao extends DatabaseAccessor<AppDatabase>
       // Sem key legada, dueDate arredondada pelo Drift não prova equivalência.
       final sameOccurrence = key != null && existing.occurrenceKey == key;
       nextIsRead =
-          isDerivedHabitCompletion ||
+          isDerivedCompletion ||
           incoming.isRead.value ||
           (sameOccurrence && existing.isRead);
       nextIsCompleted =
-          isDerivedHabitCompletion ||
+          isDerivedCompletion ||
           incomingIsCompleted ||
           (sameOccurrence && existing.isCompleted);
     }

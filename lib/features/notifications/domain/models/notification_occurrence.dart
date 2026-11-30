@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Identity of the three current Central producers, independent of display text.
+/// Identity of the supported inbox producers, independent of display text.
 abstract final class NotificationOccurrence {
   static String? key({
     required String id,
@@ -8,9 +8,7 @@ abstract final class NotificationOccurrence {
     required DateTime? dueDate,
   }) {
     if (dueDate == null) return null;
-    if (!((moduleType == 'habits' && id.startsWith('habit_')) ||
-        (moduleType == 'studies' && id.startsWith('exam_')) ||
-        (moduleType == 'health' && id.startsWith('health_med_')))) {
+    if (!_supported(moduleType, id)) {
       // Future/legacy types need an explicit occurrence contract before dismiss.
       return null;
     }
@@ -35,12 +33,16 @@ abstract final class NotificationOccurrence {
           parts[1] != id) {
         return false;
       }
-      return parts[3] is int &&
-          ((parts[2] == 'habits' && id.startsWith('habit_')) ||
-              (parts[2] == 'studies' && id.startsWith('exam_')) ||
-              (parts[2] == 'health' && id.startsWith('health_med_')));
+      return parts[3] is int && _supported(parts[2], id);
     } on FormatException {
       return false;
     }
   }
+
+  static bool _supported(Object? module, String id) =>
+      (module == 'habits' && id.startsWith('habit_')) ||
+      (module == 'studies' &&
+          (id.startsWith('exam_') || id == 'study_review_daily')) ||
+      (module == 'health' && id.startsWith('health_med_')) ||
+      (module == 'tasks' && id.startsWith('task_due_'));
 }

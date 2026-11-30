@@ -90,6 +90,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final semantics = tester.ensureSemantics();
+    expect(
+      find.bySemanticsLabel('Desmarcar conclusão de Meditar'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Concluir Ler hoje'), findsOneWidget);
+    semantics.dispose();
     expect(find.text('Feito hoje'), findsOneWidget);
     expect(find.text('Pendente hoje'), findsOneWidget);
     expect(find.text('1 dia registrado'), findsOneWidget);

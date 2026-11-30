@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/life_panel.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 
 /// Local product information. There is no purchasing or entitlement action.
@@ -11,14 +12,21 @@ class LocalPremiumScreen extends StatelessWidget {
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: const [
-        ListTile(
-          title: Text('Plano atual: Free'),
-          subtitle: Text(
-            'A contratação e a restauração de compras estão indisponíveis nesta versão.',
+        LifePanel(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: LifeIcon(Icons.workspace_premium_outlined),
+            title: Text('Plano atual: Free'),
+            subtitle: Text(
+              'A contratação e a restauração de compras estão indisponíveis nesta versão.',
+            ),
           ),
         ),
+        SizedBox(height: 16),
         _PlanCard(title: 'Free', limits: PlanLimits.free),
+        SizedBox(height: 12),
         _PlanCard(title: 'Premium', limits: PlanLimits.premium),
+        SizedBox(height: 12),
         ListTile(
           title: Text('Nos dois planos'),
           subtitle: Text(
@@ -46,39 +54,50 @@ class _PlanCard extends StatelessWidget {
       limit.mode == QuotaMode.unlimited ? 'Sem limite' : '${limit.maximum}';
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          for (final row in [
-            ('Tarefas ativas', limits.tasks),
-            ('Hábitos', limits.habits),
-            ('Metas', limits.goals),
-            ('Disciplinas', limits.subjects),
-            ('Medicamentos', limits.medications),
-            ('Transações financeiras ativas', limits.transactions),
-            ('Listas de Mercado', limits.marketLists),
-            ('Itens por lista', limits.marketListItems),
-          ])
-            Text('${row.$1} · ${_quota(row.$2)}'),
-          const SizedBox(height: 10),
-          Text(
-            limits.marketInsights
-                ? 'Histórico completo de compras, gráficos mensais, comparativos e estatísticas do Mercado.'
-                : 'Histórico detalhado e gráficos mensais do Mercado reservados ao Premium.',
+  Widget build(BuildContext context) => LifePanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        for (final row in [
+          ('Tarefas ativas', limits.tasks),
+          ('Hábitos', limits.habits),
+          ('Metas', limits.goals),
+          ('Disciplinas', limits.subjects),
+          ('Medicamentos', limits.medications),
+          ('Transações financeiras ativas', limits.transactions),
+          ('Listas de Mercado', limits.marketLists),
+          ('Itens por lista', limits.marketListItems),
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(child: Text(row.$1)),
+                const SizedBox(width: 8),
+                Text(
+                  _quota(row.$2),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            limits.analyticsAdvanced
-                ? 'Análises avançadas previstas para o Premium. Ainda indisponíveis nesta versão.'
-                : 'Análises básicas.',
-          ),
-        ],
-      ),
+        const SizedBox(height: 10),
+        Text(
+          limits.marketInsights
+              ? 'Histórico completo de compras, gráficos mensais, comparativos e estatísticas do Mercado.'
+              : 'Histórico detalhado e gráficos mensais do Mercado reservados ao Premium.',
+        ),
+        const SizedBox(height: 8),
+        Text(
+          limits.analyticsAdvanced
+              ? 'Análises avançadas previstas para o Premium. Ainda indisponíveis nesta versão.'
+              : 'Análises básicas.',
+        ),
+      ],
     ),
   );
 }

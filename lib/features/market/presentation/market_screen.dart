@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/life_panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -24,7 +25,6 @@ final _marketList = StreamProvider.autoDispose.family<List<MarketItem>, int>((
   return ref.watch(_marketRepository).watchList(listId: listId);
 });
 
-const _marketBackground = Color(0xFF070B14);
 const _marketSurface = Color(0xFF121625);
 const _marketOutline = Color(0xFF2B2940);
 const _marketAccent = Color(0xFFB026FF);
@@ -366,15 +366,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
   @override
   Widget build(BuildContext context) {
     final premium = ref.watch(databaseProvider).localPlan.marketInsights;
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final balanceInPage = MediaQuery.sizeOf(context).height < 420 * scale;
     final views = TabBarView(
       controller: _tabs,
       children: [
-        if (_activeTab == 0)
-          _activeList(showBalance: balanceInPage)
-        else
-          const SizedBox.shrink(),
+        if (_activeTab == 0) _activeList() else const SizedBox.shrink(),
         if (_activeTab == 1)
           _activeHistory(premium)
         else
@@ -383,10 +378,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
       ],
     );
     return Scaffold(
-      backgroundColor: _marketBackground,
       appBar: AppBar(
         title: const Text('Mercado'),
-        backgroundColor: _marketBackground,
         bottom: TabBar(
           indicatorColor: _marketAccent,
           controller: _tabs,
@@ -403,18 +396,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
           ],
         ),
       ),
-      body: balanceInPage
-          ? views
-          : Column(
-              children: [
-                const MarketBalanceCard(),
-                Expanded(child: views),
-              ],
-            ),
+      body: views,
     );
   }
 
-  Widget _activeList({required bool showBalance}) => ref
+  Widget _activeList() => ref
       .watch(_marketLists)
       .when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -427,11 +413,20 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
               catalog.lists.where((entry) => entry.id == _listId).firstOrNull ??
               catalog.lists.firstOrNull;
           if (list == null) {
-            return Center(
-              child: FilledButton(
-                onPressed: _busy ? null : () => _editList(catalog),
-                child: const Text('Nova lista'),
-              ),
+            return ListView(
+              children: [
+                const _MarketOverview(
+                  total: 0,
+                  hasPrice: false,
+                  partial: false,
+                ),
+                Center(
+                  child: FilledButton(
+                    onPressed: _busy ? null : () => _editList(catalog),
+                    child: const Text('Nova lista'),
+                  ),
+                ),
+              ],
             );
           }
           return ref
@@ -442,8 +437,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                   'Não foi possível abrir a lista.',
                   () => ref.invalidate(_marketList(list.id)),
                 ),
-                data: (items) =>
-                    _list(catalog, list, items, showBalance: showBalance),
+                data: (items) => _list(catalog, list, items),
               );
         },
       );
@@ -575,12 +569,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     );
   }
 
-  Widget _list(
-    MarketCatalog catalog,
-    MarketList list,
-    List<MarketItem> items, {
-    required bool showBalance,
-  }) {
+  Widget _list(MarketCatalog catalog, MarketList list, List<MarketItem> items) {
     final usable = catalog.usableIds.contains(list.id);
     final listLimit = catalog.limits.marketLists.maximum!;
     final itemLimit = catalog.limits.marketListItems.maximum!;
@@ -596,7 +585,15 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     return CustomScrollView(
       key: PageStorageKey(('market-list', list.id)),
       slivers: [
-        if (showBalance) const SliverToBoxAdapter(child: MarketBalanceCard()),
+        SliverToBoxAdapter(
+          child: _MarketOverview(
+            total: total,
+            hasPrice:
+                items.isEmpty ||
+                items.any((item) => item.unitPriceCents != null),
+            partial: missing,
+          ),
+        ),
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -688,9 +685,6 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                 ),
                 if (!usable)
                   const Text('Lista preservada em modo somente leitura.'),
-                Text(
-                  '${missing ? 'Subtotal dos itens com preço' : 'Total da lista'} ${_formatCents(total)}',
-                ),
                 const SizedBox(height: 4),
                 Text('$checked de ${items.length} itens marcados'),
                 if (checkedTotal != null)
@@ -906,6 +900,67 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
   );
 }
 
+class _MarketOverview extends StatelessWidget {
+  const _MarketOverview({
+    required this.total,
+    required this.hasPrice,
+    required this.partial,
+  });
+  final int total;
+  final bool hasPrice;
+  final bool partial;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: LayoutBuilder(
+      builder: (context, limits) {
+        final colors = Theme.of(context).colorScheme;
+        final title = Theme.of(context).textTheme.titleLarge;
+        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final totalCard = LifePanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const LifeIcon(Icons.receipt_long_outlined),
+              const SizedBox(height: 10),
+              const Text('Total da lista'),
+              const SizedBox(height: 3),
+              Text(
+                hasPrice ? _formatCents(total) : 'Sem preços',
+                key: const ValueKey('market-list-estimate'),
+                style: title?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: colors.primary,
+                ),
+              ),
+              if (hasPrice)
+                Text(partial ? 'Estimativa dos itens com preço' : 'Estimativa'),
+            ],
+          ),
+        );
+        return limits.maxWidth >= 320 * scale
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Expanded(child: MarketBalanceCard()),
+                  const SizedBox(width: 10),
+                  Expanded(child: totalCard),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const MarketBalanceCard(),
+                  const SizedBox(height: 10),
+                  totalCard,
+                ],
+              );
+      },
+    ),
+  );
+}
+
 class MarketBalanceCard extends ConsumerWidget {
   const MarketBalanceCard({super.key});
 
@@ -923,19 +978,13 @@ class MarketBalanceCard extends ConsumerWidget {
       ],
     );
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: _marketSurface,
-        border: Border.all(color: _marketOutline),
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return LifePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          const LifeIcon(Icons.account_balance_wallet_outlined),
+          const SizedBox(height: 10),
           const Text('Saldo disponível'),
           const SizedBox(height: 3),
           ledger.when(
@@ -958,7 +1007,7 @@ class MarketBalanceCard extends ConsumerWidget {
                     key: const ValueKey('market-finance-balance'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFFE5CEF9),
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                   if (value.transactions.isEmpty)

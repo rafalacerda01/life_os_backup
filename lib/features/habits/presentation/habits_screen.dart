@@ -561,31 +561,38 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                     ),
                                               borderRadius:
                                                   BorderRadius.circular(13),
-                                              child: InkWell(
-                                                key: ValueKey(
-                                                  'habit-today-${habit.id}',
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(13),
-                                                onTap: () async {
-                                                  await ref.read(
-                                                    manualHabitTodayToggleProvider,
-                                                  )(
-                                                    habit.id,
-                                                    habit.completedDates,
-                                                    isDoneToday,
-                                                  );
-                                                  _schedulePendingHabitSync();
-                                                },
-                                                child: SizedBox(
-                                                  width: 38,
-                                                  height: 38,
-                                                  child: Icon(
-                                                    isDoneToday
-                                                        ? Icons.check_rounded
-                                                        : Icons.add_rounded,
-                                                    color: _primaryColor,
-                                                    size: 20,
+                                              child: Semantics(
+                                                button: true,
+                                                toggled: isDoneToday,
+                                                label: isDoneToday
+                                                    ? 'Desmarcar conclusão de ${habit.title}'
+                                                    : 'Concluir ${habit.title} hoje',
+                                                child: InkWell(
+                                                  key: ValueKey(
+                                                    'habit-today-${habit.id}',
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(13),
+                                                  onTap: () async {
+                                                    await ref.read(
+                                                      manualHabitTodayToggleProvider,
+                                                    )(
+                                                      habit.id,
+                                                      habit.completedDates,
+                                                      isDoneToday,
+                                                    );
+                                                    _schedulePendingHabitSync();
+                                                  },
+                                                  child: SizedBox(
+                                                    width: 38,
+                                                    height: 38,
+                                                    child: Icon(
+                                                      isDoneToday
+                                                          ? Icons.check_rounded
+                                                          : Icons.add_rounded,
+                                                      color: _primaryColor,
+                                                      size: 20,
+                                                    ),
                                                   ),
                                                 ),
                                               ),

@@ -13,14 +13,16 @@ class LocalNotificationInbox implements NotificationDerivationStore {
 
   final AppDatabase _db;
 
-  Future<void> reconcile({DateTime? today}) => _db.transaction(
-    () => const NotificationModuleReconciler(propagateErrors: true).sync(
-      repository: this,
-      db: _db,
-      preferences: const NotificationPreferences.enabled(),
-      today: today,
-    ),
-  );
+  Future<void> reconcile({DateTime? today, bool includeCommitments = false}) =>
+      _db.transaction(
+        () => const NotificationModuleReconciler(propagateErrors: true).sync(
+          repository: this,
+          db: _db,
+          preferences: const NotificationPreferences.enabled(),
+          today: today,
+          includeLocalCommitments: includeCommitments,
+        ),
+      );
 
   Stream<List<NotificationModel>> watch() => _db.notificationDao
       .watchAllNotifications()

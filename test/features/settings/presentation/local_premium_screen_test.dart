@@ -17,9 +17,13 @@ void main() {
     final list = find.byType(ListView);
     await tester.drag(list, const Offset(0, -450));
     await tester.pumpAndSettle();
-    expect(find.text('Listas de Mercado · 50'), findsOneWidget);
-    expect(find.text('Itens por lista · 50'), findsWidgets);
-    expect(find.text('Tarefas ativas · Sem limite'), findsOneWidget);
+    Finder quota(String label, String amount) => find.descendant(
+      of: find.ancestor(of: find.text(label), matching: find.byType(Row)),
+      matching: find.text(amount),
+    );
+    expect(quota('Listas de Mercado', '50'), findsOneWidget);
+    expect(quota('Itens por lista', '50'), findsWidgets);
+    expect(quota('Tarefas ativas', 'Sem limite'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Assinar'), findsNothing);
     expect(find.textContaining('R\$'), findsNothing);
   });

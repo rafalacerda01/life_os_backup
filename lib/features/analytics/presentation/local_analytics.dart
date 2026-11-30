@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/life_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:life_os/core/database/app_database.dart';
@@ -95,46 +96,109 @@ class LocalAnalyticsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Análises')),
       body: summary.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
-          child: FilledButton(
-            onPressed: () {
-              ref.invalidate(tasksStreamProvider);
-              ref.invalidate(habitsStreamProvider);
-              ref.invalidate(financeStreamProvider);
-              ref.invalidate(healthStreamProvider);
-              ref.invalidate(localWaterGoalProvider);
-            },
-            child: const Text('Recarregar análises'),
-          ),
+        error: (_, _) => LifeStatus(
+          icon: Icons.insights_outlined,
+          message: 'Não foi possível carregar suas análises locais.',
+          onRetry: () {
+            ref.invalidate(tasksStreamProvider);
+            ref.invalidate(habitsStreamProvider);
+            ref.invalidate(financeStreamProvider);
+            ref.invalidate(healthStreamProvider);
+            ref.invalidate(localWaterGoalProvider);
+          },
         ),
         data: (data) => ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            ListTile(
-              leading: const Icon(Icons.checklist),
-              title: const Text('Tarefas concluídas'),
-              subtitle: Text('${data.completedTasks} de ${data.tasks}'),
+            const LifeSectionTitle('Seu dia e sua semana'),
+            const SizedBox(height: 10),
+            _Metric(
+              icon: Icons.checklist_rounded,
+              label: 'Tarefas concluídas',
+              value: '${data.completedTasks} de ${data.tasks}',
+              progress: _ratio(data.completedTasks, data.tasks),
             ),
-            ListTile(
-              leading: const Icon(Icons.repeat),
-              title: const Text('Hábitos nos últimos sete dias'),
-              subtitle: Text(
-                '${data.habitDays} de ${data.possibleHabitDays} registros possíveis',
-              ),
+            _Metric(
+              icon: Icons.repeat_rounded,
+              label: 'Hábitos nos últimos sete dias',
+              value:
+                  '${data.habitDays} de ${data.possibleHabitDays} registros possíveis',
+              progress: _ratio(data.habitDays, data.possibleHabitDays),
             ),
-            ListTile(
-              leading: const Icon(Icons.water_drop_outlined),
-              title: const Text('Hidratação de hoje'),
-              subtitle: Text('${data.waterMl} ml de ${data.waterGoalMl} ml'),
+            _Metric(
+              icon: Icons.water_drop_outlined,
+              label: 'Hidratação de hoje',
+              value: '${data.waterMl} ml de ${data.waterGoalMl} ml',
+              progress: _ratio(data.waterMl, data.waterGoalMl),
             ),
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet_outlined),
-              title: const Text('Saldo dos lançamentos'),
-              subtitle: Text(currency.format(data.finance.balance)),
+            const SizedBox(height: 6),
+            const LifeSectionTitle('Finanças'),
+            const SizedBox(height: 10),
+            _Metric(
+              icon: Icons.account_balance_wallet_outlined,
+              label: 'Saldo dos lançamentos',
+              value: currency.format(data.finance.balance),
             ),
           ],
         ),
       ),
     );
   }
+
+  static double? _ratio(int value, int total) =>
+      total > 0 ? (value / total).clamp(0.0, 1.0) : null;
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.progress,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: LifePanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              LifeIcon(icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (progress case final fraction?) ...[
+            const SizedBox(height: 10),
+            ExcludeSemantics(
+              child: LinearProgressIndicator(
+                value: fraction,
+                minHeight: 5,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
 }

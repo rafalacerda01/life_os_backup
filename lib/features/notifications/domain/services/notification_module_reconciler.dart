@@ -22,6 +22,7 @@ class NotificationModuleReconciler {
     required AppDatabase db,
     required NotificationPreferences preferences,
     DateTime? today,
+    bool includeLocalCommitments = false,
     bool Function()? isCancelled,
   }) => db.localMutations.run(
     () => _syncAdmitted(
@@ -29,6 +30,7 @@ class NotificationModuleReconciler {
       db: db,
       preferences: preferences,
       today: today,
+      includeLocalCommitments: includeLocalCommitments,
       isCancelled: isCancelled,
     ),
     waitForReopen: false,
@@ -39,6 +41,7 @@ class NotificationModuleReconciler {
     required AppDatabase db,
     required NotificationPreferences preferences,
     DateTime? today,
+    required bool includeLocalCommitments,
     bool Function()? isCancelled,
   }) async {
     final now = DateTime.now();
@@ -72,6 +75,76 @@ class NotificationModuleReconciler {
       enabled: preferences.allNotifications && preferences.habitReminders,
       isCancelled: isCancelled,
     );
+    if (includeLocalCommitments && !_isCancelled(isCancelled)) {
+      await _syncLocalCommitments(repository, db, baseDay, now);
+    }
+  }
+
+  Future<void> _syncLocalCommitments(
+    NotificationDerivationStore repository,
+    AppDatabase db,
+    DateTime day,
+    DateTime now,
+  ) async {
+    if (!db.isLocalOnly) throw StateError('LOCAL_PROFILE_DATABASE_REQUIRED');
+    final taskIds = <String>{};
+    for (final task in await db.select(db.taskTable).get()) {
+      final due = task.date.toLocal();
+      final dueDay = _startOfDay(due);
+      if (dueDay.isAfter(day) || (task.isCompleted && dueDay != day)) continue;
+      final id = 'task_due_${task.id}';
+      taskIds.add(id);
+      await repository.saveLocalNotification(
+        NotificationModel(
+          id: id,
+          title: task.title,
+          description: task.isCompleted
+              ? 'Tarefa concluída.'
+              : 'Tarefa da sua rotina.',
+          priority: task.isCompleted ? 'completed' : 'today',
+          moduleType: 'tasks',
+          route: '/tasks',
+          isRead: task.isCompleted,
+          isCompleted: task.isCompleted,
+          dueDate: due,
+          createdAt: now,
+        ),
+      );
+    }
+    await _deleteOrphans(
+      repository: repository,
+      prefix: 'task_due_',
+      validIds: taskIds,
+      isCancelled: null,
+    );
+
+    final cards = await db.select(db.flashcards).get();
+    const reviewId = 'study_review_daily';
+    if (cards.isEmpty) {
+      await repository.deleteDerivedNotification(reviewId);
+    } else {
+      final reviewDay = day.millisecondsSinceEpoch;
+      final pending = cards.where((card) {
+        final reviewed = card.lastReviewed;
+        return reviewed == null || reviewed < reviewDay;
+      }).length;
+      await repository.saveLocalNotification(
+        NotificationModel(
+          id: reviewId,
+          title: 'Revisões de Estudos',
+          description: pending == 0
+              ? 'Revisões em dia.'
+              : '$pending ${pending == 1 ? 'revisão pendente' : 'revisões pendentes'}.',
+          priority: pending == 0 ? 'completed' : 'today',
+          moduleType: 'studies',
+          route: '/study',
+          isRead: pending == 0,
+          isCompleted: pending == 0,
+          dueDate: day,
+          createdAt: now,
+        ),
+      );
+    }
   }
 
   Future<void> _syncExams({
@@ -318,8 +391,8 @@ class NotificationModuleReconciler {
   bool _isCancelled(bool Function()? callback) => callback?.call() == true;
 
   int _calendarDaysBetween(DateTime from, DateTime to) {
-    final a = _startOfDay(from);
-    final b = _startOfDay(to);
+    final a = DateTime.utc(from.year, from.month, from.day);
+    final b = DateTime.utc(to.year, to.month, to.day);
 
     return b.difference(a).inDays;
   }

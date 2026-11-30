@@ -38,6 +38,13 @@ final class CycleAccess {
   }
 }
 
+typedef CycleActivationOptions = ({
+  String? lastStart,
+  int? usualCycleDays,
+  int? usualPeriodDays,
+  bool contraceptiveTracking,
+});
+
 final class CycleRepository {
   CycleRepository(
     this._db, {
@@ -154,7 +161,10 @@ final class CycleRepository {
     return config;
   }
 
-  Future<void> activate(CycleAccess access) => _write(access, () async {
+  Future<void> activate(
+    CycleAccess access, {
+    CycleActivationOptions? setup,
+  }) => _write(access, () async {
     final current = await _configuration();
     final table = _db.cycleConfigurations;
     if (current != null) {
@@ -182,21 +192,55 @@ final class CycleRepository {
         : null;
     final hasLegacyStart =
         day != null && _validDay(day) && day.compareTo(_today) <= 0;
+    final requestedStart = setup?.lastStart;
+    if (requestedStart != null &&
+        (!_validDay(requestedStart) || requestedStart.compareTo(_today) > 0)) {
+      throw ArgumentError('Informe uma data de início válida até hoje.');
+    }
+    if (hasLegacyStart && requestedStart != null && requestedStart != day) {
+      throw ArgumentError(
+        'Há um início registrado no histórico. Deixe a data em branco para preservá-lo e revise o registro no calendário.',
+      );
+    }
+    final usualCycle =
+        setup?.usualCycleDays ??
+        (compatible
+            ? oldCycle
+            : setup == null
+            ? 28
+            : 0);
+    final usualPeriod =
+        setup?.usualPeriodDays ??
+        (compatible
+            ? oldPeriod
+            : setup == null
+            ? 5
+            : 0);
+    if ((setup?.usualCycleDays != null &&
+            (usualCycle < 21 || usualCycle > 45)) ||
+        (setup?.usualPeriodDays != null &&
+            (usualPeriod < 1 || usualPeriod > 10))) {
+      throw ArgumentError(
+        'Informe durações válidas ou deixe o campo em branco.',
+      );
+    }
+    final startDay = requestedStart ?? (hasLegacyStart ? day : null);
     await _db
         .into(table)
         .insert(
           CycleConfigurationsCompanion.insert(
             id: const Value(_configurationId),
             enabled: true,
-            usualCycleDays: compatible ? oldCycle : 28,
-            usualPeriodDays: compatible ? oldPeriod : 5,
+            usualCycleDays: usualCycle,
+            usualPeriodDays: usualPeriod,
+            contraceptive: Value(setup?.contraceptiveTracking ?? false),
           ),
         );
-    if (hasLegacyStart) {
-      // The former model contains only an onset. Do not fabricate a confirmed end.
+    if (startDay != null) {
+      // The onboarding and legacy model provide an onset, without a confirmed end.
       await _db
           .into(_db.cyclePeriods)
-          .insert(CyclePeriodsCompanion.insert(startDay: day));
+          .insert(CyclePeriodsCompanion.insert(startDay: startDay));
     }
     if (old != null) {
       final tracked = await (_db.select(

@@ -9,6 +9,8 @@ import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/features/notifications/data/repositories/local_notification_inbox.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+import 'package:life_os/features/notifications/domain/models/notification_model.dart';
+
 void main() {
   final identity = LocalDatabaseIdentity(
     'local-v1-123e4567-e89b-42d3-a456-426614174000',
@@ -157,6 +159,113 @@ void main() {
         (await reopened.select(reopened.syncQueueTable).get()).single,
         originalQueueRow,
       );
+    },
+  );
+  test(
+    'local commitments follow edits, source completion and day changes',
+    () async {
+      final db = AppDatabase.forUser(
+        identity: identity,
+        executor: NativeDatabase.memory(),
+        syncPolicy: DatabaseSyncPolicy.localOnly,
+      );
+      addTearDown(db.close);
+      final inbox = LocalNotificationInbox(db);
+      final today = DateTime(2026, 11, 30);
+      final tomorrow = DateTime(2026, 12, 1);
+      await db
+          .into(db.subjects)
+          .insert(
+            SubjectsCompanion.insert(
+              id: 'subject',
+              title: 'Disciplina',
+              cardsToReview: 0,
+              streakDays: 0,
+              progress: 0,
+              hasExam: true,
+              examDate: Value(
+                today.add(const Duration(hours: 8)).millisecondsSinceEpoch,
+              ),
+            ),
+          );
+      await db
+          .into(db.flashcards)
+          .insert(
+            FlashcardsCompanion.insert(
+              id: 'review',
+              subjectId: 'subject',
+              question: 'Q',
+              answer: 'A',
+            ),
+          );
+      await db
+          .into(db.taskTable)
+          .insert(
+            TaskTableCompanion.insert(
+              id: 'task',
+              title: 'Tarefa',
+              priority: 'medium',
+              date: today,
+            ),
+          );
+
+      Future<Map<String, NotificationModel>> cards(DateTime day) async {
+        await inbox.reconcile(today: day, includeCommitments: true);
+        return {
+          for (final card in await inbox.getLocalNotifications()) card.id: card,
+        };
+      }
+
+      final initial = await cards(today);
+      expect(
+        initial.keys,
+        unorderedEquals([
+          'exam_subject',
+          'task_due_task',
+          'study_review_daily',
+        ]),
+      );
+      expect(initial['exam_subject']!.description, contains('prova é hoje'));
+      expect(initial['study_review_daily']!.description, '1 revisão pendente.');
+      await inbox.markAsRead(initial['task_due_task']!);
+      final read = (await cards(today))['task_due_task']!;
+      expect(read.isRead, isTrue);
+      expect(read.isCompleted, isFalse);
+
+      await db
+          .update(db.taskTable)
+          .write(const TaskTableCompanion(isCompleted: Value(true)));
+      await db
+          .update(db.flashcards)
+          .write(
+            FlashcardsCompanion(
+              lastReviewed: Value(today.millisecondsSinceEpoch),
+            ),
+          );
+      final completed = await cards(today);
+      expect(completed['task_due_task']!.isCompleted, isTrue);
+      expect(completed['study_review_daily']!.isCompleted, isTrue);
+      await db
+          .update(db.taskTable)
+          .write(const TaskTableCompanion(isCompleted: Value(false)));
+      expect((await cards(today))['task_due_task']!.isCompleted, isFalse);
+
+      await inbox.dismiss(initial['exam_subject']!);
+      expect((await cards(today)).containsKey('exam_subject'), isFalse);
+      await db
+          .update(db.subjects)
+          .write(
+            SubjectsCompanion(examDate: Value(tomorrow.millisecondsSinceEpoch)),
+          );
+      expect(
+        (await cards(today))['exam_subject']!.description,
+        contains('prova é amanhã'),
+      );
+      final nextDay = await cards(tomorrow);
+      expect(nextDay['exam_subject']!.description, contains('prova é hoje'));
+      expect(nextDay['study_review_daily']!.isCompleted, isFalse);
+      await db.delete(db.subjects).go();
+      expect((await cards(tomorrow)).containsKey('exam_subject'), isFalse);
     },
   );
 }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:life_os/features/settings/data/local_profile_settings.dart';
-import 'package:life_os/features/premium/presentation/local_premium_screen.dart';
+import 'package:life_os/core/theme/life_panel.dart';
 
 class LocalProfileScreen extends ConsumerStatefulWidget {
   const LocalProfileScreen({super.key});
@@ -18,8 +18,9 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      if (!await action() && mounted) {
-        _notify('O bloqueio do Android não foi confirmado.');
+      final saved = await action();
+      if (mounted) {
+        _notify(saved ? 'Alteração salva.' : 'A alteração não foi confirmada.');
       }
     } catch (_) {
       if (mounted) _notify('Não foi possível salvar a alteração.');
@@ -49,69 +50,117 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
         .watch(localProfileSettingsProvider)
         .when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: TextButton(
-              onPressed: () => ref.invalidate(localProfileSettingsProvider),
-              child: const Text('Tentar novamente'),
-            ),
+          error: (_, _) => LifeStatus(
+            icon: Icons.manage_accounts_outlined,
+            message: 'Não foi possível abrir seu perfil.',
+            onRetry: () => ref.invalidate(localProfileSettingsProvider),
           ),
           data: (settings) => ListView(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              ListTile(
-                leading: const Icon(Icons.person_outline_rounded),
-                title: const Text('Nome de exibição'),
-                subtitle: Text(
-                  settings.displayName.isEmpty
-                      ? 'Perfil local'
-                      : settings.displayName,
-                ),
-                enabled: !_saving,
-                onTap: () => _editName(settings.displayName),
-              ),
-              SwitchListTile(
-                secondary: const Icon(Icons.lock_outline_rounded),
-                title: const Text('Bloqueio do dispositivo'),
-                subtitle: const Text(
-                  'Use a biometria ou o PIN do Android para abrir o Life OS.',
-                ),
-                value: settings.requireDeviceUnlock,
-                onChanged: _saving
-                    ? null
-                    : (enabled) => _update(
-                        () => ref
-                            .read(localProfileSettingsProvider.notifier)
-                            .setDeviceLock(enabled),
+              LifePanel(
+                child: Row(
+                  children: [
+                    const LifeIcon(Icons.person_outline_rounded),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            settings.displayName.isEmpty
+                                ? 'Perfil local'
+                                : settings.displayName,
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const Text('Plano atual: Free'),
+                        ],
                       ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.workspace_premium_outlined),
-                title: const Text('Planos Free e Premium'),
-                subtitle: const Text('Plano atual: Free'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const LocalPremiumScreen(),
-                  ),
+                    ),
+                  ],
                 ),
               ),
-              ListTile(
-                leading: const Icon(Icons.privacy_tip_outlined),
-                title: const Text('Privacidade e dados locais'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const _LocalDataInfo(),
-                  ),
+              const SizedBox(height: 20),
+              const LifeSectionTitle('Perfil e navegação'),
+              const SizedBox(height: 8),
+              LifePanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.edit_outlined),
+                      title: const Text('Nome de exibição'),
+                      enabled: !_saving,
+                      onTap: () => _editName(settings.displayName),
+                    ),
+                    const Divider(),
+                    _destination(
+                      'Aparência e navegação',
+                      Icons.view_sidebar_outlined,
+                      '/profile/navigation',
+                    ),
+                    const Divider(),
+                    _destination(
+                      'Planos Free e Premium',
+                      Icons.workspace_premium_outlined,
+                      '/premium',
+                    ),
+                  ],
                 ),
               ),
-              ListTile(
-                leading: const Icon(Icons.notifications_outlined),
-                title: const Text('Lembrete de tarefas'),
-                onTap: () =>
-                    Navigator.of(context).pushNamed('/profile/task-reminder'),
+              const SizedBox(height: 20),
+              const LifeSectionTitle('Segurança e privacidade'),
+              const SizedBox(height: 8),
+              LifePanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(Icons.lock_outline_rounded),
+                      title: const Text('Bloqueio do dispositivo'),
+                      subtitle: const Text(
+                        'Use a biometria ou o PIN do Android para abrir o Life OS.',
+                      ),
+                      value: settings.requireDeviceUnlock,
+                      onChanged: _saving
+                          ? null
+                          : (enabled) => _update(
+                              () => ref
+                                  .read(localProfileSettingsProvider.notifier)
+                                  .setDeviceLock(enabled),
+                            ),
+                    ),
+                    const Divider(),
+                    _destination(
+                      'Privacidade e dados locais',
+                      Icons.shield_outlined,
+                      '/profile/privacy',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const LifeSectionTitle('Lembretes'),
+              const SizedBox(height: 8),
+              LifePanel(
+                padding: EdgeInsets.zero,
+                child: _destination(
+                  'Lembrete de tarefas',
+                  Icons.notifications_outlined,
+                  '/profile/task-reminder',
+                ),
               ),
             ],
           ),
         ),
+  );
+
+  Widget _destination(String title, IconData icon, String route) => ListTile(
+    leading: Icon(icon),
+    title: Text(title),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    enabled: !_saving,
+    onTap: () => Navigator.of(context).pushNamed(route),
   );
 }
 
@@ -385,8 +434,8 @@ class _LocalWelcomeState extends ConsumerState<_LocalWelcome> {
   );
 }
 
-class _LocalDataInfo extends StatelessWidget {
-  const _LocalDataInfo();
+class LocalPrivacyScreen extends StatelessWidget {
+  const LocalPrivacyScreen({super.key});
 
   Future<void> _openAndroidSettings(BuildContext context) async {
     final confirmed = await showDialog<bool>(

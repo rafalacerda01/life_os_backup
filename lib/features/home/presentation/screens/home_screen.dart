@@ -3,6 +3,7 @@ import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/features/notifications/presentation/local_inbox_provider.dart';
 import 'package:life_os/features/settings/data/local_profile_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -83,7 +84,14 @@ DateTime nextHomeTimeBoundary(DateTime now) {
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key, this.now, this.scheduleBoundary});
+  const HomeScreen({
+    super.key,
+    this.now,
+    this.scheduleBoundary,
+    this.onOpenMenu,
+  });
+
+  final VoidCallback? onOpenMenu;
 
   final DateTime Function()? now;
   final Timer Function(Duration, void Function())? scheduleBoundary;
@@ -237,6 +245,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             userName: userName,
             formattedDate: formattedDate,
             isPremium: isPremium,
+            onOpenMenu: widget.onOpenMenu,
           );
 
     return Container(
@@ -253,6 +262,7 @@ class _HomeReadyContent extends StatelessWidget {
   final String userName;
   final String formattedDate;
   final bool isPremium;
+  final VoidCallback? onOpenMenu;
 
   const _HomeReadyContent({
     required this.homeState,
@@ -261,6 +271,7 @@ class _HomeReadyContent extends StatelessWidget {
     required this.userName,
     required this.formattedDate,
     required this.isPremium,
+    required this.onOpenMenu,
   });
 
   @override
@@ -290,6 +301,7 @@ class _HomeReadyContent extends StatelessWidget {
               userName: userName,
               formattedDate: formattedDate,
               isPremium: isPremium,
+              onOpenMenu: onOpenMenu,
             ),
             const SizedBox(height: 22),
             _MainScoreCard(dashboard: dashboard),
@@ -298,27 +310,14 @@ class _HomeReadyContent extends StatelessWidget {
             const SizedBox(height: 18),
             _PlanDayButton(onTap: () => _showDayPlanner(context, homeState)),
             if (offline) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _openHomeRoute(context, '/market'),
-                    icon: const Icon(Icons.shopping_cart_outlined),
-                    label: const Text('Mercado'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _openHomeRoute(context, '/notifications'),
-                    icon: const Icon(Icons.notifications_none_rounded),
-                    label: const Text('Notificações'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _openHomeRoute(context, '/profile'),
-                    icon: const Icon(Icons.person_outline_rounded),
-                    label: const Text('Perfil e ajustes'),
-                  ),
-                ],
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openHomeRoute(context, '/modules'),
+                  icon: const Icon(Icons.grid_view_rounded),
+                  label: const Text('Explorar módulos'),
+                ),
               ),
             ],
             const SizedBox(height: 26),
@@ -329,13 +328,7 @@ class _HomeReadyContent extends StatelessWidget {
             const SizedBox(height: 12),
             _QuickSummaryGrid(homeState: homeState),
             const SizedBox(height: 26),
-            if (offline)
-              OutlinedButton.icon(
-                onPressed: () => _openHomeRoute(context, '/analytics'),
-                icon: const Icon(Icons.analytics_outlined),
-                label: const Text('Ver análises'),
-              )
-            else ...[
+            if (!offline) ...[
               const _HomeSectionHeader(
                 eyebrow: 'LIFE OS INSIGHT',
                 title: 'Sugestão para você',
@@ -355,12 +348,14 @@ class _HomeHeader extends ConsumerWidget {
   final String userName;
   final String formattedDate;
   final bool isPremium;
+  final VoidCallback? onOpenMenu;
 
   const _HomeHeader({
     required this.greeting,
     required this.userName,
     required this.formattedDate,
     required this.isPremium,
+    required this.onOpenMenu,
   });
 
   @override
@@ -368,11 +363,17 @@ class _HomeHeader extends ConsumerWidget {
     final offline =
         ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
     final unreadCount = offline
-        ? 0
+        ? ref.watch(localUnreadNotificationsProvider)
         : ref.watch(unreadNotificationsCountProvider);
 
     return Row(
       children: [
+        if (onOpenMenu != null)
+          IconButton(
+            tooltip: 'Abrir menu',
+            icon: const Icon(Icons.menu_rounded),
+            onPressed: onOpenMenu,
+          ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -392,6 +393,7 @@ class _HomeHeader extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       '$greeting, $userName',
+                      maxLines: onOpenMenu == null ? 1 : 3,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textMain,
@@ -431,8 +433,8 @@ class _HomeHeader extends ConsumerWidget {
             ],
           ),
         ),
-        if (!offline) ...[
-          const SizedBox(width: 12),
+        ...[
+          const SizedBox(width: 8),
           Material(
             color: AppColors.cardBackground,
             shape: CircleBorder(
@@ -440,10 +442,10 @@ class _HomeHeader extends ConsumerWidget {
             ),
             child: IconButton(
               tooltip: 'Notificações',
-              onPressed: () => context.push('/notifications'),
+              onPressed: () => _openHomeRoute(context, '/notifications'),
               icon: Badge(
                 isLabelVisible: unreadCount > 0,
-                label: Text('$unreadCount'),
+                label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
                 backgroundColor: AppColors.primary,
                 child: const Icon(
                   Icons.notifications_none_rounded,

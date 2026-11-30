@@ -15,7 +15,12 @@ import 'package:life_os/core/database/local_installation_storage_inspector.dart'
 import 'package:path_provider/path_provider.dart';
 import 'package:life_os/core/db/user_db_key_manager.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
+import 'package:life_os/core/theme/local_app_theme.dart';
 import 'package:life_os/features/home/presentation/screens/home_screen.dart';
+import 'package:life_os/features/home/presentation/screens/local_module.dart';
+import 'package:life_os/features/home/presentation/screens/local_navigation_screen.dart';
+import 'package:life_os/features/premium/presentation/local_premium_screen.dart';
+import 'package:life_os/features/settings/presentation/local_navigation_settings_screen.dart';
 import 'package:life_os/features/analytics/presentation/analytics_screen.dart';
 import 'package:life_os/features/market/presentation/market_screen.dart';
 import 'package:life_os/features/settings/presentation/local_profile_screen.dart';
@@ -105,11 +110,22 @@ Future<void> _start() async {
   }
 }
 
-ThemeData _theme() => ThemeData(
-  brightness: Brightness.dark,
-  scaffoldBackgroundColor: const Color(0xFF070B14),
-  useMaterial3: true,
-);
+Widget _modulePage(BuildContext context, LocalModule module) =>
+    switch (module) {
+      LocalModule.home => const HomeScreen(),
+      LocalModule.tasks => TasksScreen(
+        onOpenFocus: () =>
+            Navigator.of(context).pushNamed(LocalModule.focus.route),
+      ),
+      LocalModule.habits => const HabitsScreen(),
+      LocalModule.goals => const GoalsScreen(),
+      LocalModule.study => const StudyScreen(),
+      LocalModule.focus => const FocusScreen(),
+      LocalModule.finance => const FinanceScreen(),
+      LocalModule.market => const MarketScreen(),
+      LocalModule.health => const HealthScreen(),
+      LocalModule.checkin => const CheckInScreen(),
+    };
 
 class LocalFirstDevelopmentApp extends StatefulWidget {
   const LocalFirstDevelopmentApp({
@@ -129,7 +145,6 @@ class LocalFirstDevelopmentApp extends StatefulWidget {
 }
 
 class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
-  late int _selectedModule = widget.startOnDashboard ? 7 : 0;
   late final _reminderDatabase = widget.session.requirePrepared();
   late final _taskReminder = LocalTaskReminder(
     identity: _reminderDatabase.identity!,
@@ -157,25 +172,23 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
     ],
     child: MaterialApp(
       routes: {
-        '/focus': (context) => const FocusScreen(),
+        for (final module in LocalModule.valuesForShortcuts)
+          module.route: (context) => _modulePage(context, module),
+        '/modules': (context) => const LocalModuleCatalog(),
         '/health/cycle': (context) => const LocalCycleScreen(),
-        '/tasks': (context) => TasksScreen(
-          onOpenFocus: () => Navigator.of(context).pushNamed('/focus'),
-        ),
-        '/habits': (context) => const HabitsScreen(),
-        '/finance': (context) => const FinanceScreen(),
-        '/study': (context) => const StudyScreen(),
-        '/health': (context) => const HealthScreen(),
         '/analytics': (context) => const AnalyticsScreen(),
-        '/market': (context) => const MarketScreen(),
         '/profile': (context) => const LocalProfileScreen(),
+        '/profile/privacy': (context) => const LocalPrivacyScreen(),
+        '/profile/navigation': (context) =>
+            const LocalNavigationSettingsScreen(),
+        '/premium': (context) => const LocalPremiumScreen(),
         '/notifications': (context) => const LocalNotificationCenterScreen(),
         '/profile/task-reminder': (context) => const LocalTaskReminderScreen(),
       },
       title: 'Life OS Local',
       builder: (context, child) => LocalProfileAppLock(child: child!),
       debugShowCheckedModeBanner: false,
-      theme: _theme(),
+      theme: localAppTheme(),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: const [
@@ -183,60 +196,9 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: Scaffold(
-        body: switch (_selectedModule) {
-          0 => Builder(
-            builder: (context) => TasksScreen(
-              onOpenFocus: () => Navigator.of(context).pushNamed('/focus'),
-            ),
-          ),
-          1 => const FinanceScreen(),
-          2 => const HabitsScreen(),
-          3 => const GoalsScreen(),
-          4 => const CheckInScreen(),
-          5 => const StudyScreen(),
-          6 => const HealthScreen(),
-          _ => const HomeScreen(),
-        },
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedModule,
-          onDestinationSelected: (index) =>
-              setState(() => _selectedModule = index),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.checklist_rounded),
-              label: 'Tarefas',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              label: 'Finanças',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.repeat_rounded),
-              label: 'Hábitos',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.flag_outlined),
-              label: 'Metas',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.tune_rounded),
-              label: 'Check-in',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.school_outlined),
-              label: 'Estudos',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.favorite_border),
-              label: 'Saúde',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              label: 'Início',
-            ),
-          ],
-        ),
+      home: LocalNavigationShell(
+        page: _modulePage,
+        startOnDashboard: widget.startOnDashboard,
       ),
     ),
   );
@@ -253,7 +215,7 @@ class _LocalMessageApp extends StatelessWidget {
   final bool loading;
   @override
   Widget build(BuildContext context) => MaterialApp(
-    theme: _theme(),
+    theme: localAppTheme(),
     home: Scaffold(
       body: Center(
         child: loading
