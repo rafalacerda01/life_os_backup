@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:life_os/core/theme/life_panel.dart';
 import 'package:life_os/features/health/data/repositories/cycle_repository.dart';
 import 'package:life_os/features/health/domain/cycle_forecast.dart';
+import 'package:life_os/features/health/presentation/cycle/cycle_date_picker.dart';
 
 class CycleSetupScreen extends StatefulWidget {
   const CycleSetupScreen({
@@ -24,28 +25,19 @@ class CycleSetupScreen extends StatefulWidget {
 
 class _CycleSetupScreenState extends State<CycleSetupScreen> {
   final _form = GlobalKey<FormState>();
-  final _start = TextEditingController();
   final _period = TextEditingController();
   final _cycle = TextEditingController();
-  int _step = 0;
+  DateTime? _start;
+  bool _details = false;
+  bool _choosingDate = false;
   bool _track = false;
   bool _protect = false;
 
   @override
   void dispose() {
-    _start.dispose();
     _period.dispose();
     _cycle.dispose();
     super.dispose();
-  }
-
-  DateTime? _date(String text) {
-    if (text.trim().isEmpty) return null;
-    try {
-      return DateFormat('dd/MM/yyyy').parseStrict(text.trim(), true);
-    } on FormatException {
-      return null;
-    }
   }
 
   String? _duration(String? value, int min, int max) {
@@ -57,15 +49,10 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
         : 'Use um número de $min a $max ou deixe em branco.';
   }
 
-  void _next() {
+  void _finish() {
     if (!_form.currentState!.validate()) return;
-    if (_step < 4) {
-      setState(() => _step++);
-      return;
-    }
-    final start = _date(_start.text);
     widget.onFinish((
-      lastStart: start == null ? null : cycleDayKey(start),
+      lastStart: _start == null ? null : cycleDayKey(_start!),
       usualCycleDays: int.tryParse(_cycle.text.trim()),
       usualPeriodDays: int.tryParse(_period.text.trim()),
       contraceptiveTracking: _track,
@@ -74,138 +61,122 @@ class _CycleSetupScreenState extends State<CycleSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const titles = [
-      'Seu acompanhamento, seu ritmo',
-      'Último início menstrual',
-      'Durações habituais',
-      'Suas preferências',
-      'Começar acompanhamento',
-    ];
+    final enabled = !widget.saving;
+    final start = _start;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 26),
       children: [
-        Semantics(
-          label: 'Etapa ${_step + 1} de 5',
-          child: LinearProgressIndicator(
-            value: (_step + 1) / 5,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(height: 18),
         LifePanel(
           child: Form(
             key: _form,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(
+                const Align(
                   alignment: Alignment.centerLeft,
-                  child: LifeIcon(
-                    _step == 0
-                        ? Icons.shield_outlined
-                        : Icons.calendar_month_outlined,
-                  ),
+                  child: LifeIcon(Icons.shield_outlined),
                 ),
                 const SizedBox(height: 12),
-                Text(titles[_step], style: theme.textTheme.headlineSmall),
-                const SizedBox(height: 10),
-                ...switch (_step) {
-                  0 => const [
-                    Text(
-                      'Os registros ficam no banco criptografado deste dispositivo. Você decide o que acompanhar e pode proteger ou excluir os dados nas configurações do módulo.',
+                Text(
+                  'Seu acompanhamento, seu ritmo',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Comece mesmo sem saber as datas ou as durações. Seus registros ficam protegidos neste dispositivo.',
+                ),
+                const SizedBox(height: 16),
+                if (!_details)
+                  OutlinedButton(
+                    onPressed: enabled
+                        ? () => setState(() => _details = true)
+                        : null,
+                    child: const Text('Informar agora'),
+                  )
+                else ...[
+                  const LifeSectionTitle('Informações opcionais'),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: enabled && !_choosingDate
+                        ? () => setState(() => _choosingDate = true)
+                        : null,
+                    icon: const Icon(Icons.calendar_today_outlined),
+                    label: Text(
+                      start == null
+                          ? 'Último início menstrual'
+                          : 'Último início · ${DateFormat('dd/MM/yyyy').format(start)}',
                     ),
-                  ],
-                  1 => [
-                    const Text(
-                      'Se não souber a data, deixe este campo em branco.',
+                  ),
+                  if (start != null && !_choosingDate)
+                    TextButton(
+                      onPressed: enabled
+                          ? () => setState(() => _start = null)
+                          : null,
+                      child: const Text('Não sei a data'),
                     ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _start,
-                      keyboardType: TextInputType.datetime,
-                      decoration: const InputDecoration(
-                        labelText: 'Data de início (DD/MM/AAAA)',
-                      ),
-                      validator: (value) {
-                        final raw = value?.trim() ?? '';
-                        if (raw.isEmpty) return null;
-                        final date = _date(raw);
-                        return date == null || date.isAfter(widget.today)
-                            ? 'Informe uma data válida até hoje ou deixe em branco.'
-                            : null;
-                      },
+                  if (_choosingDate)
+                    CycleDatePicker(
+                      initialDate: start ?? widget.today,
+                      firstDate: DateTime.utc(1900),
+                      lastDate: widget.today,
+                      onConfirm: (date) => setState(() {
+                        _start = date;
+                        _choosingDate = false;
+                      }),
+                      onCancel: () => setState(() => _choosingDate = false),
                     ),
-                  ],
-                  2 => [
-                    const Text(
-                      'Preencha somente as durações que você conhece.',
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: _period,
+                    enabled: enabled,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Menstruação em dias',
                     ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _period,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Menstruação em dias',
-                      ),
-                      validator: (value) => _duration(value, 1, 10),
+                    validator: (value) => _duration(value, 1, 10),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _cycle,
+                    enabled: enabled,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Ciclo em dias',
                     ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _cycle,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Ciclo em dias',
-                      ),
-                      validator: (value) => _duration(value, 21, 45),
-                    ),
-                  ],
-                  3 => [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Controle de anticoncepcional'),
-                      value: _track,
-                      onChanged: (enabled) => setState(() => _track = enabled),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Exigir credencial do Android'),
-                      subtitle: const Text(
-                        'O Android pedirá sua confirmação ao concluir.',
-                      ),
-                      value: _protect,
-                      onChanged: (enabled) =>
-                          setState(() => _protect = enabled),
-                    ),
-                  ],
-                  _ => const [
-                    Text(
-                      'Você poderá registrar seu dia ou abrir o calendário. As estimativas aparecem quando os registros permitem.',
-                    ),
-                  ],
-                },
+                    validator: (value) => _duration(value, 21, 45),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Controle de anticoncepcional'),
+                    value: _track,
+                    onChanged: enabled
+                        ? (value) => setState(() => _track = value)
+                        : null,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Exigir credencial do Android'),
+                    value: _protect,
+                    onChanged: enabled
+                        ? (value) => setState(() => _protect = value)
+                        : null,
+                  ),
+                ],
                 if (widget.message case final message?) ...[
                   const SizedBox(height: 10),
                   Semantics(liveRegion: true, child: Text(message)),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
                 FilledButton(
-                  onPressed: widget.saving ? null : _next,
+                  onPressed: enabled && !_choosingDate ? _finish : null,
                   child: Text(
                     widget.saving
                         ? 'Salvando…'
-                        : _step == 4
-                        ? 'Concluir configuração'
-                        : 'Continuar',
+                        : _details
+                        ? 'Começar acompanhamento'
+                        : 'Preencher depois',
                   ),
                 ),
-                if (_step > 0)
-                  TextButton(
-                    onPressed: widget.saving
-                        ? null
-                        : () => setState(() => _step--),
-                    child: const Text('Voltar etapa'),
-                  ),
               ],
             ),
           ),

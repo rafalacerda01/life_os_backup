@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:life_os/features/health/presentation/cycle/cycle_date_picker.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,10 +106,38 @@ void main() {
       expect(find.text('Meu ciclo'), findsOneWidget);
       await press('Registrar menstruação');
       await press('Início · 30/11/2026');
-      expect(find.byType(CalendarDatePicker), findsOneWidget);
+      final picker = find.byType(CycleDatePicker);
+      expect(picker, findsOneWidget);
+      await press('Selecionar ano');
+      final years = find.byType(YearPicker);
+      expect(years, findsOneWidget);
+      tester.widget<YearPicker>(years).onChanged(DateTime(2025, 11));
+      await tester.pumpAndSettle();
+      expect(picker, findsOneWidget);
+      expect(find.text('novembro de 2025'), findsOneWidget);
+      expect(find.text('Data escolhida · 30/11/2026'), findsOneWidget);
+      await press('Cancelar');
       await press('Início · 30/11/2026');
-      await press('Meu ciclo');
-      await press('Registrar meu dia');
+      final previous = find.descendant(of: picker, matching: find.text('29'));
+      await tester.ensureVisible(previous);
+      await tester.pumpAndSettle();
+      await tester.tap(previous);
+      await tester.pumpAndSettle();
+      await press('Confirmar data');
+      expect(find.text('Início · 29/11/2026'), findsOneWidget);
+      await press('Salvar início');
+      expect(find.text('Início registrado.'), findsOneWidget);
+      await tester.runAsync(() async {
+        final period = (await db.select(db.cyclePeriods).get()).singleWhere(
+          (row) => row.startDay == '2026-11-29',
+        );
+        expect(period.endDay, isNull);
+      });
+      await press('Registrar término');
+      expect(find.text('Início registrado em 29/11/2026.'), findsOneWidget);
+      await press('Salvar término');
+      expect(find.text('Término registrado.'), findsOneWidget);
+      await press('Como estou hoje?');
       await press('Moderado');
       await press('Sensível');
       await press('Cólicas');
@@ -119,7 +148,7 @@ void main() {
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
       await press('Salvar registro do dia');
-      await press('Meu ciclo');
+      expect(find.text('Registro do dia salvo.'), findsOneWidget);
       await press('Calendário');
       for (final width in [320.0, 360.0, 390.0, 412.0]) {
         tester.view.physicalSize = Size(width, 760);
@@ -144,6 +173,12 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
       }
       await tester.runAsync(() async {
+        final periods = await db.select(db.cyclePeriods).get();
+        expect(periods, hasLength(5));
+        expect(
+          periods.singleWhere((row) => row.startDay == '2026-11-29').endDay,
+          '2026-11-30',
+        );
         final stored = (await db.select(db.cycleDailyRecords).get()).single;
         expect(stored.day, '2026-11-30');
         expect(stored.flow, 'Moderado');

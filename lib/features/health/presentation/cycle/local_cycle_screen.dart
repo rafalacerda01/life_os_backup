@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/features/health/presentation/cycle/cycle_date_picker.dart';
+import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:life_os/core/theme/life_panel.dart';
 import 'package:life_os/core/theme/local_app_theme.dart';
 import 'package:life_os/features/health/presentation/cycle/cycle_setup_screen.dart';
@@ -23,9 +25,9 @@ enum _CycleArea {
   overview('Meu ciclo', Icons.spa_outlined),
   calendar('Calendário', Icons.calendar_month_outlined),
   period('Registrar menstruação', Icons.water_drop_outlined),
-  record('Registrar meu dia', Icons.edit_calendar_outlined),
-  history('Histórico e estatísticas', Icons.bar_chart_rounded),
-  settings('Configurações do ciclo', Icons.settings_outlined);
+  record('Como estou hoje?', Icons.edit_calendar_outlined),
+  history('Histórico', Icons.bar_chart_rounded),
+  settings('Configurações', Icons.settings_outlined);
 
   const _CycleArea(this.label, this.icon);
   final String label;
@@ -37,10 +39,12 @@ final _cycleRepository = Provider.autoDispose<CycleRepository>((ref) {
   return CycleRepository(
     ref.watch(databaseProvider),
     authenticate: () async {
-      final confirmed = await auth.authenticateDevice(
-        reason:
-            'Confirme o bloqueio do dispositivo para abrir o acompanhamento.',
-        persistAcrossBackgrounding: false,
+      final confirmed = await LocalSystemHandoff.run(
+        () => auth.authenticateDevice(
+          reason:
+              'Confirme o bloqueio do dispositivo para abrir o acompanhamento.',
+          persistAcrossBackgrounding: false,
+        ),
       );
       return confirmed && await awaitLocalDeviceForeground();
     },
@@ -233,6 +237,8 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
   bool _busy = false;
   bool _settingUp = false;
   _CycleArea _area = _CycleArea.overview;
+  _CycleArea _editorOrigin = _CycleArea.overview;
+  _PeriodAction _periodAction = _PeriodAction.start;
   int _reminderRevision = 0;
   String? _message;
   CycleRepository get _repository => widget.repository;
@@ -290,12 +296,15 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
     _month = DateTime.utc(date.year, date.month);
   });
 
-  void _openRecord(DateTime day, {_CycleArea area = _CycleArea.record}) {
+  void _openRecord(DateTime day, {_PeriodAction? periodAction}) {
     if (day.isAfter(cycleCivilDate(widget.now()))) return;
     setState(() {
-      _selected = day;
+      _editorOrigin = _area;
+      _message = null;
+      _selected = cycleCivilDate(day);
       _month = DateTime.utc(day.year, day.month);
-      _area = area;
+      _area = periodAction == null ? _CycleArea.record : _CycleArea.period;
+      if (periodAction != null) _periodAction = periodAction;
     });
   }
 
@@ -385,6 +394,9 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
         contraceptiveTracking: config.contraceptive,
       );
       final key = cycleDayKey(_selected);
+      final ongoing = value.periods
+          .where((row) => row.endDay == null)
+          .firstOrNull;
       final period = value.periods
           .where(
             (row) =>
@@ -430,13 +442,23 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
           ? elapsed + 1
           : null;
 
-      void open(_CycleArea area) => setState(() => _area = area);
+      final editing = _area == _CycleArea.period || _area == _CycleArea.record;
+      final backTo = editing ? _editorOrigin : _CycleArea.overview;
+      final periodToEdit = switch (_periodAction) {
+        _PeriodAction.start => null,
+        _PeriodAction.end => ongoing,
+        _PeriodAction.edit => period,
+      };
+
+      void open(_CycleArea area) => setState(() {
+        _area = area;
+        _message = null;
+      });
 
       return PopScope(
         canPop: _area == _CycleArea.overview,
         onPopInvokedWithResult: (popped, _) {
-          if (!popped && _area != _CycleArea.overview)
-            open(_CycleArea.overview);
+          if (!popped && _area != _CycleArea.overview) open(backTo);
         },
         child: SafeArea(
           top: false,
@@ -449,9 +471,9 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton.icon(
-                      onPressed: _busy ? null : () => open(_CycleArea.overview),
+                      onPressed: _busy ? null : () => open(backTo),
                       icon: const Icon(Icons.arrow_back),
-                      label: const Text('Meu ciclo'),
+                      label: Text(backTo.label),
                     ),
                   ),
                 ),
@@ -460,7 +482,7 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                   key: ValueKey(_area),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 26),
                   children: [
-                    if (_area != _CycleArea.overview)
+                    if (!editing && _area != _CycleArea.overview)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: LifeSectionTitle(_area.label),
@@ -482,15 +504,23 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                       ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: () =>
-                            _openRecord(today, area: _CycleArea.period),
+                        onPressed: () => _openRecord(
+                          today,
+                          periodAction: ongoing == null
+                              ? _PeriodAction.start
+                              : _PeriodAction.end,
+                        ),
                         icon: const Icon(Icons.water_drop_outlined),
-                        label: const Text('Registrar menstruação'),
+                        label: Text(
+                          ongoing == null
+                              ? 'Registrar menstruação'
+                              : 'Registrar término',
+                        ),
                       ),
                       OutlinedButton.icon(
                         onPressed: () => _openRecord(today),
                         icon: const Icon(Icons.edit_calendar_outlined),
-                        label: const Text('Registrar meu dia'),
+                        label: const Text('Como estou hoje?'),
                       ),
                       const SizedBox(height: 10),
                       LifePanel(
@@ -512,9 +542,16 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text('Acompanhamento privado neste dispositivo.'),
-                      const SizedBox(height: 6),
-                      const Text(_notice),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('Sobre as estimativas'),
+                        children: const [
+                          Padding(
+                            padding: EdgeInsets.only(bottom: 8),
+                            child: Text(_notice),
+                          ),
+                        ],
+                      ),
                     ],
                     if (_area == _CycleArea.calendar) ...[
                       _CycleCalendar(
@@ -567,7 +604,9 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                               OutlinedButton(
                                 onPressed: () => _openRecord(
                                   _selected,
-                                  area: _CycleArea.period,
+                                  periodAction: period == null
+                                      ? _PeriodAction.start
+                                      : _PeriodAction.edit,
                                 ),
                                 child: Text(
                                   period == null
@@ -579,7 +618,7 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                                 onPressed: () => _openRecord(_selected),
                                 child: Text(
                                   record == null
-                                      ? 'Registrar meu dia nesta data'
+                                      ? 'Como estou neste dia?'
                                       : 'Editar registro do dia',
                                 ),
                               ),
@@ -588,68 +627,94 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                         ),
                       ),
                     ],
-                    if (_area == _CycleArea.period ||
-                        _area == _CycleArea.record) ...[
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: OutlinedButton.icon(
-                          onPressed: _busy
-                              ? null
-                              : () => open(_CycleArea.calendar),
-                          icon: const Icon(Icons.event_outlined),
-                          label: Text(
-                            'Data selecionada · ${dateFormat.format(_selected)}',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (_area == _CycleArea.period)
-                        _PeriodEditor(
-                          key: ValueKey((
-                            key,
-                            period?.startDay,
-                            period?.endDay,
-                          )),
-                          day: key,
-                          today: today,
-                          period: period,
-                          busy: _busy,
-                          onSave: (start, end) => _run(() async {
+                    if (_area == _CycleArea.period &&
+                        _periodAction != _PeriodAction.start &&
+                        periodToEdit == null)
+                      const Text(
+                        'Menstruação indisponível. Volte e selecione um registro existente.',
+                      )
+                    else if (_area == _CycleArea.period)
+                      _PeriodEditor(
+                        key: ValueKey((
+                          _periodAction,
+                          key,
+                          periodToEdit?.startDay,
+                          periodToEdit?.endDay,
+                        )),
+                        day: _selected,
+                        today: today,
+                        period: periodToEdit,
+                        action: _periodAction,
+                        busy: _busy,
+                        onSave: (start, end) => _run(
+                          () async {
                             await _repository.savePeriod(
                               _access,
                               start,
                               end,
-                              previousStart: period?.startDay,
+                              previousStart: periodToEdit?.startDay,
                             );
-                            if (mounted) _select(DateTime.parse(start));
-                          }, success: 'Menstruação salva.'),
-                          onDelete: period == null
-                              ? null
-                              : () => _confirm(
-                                  'Excluir a menstruação registrada?',
-                                  () => _repository.deletePeriod(
-                                    _access,
-                                    period.startDay,
+                            if (!mounted) return;
+                            setState(() {
+                              if (_editorOrigin != _CycleArea.calendar ||
+                                  _periodAction == _PeriodAction.start) {
+                                _selected = cycleCivilDate(
+                                  DateTime.parse(
+                                    _periodAction == _PeriodAction.end
+                                        ? end!
+                                        : start,
                                   ),
-                                ),
+                                );
+                                _month = DateTime.utc(
+                                  _selected.year,
+                                  _selected.month,
+                                );
+                              }
+                              _area = _editorOrigin;
+                            });
+                          },
+                          success: switch (_periodAction) {
+                            _PeriodAction.start => 'Início registrado.',
+                            _PeriodAction.end => 'Término registrado.',
+                            _PeriodAction.edit => 'Menstruação atualizada.',
+                          },
                         ),
+                        onDelete:
+                            _periodAction != _PeriodAction.edit ||
+                                periodToEdit == null
+                            ? null
+                            : () => _confirm(
+                                'Excluir a menstruação registrada?',
+                                () => _repository.deletePeriod(
+                                  _access,
+                                  periodToEdit.startDay,
+                                ),
+                              ),
+                      ),
+                    if (_area == _CycleArea.record) ...[
+                      LifeSectionTitle('Como estou hoje?'),
+                      const SizedBox(height: 6),
+                      Text('Registro em ${dateFormat.format(_selected)}'),
+                      const SizedBox(height: 8),
                       if (_area == _CycleArea.record)
                         _DailyEditor(
                           key: ValueKey((key, record, config.contraceptive)),
                           record: record,
                           tracking: config.contraceptive,
                           busy: _busy,
-                          onSave: (flow, symptoms, mood, taken) => _run(
-                            () => _repository.saveDay(
-                              _access,
-                              key,
-                              flow: flow,
-                              symptoms: symptoms,
-                              mood: mood,
-                              contraceptiveTaken: taken,
-                            ),
-                            success: 'Registro do dia salvo.',
-                          ),
+                          onSave: (flow, symptoms, mood, taken) =>
+                              _run(() async {
+                                await _repository.saveDay(
+                                  _access,
+                                  key,
+                                  flow: flow,
+                                  symptoms: symptoms,
+                                  mood: mood,
+                                  contraceptiveTaken: taken,
+                                );
+                                if (mounted)
+                                  setState(() => _area = _editorOrigin);
+                              }, success: 'Registro do dia salvo.'),
                           onDelete: record == null
                               ? null
                               : () => _confirm(
@@ -696,11 +761,11 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
                                 subtitle: Text(
                                   row.endDay == null
                                       ? 'Sem término registrado'
-                                      : 'Término em ${dateFormat.format(DateTime.parse(row.endDay!))}',
+                                      : 'Término em ${dateFormat.format(DateTime.parse(row.endDay!))} · ${cycleCivilDate(DateTime.parse(row.endDay!)).difference(cycleCivilDate(DateTime.parse(row.startDay))).inDays + 1} dias registrados',
                                 ),
                                 onTap: () => _openRecord(
                                   cycleCivilDate(DateTime.parse(row.startDay)),
-                                  area: _CycleArea.period,
+                                  periodAction: _PeriodAction.edit,
                                 ),
                               ),
                             if (value.days.isNotEmpty) ...[
@@ -902,6 +967,15 @@ class _CycleSummary extends StatelessWidget {
               Expanded(child: Text('Meu ciclo', style: text.headlineSmall)),
             ],
           ),
+          const SizedBox(height: 10),
+          const Text('Área privada deste dispositivo.'),
+          if (latestStart == null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Seu primeiro registro começa pela data.',
+              style: text.titleMedium,
+            ),
+          ],
           if (day != null) ...[
             const SizedBox(height: 24),
             Center(
@@ -1163,20 +1237,26 @@ class _Dot extends StatelessWidget {
       Icon(Icons.circle, color: color, size: 5);
 }
 
+enum _PeriodAction { start, end, edit }
+
+enum _PeriodField { start, end }
+
 class _PeriodEditor extends StatefulWidget {
   const _PeriodEditor({
     super.key,
     required this.day,
     required this.today,
     required this.period,
+    required this.action,
     required this.busy,
     required this.onSave,
     this.onDelete,
   });
 
-  final String day;
+  final DateTime day;
   final DateTime today;
   final CyclePeriod? period;
+  final _PeriodAction action;
   final bool busy;
   final void Function(String, String?) onSave;
   final VoidCallback? onDelete;
@@ -1186,74 +1266,105 @@ class _PeriodEditor extends StatefulWidget {
 }
 
 class _PeriodEditorState extends State<_PeriodEditor> {
-  late DateTime _start = DateTime.parse(widget.period?.startDay ?? widget.day);
-  late DateTime? _end = widget.period?.endDay == null
+  late DateTime _start = widget.period == null
+      ? cycleCivilDate(widget.day)
+      : cycleCivilDate(DateTime.parse(widget.period!.startDay));
+  late DateTime? _end = widget.action == _PeriodAction.end
+      ? cycleCivilDate(widget.day)
+      : widget.period?.endDay == null
       ? null
-      : DateTime.parse(widget.period!.endDay!);
-  bool? _editingEnd;
+      : cycleCivilDate(DateTime.parse(widget.period!.endDay!));
+  _PeriodField? _editing;
+  bool _showEnd = false;
 
   @override
   Widget build(BuildContext context) {
-    final today = widget.today;
     final format = DateFormat('dd/MM/yyyy');
-    final invalid = _end?.isBefore(_start) ?? false;
-    final editingEnd = _editingEnd;
-    final first = editingEnd == true ? _start : DateTime.utc(1900);
-    final selected = editingEnd == true ? _end ?? _start : _start;
+    final action = widget.action;
+    final end = _end;
+    final invalid = end?.isBefore(_start) ?? false;
+    final editing = _editing;
+    final endField = editing == _PeriodField.end;
+    final canEdit = !widget.busy && editing == null;
+    final title = switch (action) {
+      _PeriodAction.start => 'Registrar início',
+      _PeriodAction.end => 'Registrar término',
+      _PeriodAction.edit => 'Editar menstruação',
+    };
     return LifePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LifeSectionTitle(
-            widget.period == null ? 'Novo período' : 'Editar período',
-          ),
-          const SizedBox(height: 6),
-          OutlinedButton.icon(
-            onPressed: widget.busy
-                ? null
-                : () => setState(
-                    () => _editingEnd = editingEnd == false ? null : false,
-                  ),
-            icon: const Icon(Icons.calendar_today_outlined),
-            label: Text('Início · ${format.format(_start)}'),
-          ),
-          OutlinedButton.icon(
-            onPressed: widget.busy
-                ? null
-                : () => setState(
-                    () => _editingEnd = editingEnd == true ? null : true,
-                  ),
-            icon: const Icon(Icons.event_available_outlined),
-            label: Text(
-              _end == null
-                  ? 'Adicionar término'
-                  : 'Término · ${format.format(_end!)}',
+          LifeSectionTitle(title),
+          const SizedBox(height: 7),
+          if (action == _PeriodAction.start)
+            const Text('Você pode registrar o término em outro dia.'),
+          if (action == _PeriodAction.end)
+            Text('Início registrado em ${format.format(_start)}.'),
+          if (action != _PeriodAction.end)
+            OutlinedButton.icon(
+              onPressed: canEdit
+                  ? () => setState(() => _editing = _PeriodField.start)
+                  : null,
+              icon: const Icon(Icons.calendar_today_outlined),
+              label: Text('Início · ${format.format(_start)}'),
             ),
-          ),
-          if (editingEnd != null)
-            CalendarDatePicker(
-              key: ValueKey((editingEnd, first)),
-              initialDate: selected.isBefore(first) ? first : selected,
-              firstDate: first,
-              lastDate: today,
-              onDateChanged: (value) => setState(() {
-                final day = cycleCivilDate(value);
-                if (editingEnd) {
-                  _end = day;
+          if (action != _PeriodAction.start || _showEnd || end != null)
+            OutlinedButton.icon(
+              onPressed: canEdit
+                  ? () => setState(() => _editing = _PeriodField.end)
+                  : null,
+              icon: const Icon(Icons.event_available_outlined),
+              label: Text(
+                end == null
+                    ? 'Escolher término'
+                    : 'Término · ${format.format(end)}',
+              ),
+            )
+          else
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: canEdit
+                    ? () => setState(() {
+                        _showEnd = true;
+                        _editing = _PeriodField.end;
+                      })
+                    : null,
+                child: const Text('Já terminou? Informar término'),
+              ),
+            ),
+          if (editing != null) ...[
+            const SizedBox(height: 8),
+            if (endField)
+              Text('Escolha entre ${format.format(_start)} e hoje.'),
+            CycleDatePicker(
+              key: ValueKey(editing),
+              initialDate: endField ? end ?? _start : _start,
+              firstDate: endField ? _start : DateTime.utc(1900),
+              lastDate: widget.today,
+              onConfirm: (date) => setState(() {
+                if (endField) {
+                  _end = date;
                 } else {
-                  _start = day;
+                  _start = date;
                 }
-                _editingEnd = null;
+                _editing = null;
+              }),
+              onCancel: () => setState(() {
+                _editing = null;
+                if (end == null) _showEnd = false;
               }),
             ),
-          if (_end != null)
+          ],
+          if (end != null && action != _PeriodAction.end && editing == null)
             TextButton(
-              onPressed: widget.busy
-                  ? null
-                  : () => setState(() {
+              onPressed: canEdit
+                  ? () => setState(() {
                       _end = null;
-                      _editingEnd = null;
-                    }),
+                      _showEnd = false;
+                    })
+                  : null,
               child: const Text('Remover término'),
             ),
           if (invalid)
@@ -1264,19 +1375,23 @@ class _PeriodEditorState extends State<_PeriodEditor> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           FilledButton(
-            onPressed: widget.busy || invalid || editingEnd != null
-                ? null
-                : () => widget.onSave(
+            onPressed: canEdit && !invalid
+                ? () => widget.onSave(
                     cycleDayKey(_start),
-                    _end == null ? null : cycleDayKey(_end!),
-                  ),
-            child: const Text('Salvar menstruação'),
+                    end == null ? null : cycleDayKey(end),
+                  )
+                : null,
+            child: Text(switch (action) {
+              _PeriodAction.start => 'Salvar início',
+              _PeriodAction.end => 'Salvar término',
+              _PeriodAction.edit => 'Salvar alterações',
+            }),
           ),
           if (widget.onDelete != null)
             TextButton(
-              onPressed: widget.busy ? null : widget.onDelete,
+              onPressed: canEdit ? widget.onDelete : null,
               child: const Text('Excluir menstruação'),
             ),
         ],
@@ -1367,9 +1482,31 @@ class _DailyEditorState extends State<_DailyEditor> {
   Widget build(BuildContext context) {
     final disabled = widget.busy;
     final symptoms = _selectedSymptoms;
+    final hasEntry =
+        _flow != null ||
+        _mood.text.trim().isNotEmpty ||
+        _symptoms.text.trim().isNotEmpty ||
+        _taken;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _group('Sintomas', [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final symptom in _suggestions)
+                FilterChip(
+                  label: Text(symptom),
+                  selected: symptoms.contains(symptom),
+                  onSelected: disabled
+                      ? null
+                      : (selected) => _toggleSymptom(symptom, selected),
+                ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 10),
         _group('Fluxo', [
           Wrap(
             spacing: 6,
@@ -1403,49 +1540,37 @@ class _DailyEditorState extends State<_DailyEditor> {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _mood,
-            enabled: !disabled,
-            maxLength: 40,
-            decoration: const InputDecoration(
-              labelText: 'Humor em suas palavras',
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
         ]),
         const SizedBox(height: 10),
-        _group('Sintomas', [
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final symptom in _suggestions)
-                FilterChip(
-                  label: Text(symptom),
-                  selected: symptoms.contains(symptom),
-                  onSelected:
-                      disabled ||
-                          (symptom == _noSymptoms &&
-                              symptoms.isNotEmpty &&
-                              !symptoms.contains(_noSymptoms))
-                      ? null
-                      : (selected) => _toggleSymptom(symptom, selected),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _symptoms,
-            enabled: !disabled,
-            maxLength: 500,
-            maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Sintomas e observações',
+        ExpansionTile(
+          title: const Text('Mais detalhes'),
+          initiallyExpanded:
+              (_mood.text.isNotEmpty && !_moods.contains(_mood.text)) ||
+              symptoms.any((symptom) => !_suggestions.contains(symptom)),
+          children: [
+            const SizedBox(height: 8),
+            TextField(
+              controller: _mood,
+              enabled: !disabled,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Humor em suas palavras',
+              ),
+              onChanged: (_) => setState(() {}),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ]),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _symptoms,
+              enabled: !disabled,
+              maxLength: 500,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Sintomas e observações',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
         if (widget.tracking || _taken) ...[
           const SizedBox(height: 10),
           _group('Anticoncepcional', [
@@ -1461,7 +1586,7 @@ class _DailyEditorState extends State<_DailyEditor> {
         ],
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: disabled
+          onPressed: disabled || !hasEntry
               ? null
               : () => widget.onSave(_flow, _symptoms.text, _mood.text, _taken),
           child: const Text('Salvar registro do dia'),
