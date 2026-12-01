@@ -255,7 +255,15 @@ class _CycleWorkspaceState extends State<_CycleWorkspace> {
     });
     try {
       await operation();
-      if (mounted && success != null) setState(() => _message = success);
+      if (mounted) {
+        // Read the committed state even when the native database's watch
+        // notification is delayed or coalesced during a transactional write.
+        final confirmed = _repository.watch(_access);
+        setState(() {
+          _stream = confirmed;
+          _message = success;
+        });
+      }
     } on ArgumentError catch (error) {
       if (mounted) setState(() => _message = error.message as String);
     } catch (_) {

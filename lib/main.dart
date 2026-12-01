@@ -25,7 +25,10 @@ void main() {
   runApp(
     FutureBuilder<Widget>(
       future: _start(),
-      builder: (_, snapshot) => OfficialEntryPresentation(child: snapshot.data),
+      builder: (_, snapshot) => OfficialEntryPresentation(
+        nativeLifecycle: Platform.isAndroid,
+        child: snapshot.data,
+      ),
     ),
   );
 }

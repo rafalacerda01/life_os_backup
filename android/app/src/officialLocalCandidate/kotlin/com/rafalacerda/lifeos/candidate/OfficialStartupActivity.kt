@@ -84,6 +84,12 @@ class OfficialStartupActivity : FragmentActivity() {
     override fun onPostResume() {
         super.onPostResume()
         flutter?.onPostResume()
+        CandidateSession.presentationVisibility(this, foreground = true)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) CandidateSession.presentationVisibility(this, foreground = false)
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -132,6 +138,14 @@ private object CandidateSession {
         val pair = OfficialStartupFence(context).claimSession()
         lease = pair.first
         admission = pair.second
+    }
+
+    // This channel only reports the admitted Activity's visual lifecycle.
+    fun presentationVisibility(activity: OfficialStartupActivity, foreground: Boolean) {
+        if (shareActivity?.get() !== activity) return
+        val current = engine ?: return
+        MethodChannel(current.dartExecutor.binaryMessenger, "lifeos.official_local_entry")
+            .invokeMethod(if (foreground) "foreground" else "background", null)
     }
 
     fun engine(activity: OfficialStartupActivity): FlutterEngine {

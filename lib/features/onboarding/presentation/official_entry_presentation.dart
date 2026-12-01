@@ -1,16 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:life_os/features/onboarding/presentation/cosmic_dawn_splash.dart';
 
 /// Keeps the admitted app mounted across Android entries. Presentation has no
 /// session authority and leaves both the app lock and private module locks active.
 class OfficialEntryPresentation extends StatefulWidget {
-  const OfficialEntryPresentation({required this.child, super.key});
+  const OfficialEntryPresentation({
+    required this.child,
+    this.nativeLifecycle = false,
+    super.key,
+  });
 
   static const duration = Duration(milliseconds: 5000);
   final Widget? child;
+  final bool nativeLifecycle;
 
   @override
   State<OfficialEntryPresentation> createState() =>
@@ -19,7 +25,10 @@ class OfficialEntryPresentation extends StatefulWidget {
 
 class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
     with WidgetsBindingObserver {
+  static const _host = MethodChannel('lifeos.official_local_entry');
   Timer? _timer;
+  Stopwatch? _visible;
+  bool _didReportEnd = false;
   bool _background = false;
   bool _prepareFrame = false;
   bool _presenting = true;
@@ -29,6 +38,18 @@ class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.nativeLifecycle) {
+      _host.setMethodCallHandler((call) async {
+        switch (call.method) {
+          case 'background':
+            didChangeAppLifecycleState(AppLifecycleState.hidden);
+          case 'foreground':
+            didChangeAppLifecycleState(AppLifecycleState.resumed);
+          default:
+            throw MissingPluginException();
+        }
+      });
+    }
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _background =
         lifecycle == AppLifecycleState.hidden ||
@@ -51,6 +72,8 @@ class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
     final expectedHandoff = LocalSystemHandoff.consumeBackground();
     _timer?.cancel();
     _timer = null;
+    _visible = null;
+    _didReportEnd = false;
     setState(() {
       _background = true;
       _prepareFrame = false;
@@ -68,6 +91,10 @@ class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _background || _entry != entry || !_presenting) return;
       _prepareFrame = false;
+      if (widget.nativeLifecycle) {
+        _visible = Stopwatch()..start();
+        debugPrint('LIFE_OS_ENTRY_FRAME entry=$entry');
+      }
       _timer = Timer(OfficialEntryPresentation.duration, () {
         _timer = null;
         if (mounted && !_background && _entry == entry) {
@@ -80,6 +107,7 @@ class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
   @override
   void dispose() {
     _timer?.cancel();
+    if (widget.nativeLifecycle) _host.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     LocalSystemHandoff.clear();
     super.dispose();
@@ -89,6 +117,18 @@ class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
   Widget build(BuildContext context) {
     _armAfterPainting();
     final covered = _presenting || widget.child == null;
+    final visible = _visible;
+    if (!covered && visible != null && !_didReportEnd) {
+      _didReportEnd = true;
+      final entry = _entry;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _background || _entry != entry) return;
+        debugPrint(
+          'LIFE_OS_ENTRY_END entry=$entry visibleMs=${visible.elapsedMilliseconds}',
+        );
+        visible.stop();
+      });
+    }
     return Stack(
       alignment: Alignment.topLeft,
       fit: StackFit.expand,

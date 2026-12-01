@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:life_os/features/onboarding/presentation/cosmic_dawn_splash.dart';
@@ -120,4 +121,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(find.text('Abertura local bloqueada.'), findsOneWidget);
   });
+
+  testWidgets(
+    'a native Activity return covers the retained route for five seconds',
+    (tester) async {
+      state(tester, AppLifecycleState.resumed);
+      await tester.pumpWidget(
+        const OfficialEntryPresentation(nativeLifecycle: true, child: shell),
+      );
+      await tester.pump(splash);
+      await tester.pump();
+      expect(intro, findsNothing);
+      Future<void> signal(String method) async {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'lifeos.official_local_entry',
+          const StandardMethodCodec().encodeMethodCall(MethodCall(method)),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
+      await signal('background');
+      await signal('foreground');
+      await tester.pump(first);
+      expect(intro, findsOneWidget);
+      expect(find.text('Sessão admitida'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.text('Sessão admitida'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }
