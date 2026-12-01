@@ -557,6 +557,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
       children: [
         DropdownButtonFormField<int>(
           initialValue: _months,
+          isExpanded: true,
+          itemHeight: null,
           decoration: const InputDecoration(labelText: 'Período'),
           items: [
             for (final count in [3, 6, 12])

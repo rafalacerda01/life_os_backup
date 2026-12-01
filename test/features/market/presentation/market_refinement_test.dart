@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
@@ -107,6 +108,74 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
       for (var frame = 0; frame < 4; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+    },
+  );
+  testWidgets(
+    'shows Premium receipts and chart period controls at 320 px and 2x text',
+    (tester) async {
+      await initializeDateFormatting('pt_BR');
+      final db = AppDatabase.localForTesting(
+        executor: NativeDatabase.memory(),
+        identity: LocalDatabaseIdentity(
+          'local-v1-68df0349-a36a-4ad7-97b1-b3dbe3f362bf',
+        ),
+        readSyntheticPlan: () => PlanLimits.premium,
+      );
+      addTearDown(() => db.close().timeout(const Duration(seconds: 10)));
+      await tester.runAsync(() async {
+        final market = MarketRepository(db);
+        await market.addItem(
+          name: 'Arroz de teste',
+          quantity: 2,
+          unitPriceCents: 525,
+        );
+        final selected = (await market.watchList().first).single;
+        await market.setChecked(selected.id, true);
+        final current = await market.watchList().first;
+        await market.checkout(
+          totalCents: 1050,
+          recordExpense: false,
+          expectedItems: current,
+        );
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 760);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: localAppTheme(),
+            home: const MarketScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> open(String tab) async {
+        final finder = find.text(tab);
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await open('Histórico');
+      expect(find.textContaining('10,50'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await open('Gráficos');
+      expect(find.text('Gasto neste mês'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButtonFormField<int>));
+      await tester.pumpAndSettle();
+      await open('Últimos 12 meses');
+      expect(find.text('Últimos 12 meses'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
     },
