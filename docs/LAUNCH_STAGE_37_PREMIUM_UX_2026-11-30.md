@@ -112,6 +112,9 @@ API 28, leitores de tela presentes. Nenhum pacote no perfil sintético.
 
 API 34, leitores de tela presentes. package:com.google.android.marvin.talkbackoverlay, package:com.google.android.marvin.talkback
 
+TalkBack na API 34, NOT_VERIFIED. Os atalhos e gestos não comprovaram foco de leitura nos dois seletores da Central.
+A configuração de acessibilidade do perfil sintético foi restaurada após o ensaio.
+O teste físico com leitor de tela permanece pendente. [Navegação por teclado no TalkBack](https://support.google.com/accessibility/android/answer/6110948?hl=pt-BR)
 
 ## E. Matriz de 122 gates
 
