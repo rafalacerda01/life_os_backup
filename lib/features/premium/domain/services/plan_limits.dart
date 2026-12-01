@@ -72,7 +72,7 @@ class PlanLimits {
     transactions: QuotaLimit.limited(10),
     aiRequests: QuotaLimit.disabled(),
     marketLists: QuotaLimit.limited(10),
-    marketListItems: QuotaLimit.limited(50),
+    marketListItems: QuotaLimit.limited(30),
     marketItems: QuotaLimit.limited(500),
     analyticsAdvanced: false,
   );

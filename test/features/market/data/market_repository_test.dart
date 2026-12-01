@@ -228,9 +228,9 @@ void main() {
   );
 
   test(
-    '49 rows leave only one item slot and full lists remain editable and reorderable',
+    '29 Free rows leave only one item slot and full lists remain editable and reorderable',
     () async {
-      for (var index = 0; index < 49; index++) {
+      for (var index = 0; index < 29; index++) {
         await repository.addItem(name: 'Free item $index', quantity: 999);
       }
       final results = await Future.wait([
@@ -254,7 +254,7 @@ void main() {
       ]);
       expect(results.where((result) => result), hasLength(1));
       final full = await repository.watchList().first;
-      expect(full, hasLength(50));
+      expect(full, hasLength(30));
       await repository.editItem(
         full.first.id,
         name: 'Editado',
@@ -270,7 +270,7 @@ void main() {
       expect((await repository.watchList().first).first.id, full.last.id);
       await repository.removeItem(full.first.id);
       await repository.addItem(name: 'Reposição', quantity: 2);
-      expect(await repository.watchList().first, hasLength(50));
+      expect(await repository.watchList().first, hasLength(30));
     },
   );
 

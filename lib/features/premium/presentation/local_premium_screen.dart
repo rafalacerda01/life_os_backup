@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:life_os/core/theme/life_panel.dart';
+import 'package:life_os/core/theme/local_app_theme.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 
-class LocalPremiumScreen extends StatelessWidget {
+const _background = Color(0xFF070B14);
+const _surface = Color(0xFF11182E);
+const _primary = Color(0xFFB026FF);
+const _light = Color(0xFFE6C6FF);
+const _outline = Color(0xFF49365F);
+
+enum _Term { annual, monthly }
+
+class LocalPremiumScreen extends StatefulWidget {
   const LocalPremiumScreen({this.plan = PlanLimits.free, super.key});
 
   final PlanLimits plan;
@@ -15,64 +23,104 @@ class LocalPremiumScreen extends StatelessWidget {
   );
 
   static String _money(int cents) => _currency.format(cents / 100);
+
+  @override
+  State<LocalPremiumScreen> createState() => _LocalPremiumScreenState();
+}
+
+class _LocalPremiumScreenState extends State<LocalPremiumScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final _lightSweep = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 10),
+  );
+  _Term _selected = _Term.annual;
+  bool _allowMotion = false;
+  bool _foreground = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _foreground = state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _allowMotion =
+        TickerMode.of(context) &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.accessibleNavigationOf(context);
+    _updateMotion();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _updateMotion();
+  }
+
+  void _updateMotion() {
+    if (_allowMotion && _foreground) {
+      if (!_lightSweep.isAnimating) _lightSweep.repeat();
+    } else {
+      _lightSweep.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _lightSweep.dispose();
+    super.dispose();
+  }
+
   static String _quota(QuotaLimit limit) => limit.mode == QuotaMode.unlimited
       ? 'Sem limite'
       : limit.maximum.toString();
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
-    const annualAtMonthlyPrice = monthlyCents * 12;
-    const savings = annualAtMonthlyPrice - annualCents;
-    final percent = NumberFormat.decimalPatternDigits(
+    final inherited = Theme.of(context);
+    const monthly = LocalPremiumScreen.monthlyCents;
+    const annual = LocalPremiumScreen.annualCents;
+    const twelveMonths = monthly * 12;
+    const savings = twelveMonths - annual;
+    final money = LocalPremiumScreen._money;
+    final percentage = NumberFormat.decimalPatternDigits(
       locale: 'pt_BR',
       decimalDigits: 1,
-    ).format(savings * 100 / annualAtMonthlyPrice);
+    ).format(savings * 100 / twelveMonths);
+    const free = PlanLimits.free;
+    const premium = PlanLimits.premium;
     final rows = <(String, String, String)>[
-      for (final (label, free, premium) in [
-        ('Tarefas ativas', PlanLimits.free.tasks, PlanLimits.premium.tasks),
-        ('Hábitos', PlanLimits.free.habits, PlanLimits.premium.habits),
-        ('Metas', PlanLimits.free.goals, PlanLimits.premium.goals),
-        ('Disciplinas', PlanLimits.free.subjects, PlanLimits.premium.subjects),
-        (
-          'Medicamentos',
-          PlanLimits.free.medications,
-          PlanLimits.premium.medications,
-        ),
+      for (final (name, ordinary, upgraded) in [
+        ('Tarefas ativas', free.tasks, premium.tasks),
+        ('Hábitos', free.habits, premium.habits),
+        ('Metas', free.goals, premium.goals),
+        ('Disciplinas', free.subjects, premium.subjects),
+        ('Medicamentos', free.medications, premium.medications),
         (
           'Transações financeiras ativas',
-          PlanLimits.free.transactions,
-          PlanLimits.premium.transactions,
+          free.transactions,
+          premium.transactions,
         ),
-        (
-          'Listas de Mercado',
-          PlanLimits.free.marketLists,
-          PlanLimits.premium.marketLists,
-        ),
-        (
-          'Itens por lista',
-          PlanLimits.free.marketListItems,
-          PlanLimits.premium.marketListItems,
-        ),
+        ('Listas de Mercado', free.marketLists, premium.marketLists),
+        ('Itens por lista', free.marketListItems, premium.marketListItems),
       ])
-        (label, _quota(free), _quota(premium)),
+        (name, _quota(ordinary), _quota(upgraded)),
       for (final label in [
         'Histórico detalhado de compras',
         'Gráficos mensais de compras',
       ])
         (
           label,
-          PlanLimits.free.marketInsights ? 'Sim' : 'Não',
-          PlanLimits.premium.marketInsights ? 'Sim' : 'Não',
+          free.marketInsights ? 'Sim' : 'Não',
+          premium.marketInsights ? 'Sim' : 'Não',
         ),
-      (
-        'Análises',
-        'Básicas',
-        PlanLimits.premium.analyticsAdvanced
-            ? 'Básicas disponíveis. Avançadas ainda indisponíveis.'
-            : 'Básicas',
-      ),
+      ('Análises', 'Básicas', 'Básicas'),
       ('Foco', 'Ilimitado', 'Ilimitado'),
       ('Check-in', 'Ilimitado', 'Ilimitado'),
       for (final label in [
@@ -82,130 +130,213 @@ class LocalPremiumScreen extends StatelessWidget {
       ])
         (label, 'Sim', 'Sim'),
     ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Life OS Premium')),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            LifePanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const LifeIcon(Icons.workspace_premium_outlined),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Mais possibilidades. A mesma privacidade.',
-                    style: text.headlineSmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    plan.marketInsights
-                        ? 'Plano atual: Premium'
-                        : 'Plano atual: Free',
-                    style: text.titleMedium,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final monthly = _PriceCard(
-                  name: 'Mensal',
-                  price: '${_money(monthlyCents)} por mês',
-                  icon: Icons.calendar_view_month_outlined,
-                );
-                final annual = _PriceCard(
-                  name: 'Anual',
-                  price: '${_money(annualCents)} por ano',
-                  icon: Icons.event_available_outlined,
-                  detail:
-                      '${_money((annualCents / 12).round())} por mês em média, com cobrança anual integral.',
-                  saving:
-                      'Economize ${_money(savings)} ($percent%) em relação a doze mensalidades que somam ${_money(annualAtMonthlyPrice)}.',
-                );
-                return constraints.maxWidth >=
-                        600 * MediaQuery.textScalerOf(context).scale(14) / 14
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: monthly),
-                          const SizedBox(width: 12),
-                          Expanded(child: annual),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [monthly, const SizedBox(height: 10), annual],
-                      );
-              },
-            ),
-            const SizedBox(height: 14),
-            LifePanel(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const LifeIcon(Icons.lock_outline),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Contratação indisponível no momento.',
-                      style: text.titleMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            const LifeSectionTitle('Comparar Free e Premium'),
-            const SizedBox(height: 8),
-            LifePanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, row) in rows.indexed) ...[
-                    if (index > 0) const Divider(),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(row.$1, style: text.titleSmall),
-                          const SizedBox(height: 4),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: Text('Free · ${row.$2}')),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Premium · ${row.$3}',
-                                  style: TextStyle(color: colors.secondary),
-                                ),
+    return Theme(
+      data: localAppTheme(
+        background: _background,
+        surface: _surface,
+        accent: _primary,
+        readableAccent: _light,
+        fontFamily: inherited.textTheme.bodyMedium?.fontFamily,
+      ),
+      child: Builder(
+        builder: (context) {
+          final text = Theme.of(context).textTheme;
+          return Scaffold(
+            appBar: AppBar(title: const Text('Life OS Premium')),
+            body: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 670),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+                    children: [
+                      _AuroraHeader(isPremium: widget.plan.marketInsights),
+                      const SizedBox(height: 18),
+                      _Offer(
+                        annual: true,
+                        title: 'Premium anual',
+                        price: money(annual),
+                        interval: 'por ano',
+                        selected: _selected == _Term.annual,
+                        sweep: _allowMotion ? _lightSweep : null,
+                        onSelect: () =>
+                            setState(() => _selected = _Term.annual),
+                        details: [
+                          const Text('Cobrança anual integral.'),
+                          Text(
+                            'Equivalente a ${money((annual + 6) ~/ 12)} por mês.',
+                          ),
+                          const SizedBox(height: 12),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF271846),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Economize ${money(savings)}',
+                                    style: text.titleLarge?.copyWith(
+                                      color: _light,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$percentage% de economia',
+                                    style: const TextStyle(color: _light),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    'Doze mensalidades de ${money(monthly)} totalizam ${money(twelveMonths)}.',
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ],
+                      const SizedBox(height: 12),
+                      _Offer(
+                        annual: false,
+                        title: 'Premium mensal',
+                        price: money(monthly),
+                        interval: 'por mês',
+                        selected: _selected == _Term.monthly,
+                        sweep: _allowMotion ? _lightSweep : null,
+                        onSelect: () =>
+                            setState(() => _selected = _Term.monthly),
+                      ),
+                      const SizedBox(height: 14),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
+                        tileColor: _surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        leading: const Icon(Icons.lock_outline, color: _light),
+                        title: const Text('Contratação indisponível'),
+                        subtitle: const Text(
+                          'A compra será disponibilizada após a integração comercial oficial.',
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'O que você ganha com Premium',
+                        style: text.titleLarge,
+                      ),
+                      const SizedBox(height: 9),
+                      const _Benefit(
+                        icon: Icons.done_all,
+                        text: 'Tarefas e transações ativas ilimitadas',
+                      ),
+                      _Benefit(
+                        icon: Icons.auto_graph_outlined,
+                        text:
+                            'Até ${premium.habits.maximum} hábitos, metas, disciplinas e medicamentos por categoria',
+                      ),
+                      _Benefit(
+                        icon: Icons.shopping_basket_outlined,
+                        text:
+                            'Até ${premium.marketLists.maximum} listas, com ${premium.marketListItems.maximum} itens por lista',
+                      ),
+                      const _Benefit(
+                        icon: Icons.bar_chart_rounded,
+                        text:
+                            'Histórico detalhado e gráficos mensais de compras',
+                      ),
+                      const SizedBox(height: 12),
+                      Card(
+                        color: _surface,
+                        child: ExpansionTile(
+                          title: const Text('Comparar Free e Premium'),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            14,
+                            0,
+                            14,
+                            10,
+                          ),
+                          children: [
+                            for (final (index, row) in rows.indexed) ...[
+                              if (index > 0) const Divider(height: 14),
+                              _ComparisonRow(row: row),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Se o acesso Premium terminar, seus registros ficam no dispositivo. As listas e os itens excedentes são preservados.',
+                        style: text.bodyMedium,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            const LifePanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LifeSectionTitle('Se o acesso Premium terminar'),
-                  SizedBox(height: 8),
-                  Text(
-                    'Seus dados ficam no dispositivo. Você pode escolher quais listas de Mercado continuarão disponíveis para edição dentro do limite Free.',
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AuroraHeader extends StatelessWidget {
+  const _AuroraHeader({required this.isPremium});
+  final bool isPremium;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const RadialGradient(
+          center: Alignment(1, -1),
+          radius: 1.6,
+          colors: [Color(0xFF321953), Color(0xFF11182E), _background],
+        ),
+        borderRadius: BorderRadius.circular(23),
+        border: Border.all(color: _outline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(19),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Image.asset(
+                  'assets/branding/life_os_mark.png',
+                  width: 38,
+                  height: 38,
+                  excludeFromSemantics: true,
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Aurora Edition',
+                    style: TextStyle(color: _light),
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Premium',
+              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            const Text('Sua vida. Mais possibilidades.'),
+            const SizedBox(height: 12),
+            Text(
+              isPremium ? 'Plano atual: Premium' : 'Plano atual: Free',
+              style: text.titleSmall?.copyWith(color: _light),
             ),
           ],
         ),
@@ -214,52 +345,192 @@ class LocalPremiumScreen extends StatelessWidget {
   }
 }
 
-class _PriceCard extends StatelessWidget {
-  const _PriceCard({
-    required this.name,
+class _Offer extends StatelessWidget {
+  const _Offer({
+    required this.annual,
+    required this.title,
     required this.price,
-    required this.icon,
-    this.detail,
-    this.saving,
+    required this.interval,
+    required this.selected,
+    required this.sweep,
+    required this.onSelect,
+    this.details = const [],
   });
-  final String name;
+
+  final bool annual;
+  final String title;
   final String price;
-  final IconData icon;
-  final String? detail;
-  final String? saving;
+  final String interval;
+  final bool selected;
+  final Animation<double>? sweep;
+  final VoidCallback onSelect;
+  final List<Widget> details;
 
   @override
   Widget build(BuildContext context) {
+    const corners = BorderRadius.all(Radius.circular(21));
     final theme = Theme.of(context);
-    return LifePanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              LifeIcon(icon),
-              const SizedBox(width: 10),
-              Expanded(child: LifeSectionTitle(name)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            price,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: saving == null ? null : theme.colorScheme.secondary,
-              fontWeight: FontWeight.w800,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: corners,
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: annual
+                  ? const [
+                      Color(0xFF281942),
+                      Color(0xFF151832),
+                      Color(0xFF17122C),
+                    ]
+                  : const [_surface, Color(0xFF141323)],
+            ),
+            borderRadius: corners,
+            border: Border.all(
+              color: selected ? const Color(0xFFC682FF) : _outline,
+              width: selected ? 1.6 : 1,
             ),
           ),
-          if (detail case final detail?) ...[
-            const SizedBox(height: 5),
-            Text(detail),
-          ],
-          if (saving case final saving?) ...[
-            const SizedBox(height: 7),
-            Text(saving),
-          ],
-        ],
+          child: InkWell(
+            onTap: onSelect,
+            borderRadius: corners,
+            child: CustomPaint(
+              foregroundPainter: sweep == null
+                  ? null
+                  : _CardReflection(sweep!, annual),
+              child: Padding(
+                padding: const EdgeInsets.all(17),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          annual
+                              ? Icons.auto_awesome_outlined
+                              : Icons.calendar_view_month_outlined,
+                          color: _light,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(title, style: theme.textTheme.titleLarge),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          selected
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          color: _light,
+                        ),
+                      ],
+                    ),
+                    if (annual) ...[
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Melhor custo-benefício anual',
+                        style: TextStyle(color: _light),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Text(
+                      price,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: annual ? _light : Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(interval, style: theme.textTheme.titleSmall),
+                    if (details.isNotEmpty) const SizedBox(height: 8),
+                    ...details,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
+}
+
+class _CardReflection extends CustomPainter {
+  _CardReflection(this.progress, this.annual) : super(repaint: progress);
+
+  final Animation<double> progress;
+  final bool annual;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final phase = (progress.value + (annual ? 0 : .34)) % 1;
+    if (phase > .66) return;
+    final center = size.width * (phase / .66 * 1.7 - .35);
+    final width = size.width * .36;
+    final paint = Paint()
+      ..shader = LinearGradient(
+        colors: [
+          Colors.transparent,
+          Color(annual ? 0x1AECBDFF : 0x10ECBDFF),
+          Colors.transparent,
+        ],
+      ).createShader(Rect.fromLTWH(center - width, 0, width * 2, size.height));
+    canvas.drawRRect(
+      const BorderRadius.all(Radius.circular(21)).toRRect(Offset.zero & size),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CardReflection old) =>
+      old.annual != annual || old.progress != progress;
+}
+
+class _Benefit extends StatelessWidget {
+  const _Benefit({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: _light),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text)),
+      ],
+    ),
+  );
+}
+
+class _ComparisonRow extends StatelessWidget {
+  const _ComparisonRow({required this.row});
+  final (String, String, String) row;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(row.$1, style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 4),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text('Free · ${row.$2}')),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Premium · ${row.$3}',
+              style: const TextStyle(color: _light),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 }

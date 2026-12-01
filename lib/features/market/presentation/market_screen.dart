@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:life_os/core/theme/life_panel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -249,9 +250,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
           '${item.checked ? '[x]' : '[ ]'} ${item.quantity} × ${item.name}'
               '${item.totalCents == null ? '' : ' — ${_formatCents(item.totalCents!)}'}',
       ].join('\n');
-      await const MethodChannel(
-        'lifeos.official_local_candidate',
-      ).invokeMethod<void>('shareMarketList', text);
+      await LocalSystemHandoff.run(
+        () => const MethodChannel(
+          'lifeos.official_local_candidate',
+        ).invokeMethod<void>('shareMarketList', text),
+      );
     } on MissingPluginException {
       if (mounted) _message('Compartilhamento indisponível neste dispositivo.');
     } catch (_) {
@@ -288,9 +291,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
           case QuotaResource.marketLists:
             _message('A capacidade de listas do plano foi atingida.');
           case QuotaResource.marketListItems:
-            _message(
-              'Esta lista já tem ${plan.marketListItems.maximum} itens. Exclua um item para liberar espaço.',
-            );
+            _message(_itemLimitMessage(plan));
           default:
             _message('A capacidade de itens do plano foi atingida.');
         }
@@ -313,6 +314,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  String _itemLimitMessage(PlanLimits plan) {
+    final name = plan.marketInsights ? 'Premium' : 'Free';
+    return 'Você atingiu o limite de ${plan.marketListItems.maximum} itens desta lista no plano $name.';
   }
 
   void _message(String message) {
@@ -756,6 +762,18 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                 ),
                 if (!usable)
                   const Text('Lista preservada em modo somente leitura.'),
+                if (usable && items.length >= itemLimit) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    items.length > itemLimit
+                        ? 'Lista acima do limite atual de $itemLimit itens. Seus itens foram preservados e continuam disponíveis para edição. Você pode adicionar novamente quando a lista tiver menos de $itemLimit.'
+                        : _itemLimitMessage(catalog.limits),
+                  ),
+                  if (!catalog.limits.marketInsights)
+                    Text(
+                      'Premium comporta até ${PlanLimits.premium.marketListItems.maximum} itens por lista.',
+                    ),
+                ],
                 const SizedBox(height: 4),
                 Text('$checked de ${items.length} itens marcados'),
                 if (checkedTotal != null)
@@ -792,7 +810,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                         ? null
                         : () {
                             if (items.length >= itemLimit) {
-                              _message('Esta lista já tem $itemLimit itens.');
+                              _message(_itemLimitMessage(catalog.limits));
                             } else {
                               _edit(list.id);
                             }
