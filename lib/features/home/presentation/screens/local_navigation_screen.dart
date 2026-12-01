@@ -124,6 +124,7 @@ class _LocalDrawer extends StatelessWidget {
         ('Perfil e Ajustes', Icons.manage_accounts_outlined, '/profile'),
         ('Segurança e privacidade', Icons.shield_outlined, '/profile/privacy'),
         ('Life OS Premium', Icons.workspace_premium_outlined, '/premium'),
+        ('Suporte', Icons.support_agent_outlined, '/support'),
       ],
     };
 

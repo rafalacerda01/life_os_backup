@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/security/input_sanitizer.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
+import 'package:life_os/features/market/data/market_product_catalog.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
 
@@ -46,6 +47,10 @@ extension MarketItemPrice on MarketItem {
     final unitPrice = unitPriceCents;
     return unitPrice == null ? null : unitPrice * quantity;
   }
+}
+
+class MarketDuplicateItem implements Exception {
+  const MarketDuplicateItem();
 }
 
 class MarketRepository {
@@ -260,12 +265,25 @@ class MarketRepository {
     required int quantity,
     int? unitPriceCents,
     int listId = 0,
+    bool allowDuplicate = true,
   }) async {
     final input = _itemData(name, quantity, unitPriceCents);
     await _write(() async {
       final catalog = await _catalog();
       _requireUsable(catalog, listId);
       final items = _db.marketItems;
+      if (!allowDuplicate) {
+        final namesQuery = _db.selectOnly(items)
+          ..addColumns([items.name])
+          ..where(_activeIn(items, listId));
+        final nameKey = marketNameKey(input.name.value);
+        final names = await namesQuery
+            .map((row) => row.read(items.name)!)
+            .get();
+        if (names.any((name) => marketNameKey(name) == nameKey)) {
+          throw const MarketDuplicateItem();
+        }
+      }
       final count = items.id.count();
       final maxPosition = items.position.max();
       final summary =

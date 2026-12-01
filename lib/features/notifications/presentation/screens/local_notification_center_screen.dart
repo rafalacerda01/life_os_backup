@@ -5,12 +5,24 @@ import 'package:life_os/core/theme/life_panel.dart';
 import 'package:life_os/features/notifications/domain/models/notification_model.dart';
 import 'package:life_os/features/notifications/presentation/local_inbox_provider.dart';
 
-class LocalNotificationCenterScreen extends ConsumerWidget {
+class LocalNotificationCenterScreen extends ConsumerStatefulWidget {
   const LocalNotificationCenterScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final cards = ref.watch(localNotificationCardsProvider);
+  ConsumerState<LocalNotificationCenterScreen> createState() =>
+      _LocalNotificationCenterState();
+}
+
+class _LocalNotificationCenterState
+    extends ConsumerState<LocalNotificationCenterScreen> {
+  bool _commitments = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final notices = ref.watch(localNotificationCardsProvider);
+    final commitments = ref.watch(localCommitmentsProvider);
+    final unread = ref.watch(localUnreadNotificationsProvider);
+    final cards = _commitments ? commitments : notices;
     final today = ref.watch(localInboxDayProvider);
     return Scaffold(
       appBar: AppBar(
@@ -25,60 +37,110 @@ class LocalNotificationCenterScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: cards.when(
-        skipLoadingOnRefresh: false,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => LifeStatus(
-          icon: Icons.notifications_off_outlined,
-          message: 'Não foi possível carregar as notificações.',
-          onRetry: () => refreshLocalNotifications(ref),
-        ),
-        data: (rows) {
-          if (rows.isEmpty) {
-            return const LifeStatus(
-              icon: Icons.notifications_none_rounded,
-              message: 'Nenhuma notificação no momento.',
-            );
-          }
-          final groups = <String, List<NotificationModel>>{
-            'Hoje': [],
-            'Atrasados': [],
-            'Próximos dias': [],
-            'Concluídos': [],
-          };
-          for (final card in rows) {
-            final due = card.dueDate!.toLocal();
-            final day = DateTime(due.year, due.month, due.day);
-            final label = card.isCompleted
-                ? 'Concluídos'
-                : day.isBefore(today)
-                ? 'Atrasados'
-                : day == today
-                ? 'Hoje'
-                : 'Próximos dias';
-            groups[label]!.add(card);
-          }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              for (final group in groups.entries)
-                if (group.value.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10, bottom: 8),
-                    child: LifeSectionTitle(group.key),
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  ChoiceChip(
+                    label: Text(switch (unread) {
+                      0 => 'Avisos',
+                      1 => 'Avisos (1 não lido)',
+                      _ => 'Avisos ($unread não lidos)',
+                    }),
+                    selected: !_commitments,
+                    onSelected: (_) => setState(() => _commitments = false),
                   ),
-                  for (final card in group.value)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _InboxCard(
-                        key: ValueKey((card.id, card.dueDate)),
-                        card: card,
-                      ),
-                    ),
+                  ChoiceChip(
+                    label: const Text('Compromissos'),
+                    selected: _commitments,
+                    onSelected: (_) => setState(() => _commitments = true),
+                  ),
                 ],
-            ],
-          );
-        },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                _commitments
+                    ? 'Acompanhe o que está previsto ou ainda precisa de atenção.'
+                    : 'Leia ou dispense avisos. Os compromissos continuam disponíveis na outra aba.',
+              ),
+            ),
+            Expanded(
+              child: cards.when(
+                skipLoadingOnRefresh: false,
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => LifeStatus(
+                  icon: Icons.notifications_off_outlined,
+                  message: 'Não foi possível carregar as notificações.',
+                  onRetry: () => refreshLocalNotifications(ref),
+                ),
+                data: (rows) {
+                  if (rows.isEmpty) {
+                    return LifeStatus(
+                      icon: _commitments
+                          ? Icons.event_available_outlined
+                          : Icons.notifications_none_rounded,
+                      message: _commitments
+                          ? 'Nenhum compromisso no momento.'
+                          : 'Nenhuma notificação no momento.',
+                    );
+                  }
+                  final groups = <String, List<NotificationModel>>{
+                    if (!_commitments) 'Não lidos': [],
+                    if (!_commitments) 'Lidos': [],
+                    if (_commitments) 'Hoje': [],
+                    if (_commitments) 'Atrasados': [],
+                    if (_commitments) 'Próximos dias': [],
+                    if (_commitments) 'Concluídos': [],
+                  };
+                  for (final card in rows) {
+                    final due = card.dueDate!.toLocal();
+                    final day = DateTime(due.year, due.month, due.day);
+                    final label = !_commitments
+                        ? (card.isRead ? 'Lidos' : 'Não lidos')
+                        : card.isCompleted
+                        ? 'Concluídos'
+                        : day.isBefore(today)
+                        ? 'Atrasados'
+                        : day == today
+                        ? 'Hoje'
+                        : 'Próximos dias';
+                    groups[label]!.add(card);
+                  }
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    children: [
+                      for (final group in groups.entries)
+                        if (group.value.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10, bottom: 8),
+                            child: LifeSectionTitle(group.key),
+                          ),
+                          for (final card in group.value)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _InboxCard(
+                                key: ValueKey((card.id, card.dueDate)),
+                                card: card,
+                                commitment: _commitments,
+                              ),
+                            ),
+                        ],
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -87,8 +149,9 @@ class LocalNotificationCenterScreen extends ConsumerWidget {
 enum _Action { read, complete, dismiss }
 
 class _InboxCard extends ConsumerWidget {
-  const _InboxCard({required this.card, super.key});
+  const _InboxCard({required this.card, required this.commitment, super.key});
   final NotificationModel card;
+  final bool commitment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -103,7 +166,7 @@ class _InboxCard extends ConsumerWidget {
     final colors = Theme.of(context).colorScheme;
     final due = card.dueDate!.toLocal();
     final date = DateFormat('dd/MM').format(due);
-    final unread = !card.isRead && !card.isCompleted;
+    final unread = !commitment && !card.isRead;
     final isSourceTracked =
         card.moduleType == 'tasks' ||
         card.moduleType == 'habits' ||
@@ -142,8 +205,12 @@ class _InboxCard extends ConsumerWidget {
             Text(
               [
                 date,
-                card.isCompleted ? 'Concluído' : 'Pendente',
-                if (unread) 'Não lida',
+                if (commitment)
+                  card.isCompleted ? 'Concluído' : 'Pendente'
+                else if (unread)
+                  'Não lida'
+                else
+                  'Lida',
               ].join(' · '),
               style: TextStyle(color: colors.secondary),
             ),
@@ -152,37 +219,41 @@ class _InboxCard extends ConsumerWidget {
         onTap: route == null
             ? null
             : () async {
-                if ((card.isRead || await run(() => inbox.markAsRead(card))) &&
+                if ((commitment ||
+                        card.isRead ||
+                        await run(() => inbox.markAsRead(card))) &&
                     context.mounted) {
                   await Navigator.of(context).pushNamed(route);
                 }
               },
-        trailing: PopupMenuButton<_Action>(
-          tooltip: 'Ações da notificação',
-          itemBuilder: (_) => [
-            if (unread)
-              const PopupMenuItem(
-                value: _Action.read,
-                child: Text('Marcar como lida'),
+        trailing: commitment
+            ? null
+            : PopupMenuButton<_Action>(
+                tooltip: 'Ações da notificação',
+                itemBuilder: (_) => [
+                  if (unread)
+                    const PopupMenuItem(
+                      value: _Action.read,
+                      child: Text('Marcar como lida'),
+                    ),
+                  if (!card.isCompleted && !isSourceTracked)
+                    const PopupMenuItem(
+                      value: _Action.complete,
+                      child: Text('Concluir aviso'),
+                    ),
+                  const PopupMenuItem(
+                    value: _Action.dismiss,
+                    child: Text('Dispensar'),
+                  ),
+                ],
+                onSelected: (action) => run(
+                  () => switch (action) {
+                    _Action.read => inbox.markAsRead(card),
+                    _Action.complete => inbox.markAsCompleted(card),
+                    _Action.dismiss => inbox.dismiss(card),
+                  },
+                ),
               ),
-            if (!card.isCompleted && !isSourceTracked)
-              const PopupMenuItem(
-                value: _Action.complete,
-                child: Text('Concluir aviso'),
-              ),
-            const PopupMenuItem(
-              value: _Action.dismiss,
-              child: Text('Dispensar'),
-            ),
-          ],
-          onSelected: (action) => run(
-            () => switch (action) {
-              _Action.read => inbox.markAsRead(card),
-              _Action.complete => inbox.markAsCompleted(card),
-              _Action.dismiss => inbox.dismiss(card),
-            },
-          ),
-        ),
       ),
     );
   }

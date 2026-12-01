@@ -441,6 +441,7 @@ class LocalPrivacyScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Abrir Ajustes do Android?'),
         content: const Text(
           'Os Ajustes abrem a página do Life OS. A limpeza em Armazenamento '
@@ -475,37 +476,123 @@ class LocalPrivacyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Privacidade e dados locais')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
+    appBar: AppBar(title: const Text('Privacidade e dados')),
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          LifePanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const LifeIcon(Icons.shield_outlined),
+                const SizedBox(height: 12),
+                Text(
+                  'Seus dados, seu dispositivo.',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (final (icon, title, body) in const [
+            (
+              Icons.phone_android_outlined,
+              'Dados neste dispositivo',
+              'Seu perfil e os registros ficam nesta instalação do Life OS.',
+            ),
+            (
+              Icons.enhanced_encryption_outlined,
+              'Banco de dados criptografado',
+              'O banco local usa criptografia. O Android protege o acesso à chave no dispositivo.',
+            ),
+            (
+              Icons.lock_outline,
+              'Proteção do aplicativo',
+              'Você pode exigir a credencial do Android para abrir o Life OS. O sistema oferece PIN ou biometria conforme o aparelho.',
+            ),
+            (
+              Icons.spa_outlined,
+              'Privacidade menstrual',
+              'O Ciclo tem proteção independente. Os registros menstruais ficam fora da Home, dos contadores gerais e do conteúdo visível das notificações.',
+            ),
+            (
+              Icons.cloud_off_outlined,
+              'Sincronização e backup',
+              'Esta versão funciona offline, sem sincronização remota ou backup em nuvem. Se o aparelho for perdido, danificado ou tiver os dados limpos, você pode perder os registros.',
+            ),
+            (
+              Icons.manage_accounts_outlined,
+              'Gerenciamento de dados',
+              'Alterar seu nome preserva seus registros. Você pode editar e excluir registros individuais dentro dos respectivos módulos.',
+            ),
+            (
+              Icons.description_outlined,
+              'Termos e política de privacidade',
+              'Os documentos de lançamento estão em revisão. Esta tela reúne as orientações de privacidade da versão local.',
+            ),
+          ]) ...[
+            _PrivacyCard(icon: icon, title: title, description: body),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 8),
+          LifePanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.delete_outline,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(height: 8),
+                const LifeSectionTitle('Exclusão de dados'),
+                const SizedBox(height: 8),
+                const Text(
+                  'A opção Limpar dados nos Ajustes do Android apaga o perfil e os registros desta instalação. Confira o usuário Android antes de confirmar.',
+                ),
+                if (Theme.of(context).platform == TargetPlatform.android) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _openAndroidSettings(context),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Abrir Ajustes do Android'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _PrivacyCard extends StatelessWidget {
+  const _PrivacyCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) => LifePanel(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const ListTile(
-          title: Text('Dados neste dispositivo'),
-          subtitle: Text(
-            'O Life OS usa um perfil local e armazena os registros em um banco criptografado. O aplicativo funciona offline e não sincroniza esses dados.',
-          ),
-        ),
-        const ListTile(
-          title: Text('Proteção de acesso'),
-          subtitle: Text(
-            'O bloqueio do app e o bloqueio do Ciclo são independentes. A confirmação de PIN ou biometria é feita pelo Android.',
-          ),
-        ),
-        const ListTile(
-          title: Text('Exclusão local'),
-          subtitle: Text(
-            'Alterar seu nome preserva os registros. Para remover todos os dados desta instalação, use as configurações de armazenamento do Life OS no Android. Confira o perfil antes de confirmar.',
-          ),
-        ),
-        if (Theme.of(context).platform == TargetPlatform.android)
-          OutlinedButton(
-            onPressed: () => _openAndroidSettings(context),
-            child: const Text('Abrir Ajustes do Android'),
-          ),
-        const ListTile(
-          title: Text('Documentos e suporte'),
-          subtitle: Text(
-            'Os termos e a política de privacidade de lançamento estão em revisão. O canal de suporte do aplicativo ainda está indisponível.',
+        LifeIcon(icon),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LifeSectionTitle(title),
+              const SizedBox(height: 4),
+              Text(description),
+            ],
           ),
         ),
       ],

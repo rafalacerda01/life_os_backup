@@ -14,15 +14,29 @@ class LocalNotificationInbox implements NotificationDerivationStore {
   final AppDatabase _db;
 
   Future<void> reconcile({DateTime? today, bool includeCommitments = false}) =>
-      _db.transaction(
-        () => const NotificationModuleReconciler(propagateErrors: true).sync(
-          repository: this,
-          db: _db,
-          preferences: const NotificationPreferences.enabled(),
-          today: today,
-          includeLocalCommitments: includeCommitments,
-        ),
-      );
+      _reconcile(this, today, includeCommitments: includeCommitments);
+
+  Future<List<NotificationModel>> reconcileWithCommitments(
+    DateTime today,
+  ) async {
+    final projection = _CommitmentProjection(this);
+    await _reconcile(projection, today, includeCommitments: true);
+    return List.unmodifiable(projection.commitments);
+  }
+
+  Future<void> _reconcile(
+    NotificationDerivationStore store,
+    DateTime? today, {
+    required bool includeCommitments,
+  }) => _db.transaction(
+    () => const NotificationModuleReconciler(propagateErrors: true).sync(
+      repository: store,
+      db: _db,
+      preferences: const NotificationPreferences.enabled(),
+      today: today,
+      includeLocalCommitments: includeCommitments,
+    ),
+  );
 
   Stream<List<NotificationModel>> watch() => _db.notificationDao
       .watchAllNotifications()
@@ -71,4 +85,30 @@ class LocalNotificationInbox implements NotificationDerivationStore {
     }
     await action();
   });
+}
+
+/// The module observation precedes the persisted read/dismiss state of its notice.
+class _CommitmentProjection implements NotificationDerivationStore {
+  _CommitmentProjection(this.inbox);
+  final LocalNotificationInbox inbox;
+  final commitments = <NotificationModel>[];
+
+  @override
+  Future<List<NotificationModel>> getLocalNotifications() =>
+      inbox.getLocalNotifications();
+
+  @override
+  Future<void> saveLocalNotification(NotificationModel notification) {
+    if (NotificationOccurrence.isCommitment(
+      notification.moduleType,
+      notification.id,
+    )) {
+      commitments.add(notification);
+    }
+    return inbox.saveLocalNotification(notification);
+  }
+
+  @override
+  Future<void> deleteDerivedNotification(String id) =>
+      inbox.deleteDerivedNotification(id);
 }

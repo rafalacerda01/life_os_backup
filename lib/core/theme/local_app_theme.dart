@@ -7,6 +7,7 @@ ThemeData localAppTheme({
   Color accent = AppColors.primary,
   Color readableAccent = const Color(0xFFD9A7FF),
   Color text = AppColors.textMain,
+  String? fontFamily,
 }) {
   final colors =
       ColorScheme.fromSeed(
@@ -30,6 +31,7 @@ ThemeData localAppTheme({
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: fontFamily,
     colorScheme: colors,
     scaffoldBackgroundColor: background,
     appBarTheme: AppBarTheme(
@@ -38,6 +40,7 @@ ThemeData localAppTheme({
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
         fontSize: 21,
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w700,
         color: text,
       ),

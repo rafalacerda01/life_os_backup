@@ -9,10 +9,18 @@ import 'package:life_os/core/database/database_sync_policy.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
 import 'package:life_os/features/market/data/market_repository.dart';
+import 'package:life_os/features/market/data/market_product_catalog.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
 
 void main() {
+  test('approved catalog has 25 distinct accent-insensitive product names', () {
+    expect(marketQuickProducts, hasLength(25));
+    expect(marketQuickProducts.map(marketNameKey).toSet(), hasLength(25));
+    expect(marketNameKey('  PAPEL   HIGIÊNICO '), 'papel higienico');
+    expect(marketNameKey('Cafe\u0301'), 'cafe');
+  });
+
   late AppDatabase database;
   late MarketRepository repository;
 
@@ -29,6 +37,30 @@ void main() {
     repository = MarketRepository(database);
     addTearDown(database.closeDatabase);
   });
+
+  test(
+    'duplicates require explicit confirmation without replacing price or quantity',
+    () async {
+      await repository.addItem(
+        name: 'Café',
+        quantity: 2,
+        unitPriceCents: 103,
+        allowDuplicate: false,
+      );
+      await expectLater(
+        repository.addItem(name: ' CAFe ', quantity: 9, allowDuplicate: false),
+        throwsA(isA<MarketDuplicateItem>()),
+      );
+      final original = (await repository.watchList().first).single;
+      expect(original.quantity, 2);
+      expect(original.unitPriceCents, 103);
+      await repository.addItem(name: 'Cafe', quantity: 9, allowDuplicate: true);
+      final separate = await repository.watchList().first;
+      expect(separate, hasLength(2));
+      expect(separate.first.id, original.id);
+      expect(separate.last.unitPriceCents, isNull);
+    },
+  );
 
   Future<List<MarketReceipt>> storedHistory() async {
     final purchases = await (database.select(

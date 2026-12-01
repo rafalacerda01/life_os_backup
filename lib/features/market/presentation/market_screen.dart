@@ -8,6 +8,7 @@ import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/features/finance/presentation/providers/finance_provider.dart';
 import 'package:life_os/features/market/data/market_repository.dart';
+import 'package:life_os/features/market/data/market_product_catalog.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
 import 'package:life_os/features/premium/presentation/local_premium_screen.dart';
@@ -226,7 +227,9 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
             Navigator.pop(dialogContext);
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const LocalPremiumScreen(),
+                builder: (_) => LocalPremiumScreen(
+                  plan: ref.read(databaseProvider).localPlan,
+                ),
               ),
             );
           },
@@ -293,6 +296,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         }
       }
       return false;
+    } on MarketDuplicateItem {
+      rethrow;
     } on MarketListRestricted {
       if (mounted)
         _message(
@@ -321,22 +326,59 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
       context: context,
       builder: (context) => _ItemDialog(item: item),
     );
-    if (!mounted || result == null) return;
-    await _save(
-      (repository) => item == null
-          ? repository.addItem(
-              listId: listId,
-              name: result.name,
-              quantity: result.quantity,
-              unitPriceCents: result.price,
-            )
-          : repository.editItem(
-              item.id,
-              name: result.name,
-              quantity: result.quantity,
-              unitPriceCents: result.price,
-            ),
+    if (!mounted || result == null || ModalRoute.of(context)?.isCurrent != true)
+      return;
+    if (item != null) {
+      await _save(
+        (repository) => repository.editItem(
+          item.id,
+          name: result.name,
+          quantity: result.quantity,
+          unitPriceCents: result.price,
+        ),
+      );
+      return;
+    }
+
+    Future<bool> add({required bool allowDuplicate}) => _save(
+      (repository) => repository.addItem(
+        listId: listId,
+        name: result.name,
+        quantity: result.quantity,
+        unitPriceCents: result.price,
+        allowDuplicate: allowDuplicate,
+      ),
     );
+    try {
+      await add(allowDuplicate: false);
+    } on MarketDuplicateItem {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Produto já na lista'),
+          content: Text(
+            'Já existe um item chamado ${result.name}. Deseja adicionar uma linha separada?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Adicionar outra linha'),
+            ),
+          ],
+        ),
+      );
+      if (mounted &&
+          confirmed == true &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        await add(allowDuplicate: true);
+      }
+    }
   }
 
   Future<void> _checkout(int listId, List<MarketItem> items) async {
@@ -366,6 +408,9 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
   @override
   Widget build(BuildContext context) {
     final premium = ref.watch(databaseProvider).localPlan.marketInsights;
+    final scrollTabs =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17.5;
     final views = TabBarView(
       controller: _tabs,
       children: [
@@ -381,7 +426,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
       appBar: AppBar(
         title: const Text('Mercado'),
         bottom: TabBar(
+          isScrollable: scrollTabs,
+          tabAlignment: scrollTabs ? TabAlignment.start : TabAlignment.fill,
           indicatorColor: _marketAccent,
+          labelColor: Theme.of(context).colorScheme.secondary,
           controller: _tabs,
           tabs: [
             const Tab(text: 'Lista'),
@@ -597,77 +645,96 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: DropdownButton<int>(
-                    isExpanded: true,
-                    value: list.id,
-                    onChanged: _busy
-                        ? null
-                        : (id) {
-                            if (id != null) setState(() => _listId = id);
-                          },
-                    items: [
-                      for (final entry in catalog.lists)
-                        DropdownMenuItem(
-                          value: entry.id,
-                          child: Text(
-                            catalog.usableIds.contains(entry.id)
-                                ? entry.name
-                                : '${entry.name} · Somente leitura',
-                            overflow: TextOverflow.ellipsis,
-                          ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final selector = DropdownButton<int>(
+                  isExpanded: true,
+                  itemHeight: null,
+                  value: list.id,
+                  onChanged: _busy
+                      ? null
+                      : (id) {
+                          if (id != null) setState(() => _listId = id);
+                        },
+                  items: [
+                    for (final entry in catalog.lists)
+                      DropdownMenuItem(
+                        value: entry.id,
+                        child: Text(
+                          catalog.usableIds.contains(entry.id)
+                              ? entry.name
+                              : '${entry.name} · Somente leitura',
+                          softWrap: true,
                         ),
+                      ),
+                  ],
+                );
+                final actions = [
+                  IconButton(
+                    tooltip: 'Nova lista',
+                    onPressed: _busy ? null : () => _editList(catalog),
+                    icon: const Icon(Icons.playlist_add),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Opções da lista',
+                    enabled: !_busy,
+                    onSelected: (action) {
+                      switch (action) {
+                        case 'edit':
+                          _editList(catalog, list);
+                        case 'delete':
+                          _deleteList(list);
+                        case 'choose':
+                          _chooseLists(catalog);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (usable)
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Editar lista'),
+                        ),
+                      if (catalog.canChoose)
+                        const PopupMenuItem(
+                          value: 'choose',
+                          child: Text('Escolher listas utilizáveis'),
+                        ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Excluir lista'),
+                      ),
                     ],
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Nova lista',
-                  onPressed: _busy ? null : () => _editList(catalog),
-                  icon: const Icon(Icons.playlist_add),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'Opções da lista',
-                  enabled: !_busy,
-                  onSelected: (action) {
-                    switch (action) {
-                      case 'edit':
-                        _editList(catalog, list);
-                      case 'delete':
-                        _deleteList(list);
-                      case 'choose':
-                        _chooseLists(catalog);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    if (usable)
-                      const PopupMenuItem(
-                        value: 'edit',
-                        child: Text('Editar lista'),
-                      ),
-                    if (catalog.canChoose)
-                      const PopupMenuItem(
-                        value: 'choose',
-                        child: Text('Escolher listas utilizáveis'),
-                      ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Excluir lista'),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  tooltip: 'Compartilhar lista',
-                  onPressed: _busy || !usable || items.isEmpty
-                      ? null
-                      : () => _share(list.id),
-                  icon: const Icon(Icons.share_outlined),
-                ),
-              ],
+                  IconButton(
+                    tooltip: 'Compartilhar lista',
+                    onPressed: _busy || !usable || items.isEmpty
+                        ? null
+                        : () => _share(list.id),
+                    icon: const Icon(Icons.share_outlined),
+                  ),
+                ];
+                final compact =
+                    constraints.maxWidth < 320 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 17.5;
+                return compact
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          selector,
+                          Wrap(alignment: WrapAlignment.end, children: actions),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: selector),
+                          ...actions,
+                        ],
+                      );
+              },
             ),
           ),
         ),
+
         SliverToBoxAdapter(
           child: Container(
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -753,6 +820,24 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             sliver: SliverReorderableList(
               itemCount: items.length,
+              proxyDecorator: (child, index, animation) => AnimatedBuilder(
+                animation: animation,
+                child: child,
+                builder: (context, child) => Material(
+                  key: const ValueKey('market-reorder-proxy'),
+                  color: _marketSurface,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: MediaQuery.disableAnimationsOf(context)
+                      ? 0
+                      : animation.value * 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: _marketOutline),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: child,
+                ),
+              ),
               onReorder: (from, to) =>
                   _reorder(list.id, items, from, to > from ? to - 1 : to),
               itemBuilder: (context, index) {
@@ -780,7 +865,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                     title: Text(item.name),
                     subtitle: Text(
                       item.totalCents == null
-                          ? 'Quantidade ${item.quantity}'
+                          ? 'Quantidade ${item.quantity} · Sem preço'
                           : '${item.quantity} × ${_formatCents(item.unitPriceCents!)} · ${_formatCents(item.totalCents!)}',
                     ),
                     trailing: Row(
@@ -791,7 +876,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                             index: index,
                             child: const Tooltip(
                               message: 'Arrastar para reordenar',
-                              child: Icon(Icons.drag_handle),
+                              child: SizedBox.square(
+                                dimension: 48,
+                                child: Icon(Icons.drag_handle),
+                              ),
                             ),
                           ),
                         PopupMenuButton<String>(
@@ -1032,84 +1120,143 @@ class _ItemDialog extends StatefulWidget {
 
 class _ItemDialogState extends State<_ItemDialog> {
   final _form = GlobalKey<FormState>();
-  String _name = '';
+  late final _name = TextEditingController(text: widget.item?.name);
+  final _quantityFocus = FocusNode();
+  bool _showCatalog = true;
   int _quantity = 1;
   int? _price;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.item == null ? 'Novo item' : 'Editar item'),
-    content: Form(
-      key: _form,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              key: const Key('market-item-name'),
-              initialValue: widget.item?.name,
-              decoration: const InputDecoration(labelText: 'Nome'),
-              maxLength: 120,
-              textCapitalization: TextCapitalization.sentences,
-              validator: (value) => value == null || value.trim().isEmpty
-                  ? 'Informe o nome.'
-                  : null,
-              onSaved: (value) => _name = value!.trim(),
-            ),
-            TextFormField(
-              key: const Key('market-item-quantity'),
-              initialValue: (widget.item?.quantity ?? 1).toString(),
-              decoration: const InputDecoration(labelText: 'Quantidade'),
-              keyboardType: TextInputType.number,
-              validator: (value) {
-                final quantity = int.tryParse(value?.trim() ?? '');
-                return quantity == null || quantity < 1 || quantity > 999
-                    ? 'Use um número de 1 a 999.'
-                    : null;
-              },
-              onSaved: (value) => _quantity = int.parse(value!.trim()),
-            ),
-            TextFormField(
-              key: const Key('market-item-price'),
-              initialValue: widget.item?.unitPriceCents == null
-                  ? null
-                  : (widget.item!.unitPriceCents! / 100)
-                        .toStringAsFixed(2)
-                        .replaceAll('.', ','),
-              decoration: const InputDecoration(
-                labelText: 'Preço unitário em reais',
-                helperText: 'Opcional',
+  void dispose() {
+    _name.dispose();
+    _quantityFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = marketNameKey(_name.text);
+    final matches = marketQuickProducts
+        .where((name) => marketNameKey(name).contains(query))
+        .toList(growable: false);
+    return AlertDialog(
+      title: Text(widget.item == null ? 'Novo item' : 'Editar item'),
+      content: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                key: const Key('market-item-name'),
+                controller: _name,
+                decoration: InputDecoration(
+                  labelText: 'Nome',
+                  hintText: widget.item == null
+                      ? 'Busque ou digite um produto'
+                      : null,
+                ),
+                onChanged: (_) => setState(() => _showCatalog = true),
+                maxLength: 120,
+                textCapitalization: TextCapitalization.sentences,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Informe o nome.'
+                    : null,
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              if (widget.item == null && _showCatalog) ...[
+                if (matches.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Use o nome digitado como produto personalizado.',
+                    ),
+                  )
+                else ...[
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: LifeSectionTitle('Catálogo rápido'),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 360,
+                    height: 132,
+                    child: ListView.builder(
+                      primary: false,
+                      itemCount: matches.length,
+                      itemBuilder: (context, index) => ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
+                        title: Text(matches[index]),
+                        onTap: () {
+                          _name.text = matches[index];
+                          setState(() => _showCatalog = false);
+                          _quantityFocus.requestFocus();
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              TextFormField(
+                key: const Key('market-item-quantity'),
+                focusNode: _quantityFocus,
+                initialValue: (widget.item?.quantity ?? 1).toString(),
+                decoration: const InputDecoration(labelText: 'Quantidade'),
+                keyboardType: TextInputType.number,
+                validator: (value) {
+                  final quantity = int.tryParse(value?.trim() ?? '');
+                  return quantity == null || quantity < 1 || quantity > 999
+                      ? 'Use um número de 1 a 999.'
+                      : null;
+                },
+                onSaved: (value) => _quantity = int.parse(value!.trim()),
               ),
-              validator: (value) =>
-                  (value?.trim().isEmpty ?? true) || _parseCents(value) != null
-                  ? null
-                  : 'Informe um preço válido.',
-              onSaved: (value) => _price = _parseCents(value),
-            ),
-          ],
+              TextFormField(
+                key: const Key('market-item-price'),
+                initialValue: widget.item?.unitPriceCents == null
+                    ? null
+                    : (widget.item!.unitPriceCents! / 100)
+                          .toStringAsFixed(2)
+                          .replaceAll('.', ','),
+                decoration: const InputDecoration(
+                  labelText: 'Preço unitário em reais',
+                  helperText: 'Opcional',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: (value) =>
+                    (value?.trim().isEmpty ?? true) ||
+                        _parseCents(value) != null
+                    ? null
+                    : 'Informe um preço válido.',
+                onSaved: (value) => _price = _parseCents(value),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancelar'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (!_form.currentState!.validate()) return;
-          _form.currentState!.save();
-          Navigator.of(
-            context,
-          ).pop((name: _name, quantity: _quantity, price: _price));
-        },
-        child: const Text('Salvar item'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (!_form.currentState!.validate()) return;
+            _form.currentState!.save();
+            Navigator.of(context).pop((
+              name: _name.text.trim(),
+              quantity: _quantity,
+              price: _price,
+            ));
+          },
+          child: const Text('Salvar item'),
+        ),
+      ],
+    );
+  }
 }
 
 class _CheckoutDialog extends StatefulWidget {

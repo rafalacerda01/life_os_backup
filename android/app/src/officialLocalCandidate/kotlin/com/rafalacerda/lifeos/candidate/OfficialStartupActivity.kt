@@ -213,6 +213,35 @@ private object CandidateSession {
                                     }
                                 }
                             }
+                            "composeSupportEmail" -> {
+                                if (!attested) throw StartupDenied("DART_IDENTITY_UNATTESTED")
+                                val subject = when (call.arguments) {
+                                    "problem" -> "Life OS — Relato de problema"
+                                    "suggestion" -> "Life OS — Sugestão de melhoria"
+                                    else -> throw StartupDenied("INVALID_SUPPORT_PURPOSE")
+                                }
+                                fence.readyWork { state ->
+                                    if (state != admission) throw StartupDenied("STALE_SESSION")
+                                }
+                                val target = shareActivity
+                                val admitted = admission
+                                main.post {
+                                    try {
+                                        val activity = target?.get() ?: throw StartupDenied("SUPPORT_UI_UNAVAILABLE")
+                                        if (target !== shareActivity || admitted != admission || activity.isFinishing ||
+                                            activity.isDestroyed || !activity.hasWindowFocus()) throw StartupDenied("SUPPORT_UI_UNAVAILABLE")
+                                        val address = "mailto:suportelifeos318@gmail.com?subject=" +
+                                            android.net.Uri.encode(subject)
+                                        activity.startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse(address)))
+                                        result.success(true)
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        result.success(false)
+                                    } catch (_: Exception) {
+                                        result.error("SUPPORT_UI_UNAVAILABLE", "Mail composer unavailable", null)
+                                    }
+                                }
+                                return@submit
+                            }
                             "shareMarketList" -> {
                                 if (!attested) throw StartupDenied("DART_IDENTITY_UNATTESTED")
                                 val text = call.arguments as? String ?: throw StartupDenied("INVALID_SHARE_TEXT")

@@ -39,10 +39,13 @@ abstract final class NotificationOccurrence {
     }
   }
 
-  static bool _supported(Object? module, String id) =>
+  static bool isCommitment(String module, String id) =>
       (module == 'habits' && id.startsWith('habit_')) ||
       (module == 'studies' &&
           (id.startsWith('exam_') || id == 'study_review_daily')) ||
-      (module == 'health' && id.startsWith('health_med_')) ||
       (module == 'tasks' && id.startsWith('task_due_'));
+
+  static bool _supported(Object? module, String id) =>
+      (module is String && isCommitment(module, id)) ||
+      (module == 'health' && id.startsWith('health_med_'));
 }

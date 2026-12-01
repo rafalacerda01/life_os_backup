@@ -42,24 +42,25 @@ final localInboxProvider = Provider.autoDispose<LocalNotificationInbox>(
   (ref) => LocalNotificationInbox(ref.watch(databaseProvider)),
 );
 
-final _localInboxReconciliation = StreamProvider.autoDispose<void>((ref) {
-  final day = ref.watch(localInboxDayProvider);
-  final db = ref.watch(databaseProvider);
-  final inbox = ref.watch(localInboxProvider);
-  return db
-      .customSelect(
-        'SELECT 1',
-        readsFrom: {
-          db.subjects,
-          db.flashcards,
-          db.taskTable,
-          db.habits,
-          db.medications,
-        },
-      )
-      .watch()
-      .asyncMap((_) => inbox.reconcile(today: day, includeCommitments: true));
-});
+final localCommitmentsProvider =
+    StreamProvider.autoDispose<List<NotificationModel>>((ref) {
+      final day = ref.watch(localInboxDayProvider);
+      final db = ref.watch(databaseProvider);
+      final inbox = ref.watch(localInboxProvider);
+      return db
+          .customSelect(
+            'SELECT 1',
+            readsFrom: {
+              db.subjects,
+              db.flashcards,
+              db.taskTable,
+              db.habits,
+              db.medications,
+            },
+          )
+          .watch()
+          .asyncMap((_) => inbox.reconcileWithCommitments(day));
+    });
 
 String? localNotificationRoute(NotificationModel card) {
   if (NotificationOccurrence.key(
@@ -82,11 +83,11 @@ String? localNotificationRoute(NotificationModel card) {
 final localNotificationCardsProvider =
     StreamProvider.autoDispose<List<NotificationModel>>((ref) async* {
       final inbox = ref.watch(localInboxProvider);
-      final refresh = ref.watch(_localInboxReconciliation);
+      final refresh = ref.watch(localCommitmentsProvider);
       if (refresh case AsyncError(:final error, :final stackTrace)) {
         Error.throwWithStackTrace(error, stackTrace);
       }
-      if (refresh.isLoading) await ref.watch(_localInboxReconciliation.future);
+      if (refresh.isLoading) await ref.watch(localCommitmentsProvider.future);
       yield* inbox.watch().map(
         (rows) => rows
             .where((card) => localNotificationRoute(card) != null)
@@ -95,9 +96,9 @@ final localNotificationCardsProvider =
     });
 
 void refreshLocalNotifications(WidgetRef ref) =>
-    ref.invalidate(_localInboxReconciliation);
+    ref.invalidate(localCommitmentsProvider);
 
 final localUnreadNotificationsProvider = Provider.autoDispose<int>((ref) {
   final cards = ref.watch(localNotificationCardsProvider).asData?.value;
-  return cards?.where((card) => !card.isRead && !card.isCompleted).length ?? 0;
+  return cards?.where((card) => !card.isRead).length ?? 0;
 });

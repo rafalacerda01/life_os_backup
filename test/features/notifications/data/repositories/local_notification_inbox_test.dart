@@ -16,6 +16,65 @@ void main() {
     'local-v1-123e4567-e89b-42d3-a456-426614174000',
   );
 
+  test(
+    'reading and dismissing a notice preserves the module commitment',
+    () async {
+      final db = AppDatabase.forUser(
+        identity: identity,
+        executor: NativeDatabase.memory(),
+        syncPolicy: DatabaseSyncPolicy.localOnly,
+      );
+      addTearDown(db.close);
+      final day = DateTime(2026, 11, 30);
+      final tomorrow = DateTime(2026, 12, 1);
+      await db
+          .into(db.subjects)
+          .insert(
+            SubjectsCompanion.insert(
+              id: 'exam-test',
+              title: 'Disciplina local',
+              cardsToReview: 0,
+              streakDays: 0,
+              progress: 0,
+              hasExam: true,
+              examDate: Value(day.millisecondsSinceEpoch),
+            ),
+          );
+      final inbox = LocalNotificationInbox(db);
+      final exam = (await inbox.reconcileWithCommitments(day)).single;
+      expect(exam.isCompleted, isFalse);
+      final notice = (await inbox.getLocalNotifications()).single;
+      await inbox.markAsRead(notice);
+      expect((await inbox.getLocalNotifications()).single.isRead, isTrue);
+      expect(
+        (await inbox.reconcileWithCommitments(day)).single.isCompleted,
+        isFalse,
+      );
+      await inbox.dismiss(notice);
+      expect(
+        (await inbox.reconcileWithCommitments(day)).single.title,
+        exam.title,
+      );
+      expect(await inbox.getLocalNotifications(), isEmpty);
+
+      await db
+          .update(db.subjects)
+          .write(
+            SubjectsCompanion(examDate: Value(tomorrow.millisecondsSinceEpoch)),
+          );
+      expect(
+        (await inbox.reconcileWithCommitments(day)).single.dueDate,
+        tomorrow,
+      );
+      expect((await inbox.getLocalNotifications()).single.isRead, isFalse);
+      await db
+          .update(db.subjects)
+          .write(const SubjectsCompanion(hasExam: Value(false)));
+      expect(await inbox.reconcileWithCommitments(tomorrow), isEmpty);
+      expect(await inbox.getLocalNotifications(), isEmpty);
+    },
+  );
+
   test('refuses databases with remote sync policy', () {
     final db = AppDatabase.forUser(
       identity: LocalDatabaseIdentity('synthetic-uid'),
