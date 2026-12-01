@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/core/services/biometric_service.dart';
+import 'package:life_os/core/services/local_system_handoff.dart';
 
 class LocalProfileSettings {
   const LocalProfileSettings({
@@ -120,9 +121,11 @@ class LocalProfileUnlock extends Notifier<bool> {
     if (_authenticating) return false;
     _authenticating = true;
     try {
-      final unlocked = await ref
-          .read(localProfileDeviceAuthProvider)
-          .authenticateDevice(reason: reason);
+      final unlocked = await LocalSystemHandoff.run(
+        () => ref
+            .read(localProfileDeviceAuthProvider)
+            .authenticateDevice(reason: reason),
+      );
       if (!ref.mounted || !unlocked || !await awaitLocalDeviceForeground())
         return false;
       if (!ref.mounted ||

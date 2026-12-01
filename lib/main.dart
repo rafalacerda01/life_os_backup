@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/core/database/local_device_session.dart';
 import 'package:life_os/core/database/local_installation_storage_inspector.dart';
@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:life_os/features/onboarding/presentation/cosmic_dawn_splash.dart';
+import 'package:life_os/features/onboarding/presentation/official_entry_presentation.dart';
 
 import 'main_local.dart'
     show LocalFirstDevelopmentApp, prepareLocalDeviceSession;
@@ -22,16 +23,14 @@ const _host = MethodChannel('lifeos.official_local_candidate');
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
-      home: const CosmicDawnSplash(),
+    FutureBuilder<Widget>(
+      future: _start(),
+      builder: (_, snapshot) => OfficialEntryPresentation(child: snapshot.data),
     ),
   );
-  unawaited(_start());
 }
 
-Future<void> _start() async {
+Future<Widget> _start() async {
   LocalDeviceSession? session;
   try {
     if (!Platform.isAndroid) {
@@ -72,24 +71,20 @@ Future<void> _start() async {
     )) {
       throw StateError('OFFICIAL_LOCAL_ADMISSION_UNATTESTED');
     }
-    runApp(
-      LocalFirstDevelopmentApp(
-        session: session,
-        startOnDashboard: true,
-        taskReminder: const _NativeTaskReminder(),
-        medicationReminder: _NativeMedicationReminder(
-          identity.namespace,
-          epoch,
-        ),
-      ),
+    return LocalFirstDevelopmentApp(
+      session: session,
+      startOnDashboard: true,
+      taskReminder: const _NativeTaskReminder(),
+      medicationReminder: _NativeMedicationReminder(identity.namespace, epoch),
     );
   } catch (_) {
     try {
       await session?.dispose();
-    } finally {
-      debugPrint('LIFE_OS_DART_STARTUP_DENIED');
-      runApp(const _StartupMessage('Abertura local bloqueada.'));
+    } catch (_) {
+      // Cleanup failure never permits the dashboard to open.
     }
+    debugPrint('LIFE_OS_DART_STARTUP_DENIED');
+    return const _StartupMessage('Abertura local bloqueada.');
   }
 }
 
@@ -109,7 +104,10 @@ class _NativeTaskReminder implements TaskReminder {
 
   @override
   Future<bool> create(int minuteOfDay) async {
-    if (!(await Permission.notification.request()).isGranted) return false;
+    if (!(await LocalSystemHandoff.run(
+      () => Permission.notification.request(),
+    )).isGranted)
+      return false;
     return await _host.invokeMethod<bool>('createReminder', minuteOfDay) ==
         true;
   }
@@ -145,8 +143,9 @@ class _NativeMedicationReminder implements MedicationReminder {
   }
 
   @override
-  Future<bool> requestPermission() async =>
-      (await Permission.notification.request()).isGranted;
+  Future<bool> requestPermission() async => (await LocalSystemHandoff.run(
+    () => Permission.notification.request(),
+  )).isGranted;
 
   @override
   Future<bool> schedule(String id, int minuteOfDay, DateTime? end) async =>

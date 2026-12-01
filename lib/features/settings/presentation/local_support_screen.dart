@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:flutter/services.dart';
 import 'package:life_os/core/theme/life_panel.dart';
 
@@ -20,9 +21,9 @@ class LocalSupportScreen extends StatelessWidget {
 
   Future<void> _compose(BuildContext context, String purpose) async {
     try {
-      final opened = await _platform.invokeMethod<bool>(
-        'composeSupportEmail',
-        purpose,
+      final opened = await LocalSystemHandoff.run(
+        () => _platform.invokeMethod<bool>('composeSupportEmail', purpose),
+        didOpen: (opened) => opened == true,
       );
       if (opened == true) return;
     } on PlatformException catch (_) {

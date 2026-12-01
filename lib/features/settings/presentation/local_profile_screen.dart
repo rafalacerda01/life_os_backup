@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:life_os/features/settings/data/local_profile_settings.dart';
@@ -463,7 +464,10 @@ class LocalPrivacyScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     var opened = false;
     try {
-      opened = await openAppSettings();
+      opened = await LocalSystemHandoff.run(
+        openAppSettings,
+        didOpen: (opened) => opened,
+      );
     } on Exception catch (_) {
       // Keep the navigation failure on this screen.
     }
