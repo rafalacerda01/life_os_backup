@@ -552,12 +552,25 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     final format = DateFormat('MMM yyyy', 'pt_BR');
     final current = report.months.last;
     final previous = report.months[report.months.length - 2];
+    final compact =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17.5;
+
+    Widget metric(String label, String value) {
+      return ListTile(
+        title: Text(label),
+        subtitle: compact ? Text(value) : null,
+        trailing: compact ? null : Text(value),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         DropdownButtonFormField<int>(
           initialValue: _months,
           isExpanded: true,
+          isDense: false,
           itemHeight: null,
           decoration: const InputDecoration(labelText: 'Período'),
           items: [
@@ -574,45 +587,34 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         if (report.purchases == 0)
           const ListTile(title: Text('Nenhuma compra concluída neste período.'))
         else ...[
-          ListTile(
-            title: const Text('Gasto neste mês'),
-            trailing: Text(_formatCents(current.cents)),
+          metric('Gasto neste mês', _formatCents(current.cents)),
+          metric('Mês anterior', _formatCents(previous.cents)),
+          metric(
+            'Variação sobre o mês anterior',
+            report.changePercent == null
+                ? 'Indisponível'
+                : '${NumberFormat.decimalPatternDigits(locale: 'pt_BR', decimalDigits: 1).format(report.changePercent)}%',
           ),
-          ListTile(
-            title: const Text('Mês anterior'),
-            trailing: Text(_formatCents(previous.cents)),
-          ),
-          ListTile(
-            title: const Text('Variação sobre o mês anterior'),
-            trailing: Text(
-              report.changePercent == null
-                  ? 'Indisponível'
-                  : '${NumberFormat.decimalPatternDigits(locale: 'pt_BR', decimalDigits: 1).format(report.changePercent)}%',
-            ),
-          ),
-          ListTile(
-            title: const Text('Média mensal do período'),
-            trailing: Text(_formatCents(report.averageCents)),
-          ),
-          ListTile(
-            title: const Text('Maior gasto mensal'),
-            trailing: Text(_formatCents(report.highestCents)),
-          ),
-          ListTile(
-            title: const Text('Compras concluídas'),
-            trailing: Text('${report.purchases}'),
-          ),
+          metric('Média mensal do período', _formatCents(report.averageCents)),
+          metric('Maior gasto mensal', _formatCents(report.highestCents)),
+          metric('Compras concluídas', '${report.purchases}'),
           for (final month in report.months)
             ListTile(
               title: Text(format.format(month.month)),
-              subtitle: LinearProgressIndicator(
-                value: report.highestCents == 0
-                    ? 0
-                    : month.cents / report.highestCents,
-                semanticsLabel: 'Gasto em ${format.format(month.month)}',
-                semanticsValue: _formatCents(month.cents),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (compact) Text(_formatCents(month.cents)),
+                  LinearProgressIndicator(
+                    value: report.highestCents == 0
+                        ? 0
+                        : month.cents / report.highestCents,
+                    semanticsLabel: 'Gasto em ${format.format(month.month)}',
+                    semanticsValue: _formatCents(month.cents),
+                  ),
+                ],
               ),
-              trailing: Text(_formatCents(month.cents)),
+              trailing: compact ? null : Text(_formatCents(month.cents)),
             ),
         ],
       ],

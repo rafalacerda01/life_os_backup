@@ -168,7 +168,14 @@ void main() {
       expect(find.textContaining('10,50'), findsWidgets);
       expect(tester.takeException(), isNull);
       await open('Gráficos');
-      expect(find.text('Gasto neste mês'), findsOneWidget);
+      final spent = tester.widget<ListTile>(
+        find.ancestor(
+          of: find.text('Gasto neste mês'),
+          matching: find.byType(ListTile),
+        ),
+      );
+      expect(spent.subtitle, isA<Text>());
+      expect(spent.trailing, isNull);
       await tester.tap(find.byType(DropdownButtonFormField<int>));
       await tester.pumpAndSettle();
       await open('Últimos 12 meses');
