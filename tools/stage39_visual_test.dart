@@ -86,6 +86,26 @@ void main() {
         'hostWallMs=${stopwatch.elapsedMilliseconds}; framePumps=$frames; '
         'targetMs=${OrbitalAssembly.duration.inMilliseconds}; engineFrameTimings=${samples.length}';
     stdout.writeln(result);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    final refreshRate = tester.view.display.refreshRate;
+    final csv = StringBuffer('build_us,raster_us,total_span_us\n');
+    for (final frame in samples) {
+      csv.writeln(
+        '${frame.buildDuration.inMicroseconds},'
+        '${frame.rasterDuration.inMicroseconds},'
+        '${frame.totalSpan.inMicroseconds}',
+      );
+    }
+    final shots = Directory(Platform.environment['LIFE_OS_S39_SHOTS']!);
+    File(
+      '${shots.parent.path}/orbital-frame-timing-v20.csv',
+    ).writeAsStringSync(csv.toString());
+    stdout.writeln(
+      'engineFrames=${samples.length}; displayRefreshHz=$refreshRate',
+    );
+
     expect(home.motion(tester), 1);
     expect(
       stopwatch.elapsedMilliseconds,
