@@ -12,7 +12,7 @@ class OrbitalAssembly extends StatelessWidget {
     super.key,
   });
 
-  static const duration = Duration(milliseconds: 1050);
+  static const duration = Duration(milliseconds: 2500);
 
   final Animation<double>? progress;
   final double start;

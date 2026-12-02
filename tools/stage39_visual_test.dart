@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show FrameTiming;
 import 'package:flutter/material.dart';
 import 'package:life_os/features/home/presentation/screens/orbital_assembly.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +14,7 @@ import 'stage39_evidence_support.dart';
 void main() {
   installEvidence();
 
-  testWidgets('real local-first Home frames with Stage 39 motion', (
+  testWidgets('real local-first Home frames during Orbital Assembly', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -22,9 +23,10 @@ void main() {
     await tester.pumpWidget(home.orbitalFixture());
     await home.reveal(tester);
     await shot(tester, 'orbital-0000');
-    for (final ms in [250, 500, 750, 1050]) {
-      await tester.pump(Duration(milliseconds: ms == 1050 ? 300 : 250));
-      await shot(tester, 'orbital-$ms');
+    final interval = OrbitalAssembly.duration ~/ 5;
+    for (var frame = 1; frame <= 5; frame++) {
+      await tester.pump(interval);
+      await shot(tester, 'orbital-${(interval * frame).inMilliseconds}');
     }
   });
 
@@ -66,6 +68,9 @@ void main() {
     final stopwatch = Stopwatch()..start();
     var previous = Duration.zero;
     var frames = 0;
+    final samples = <FrameTiming>[];
+    tester.binding.addTimingsCallback(samples.addAll);
+    addTearDown(() => tester.binding.removeTimingsCallback(samples.addAll));
     while (home.motion(tester)! < 1 &&
         stopwatch.elapsed < const Duration(seconds: 4)) {
       await tester.runAsync(
@@ -79,10 +84,16 @@ void main() {
     stopwatch.stop();
     final result =
         'hostWallMs=${stopwatch.elapsedMilliseconds}; framePumps=$frames; '
-        'targetMs=${OrbitalAssembly.duration.inMilliseconds}';
+        'targetMs=${OrbitalAssembly.duration.inMilliseconds}; engineFrameTimings=${samples.length}';
     stdout.writeln(result);
     expect(home.motion(tester), 1);
-    expect(stopwatch.elapsedMilliseconds, inInclusiveRange(1050, 1600));
+    expect(
+      stopwatch.elapsedMilliseconds,
+      inInclusiveRange(
+        OrbitalAssembly.duration.inMilliseconds,
+        OrbitalAssembly.duration.inMilliseconds + 550,
+      ),
+    );
   });
 
   for (final width in [320, 360, 390, 412]) {

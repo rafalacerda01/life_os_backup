@@ -150,7 +150,7 @@ void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
   testWidgets(
-    'Splash covers real Home, then controls work during the 1050ms animation',
+    'Splash covers real Home, then controls work during the 2500ms animation',
     (tester) async {
       lifecycle(tester, AppLifecycleState.resumed);
       final semantics = tester.ensureSemantics();
@@ -172,8 +172,8 @@ void main() {
       expect(find.bySemanticsLabel('Notificações'), findsOneWidget);
       semantics.dispose();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(motion(tester), closeTo(250 / 1050, 0.002));
-      await tester.pump(const Duration(milliseconds: 799));
+      expect(motion(tester), closeTo(250 / 2500, 0.002));
+      await tester.pump(const Duration(milliseconds: 2249));
       expect(motion(tester), lessThan(1));
       await tester.pump(const Duration(milliseconds: 1));
       expect(motion(tester), 1);
@@ -290,8 +290,8 @@ void main() {
             .data,
         '89%',
       );
-      expect(motion(tester), closeTo(500 / 1050, 0.002));
-      await tester.pump(const Duration(milliseconds: 550));
+      expect(motion(tester), closeTo(500 / 2500, 0.002));
+      await tester.pump(const Duration(milliseconds: 2000));
       expect(motion(tester), 1);
     },
   );
