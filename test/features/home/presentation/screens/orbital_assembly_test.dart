@@ -60,6 +60,7 @@ Widget orbitalFixture({
   bool directHome = true,
   bool onboardingComplete = true,
   bool reduce = false,
+  double textScale = 1,
   GlobalKey<NavigatorState>? navigator,
 }) => ProviderScope(
   overrides: [
@@ -98,10 +99,14 @@ Widget orbitalFixture({
   ],
   child: OfficialEntryPresentation(
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: localAppTheme(fontFamily: 'Roboto'),
       navigatorKey: navigator,
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: reduce),
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: reduce,
+          textScaler: TextScaler.linear(textScale),
+        ),
         child: LocalProfileAppLock(child: child!),
       ),
       routes: {

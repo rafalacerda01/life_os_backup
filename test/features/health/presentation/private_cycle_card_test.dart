@@ -17,6 +17,7 @@ Widget cycleCardFixture({
   required double scale,
   Brightness brightness = Brightness.dark,
 }) => MaterialApp(
+  debugShowCheckedModeBanner: false,
   theme: ThemeData(brightness: brightness),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
@@ -62,6 +63,7 @@ Widget healthScreenFixture(PlanLimits plan) => ProviderScope(
     medicationsStreamProvider.overrideWith((ref) => Stream.value(const [])),
   ],
   child: MaterialApp(
+    debugShowCheckedModeBanner: false,
     theme: localAppTheme(fontFamily: 'Roboto'),
     routes: {
       '/health/cycle': (_) => const Scaffold(body: Text('Rota protegida')),

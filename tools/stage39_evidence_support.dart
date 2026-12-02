@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +14,8 @@ void installEvidence() {
   );
   setUpAll(() async {
     await initializeDateFormatting('pt_BR');
-    const base =
-        'C:/src/flutter/bin/cache/dart-sdk/bin/resources/devtools/assets/fonts';
+    final cache = File(Platform.resolvedExecutable).parent.parent.parent.parent;
+    final base = '${cache.path}/dart-sdk/bin/resources/devtools/assets/fonts';
     for (final (family, asset) in [
       ('Roboto', '$base/Roboto/Roboto-Regular.ttf'),
       ('MaterialIcons', '$base/MaterialIcons-Regular.otf'),
