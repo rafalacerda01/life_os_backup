@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/core/theme/life_panel.dart';
+import 'package:life_os/features/onboarding/presentation/official_entry_presentation.dart';
+import 'package:life_os/features/settings/presentation/local_profile_screen.dart';
 
 import 'home_screen.dart';
 import 'local_module.dart';
 import 'local_navigation_preferences.dart';
+import 'orbital_assembly.dart';
 
 typedef LocalModulePageBuilder =
     Widget Function(BuildContext context, LocalModule module);
@@ -24,8 +27,64 @@ class LocalNavigationShell extends ConsumerStatefulWidget {
       _LocalNavigationShellState();
 }
 
-class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell> {
+class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _scaffold = GlobalKey<ScaffoldState>();
+  late final AnimationController _orbital;
+  int? _handledReveal;
+  bool _playing = false;
+  bool _drawerOpen = false;
+
+  Animation<double>? _homeMotion(LocalModule current) {
+    final reveal = OfficialEntryReveal.of(context);
+    final admitted = reveal != null && LocalProfileVisibility.of(context);
+    final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    final onHome =
+        current == LocalModule.home && routeIsCurrent && !_drawerOpen;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    // Consume the reveal even when it presents another authorized route.
+    if (admitted && reveal != _handledReveal) {
+      _handledReveal = reveal;
+      if (onHome && !reduceMotion) {
+        _playing = true;
+        _orbital.forward(from: 0);
+      }
+    }
+    if (_playing && (!admitted || !onHome || reduceMotion)) {
+      _orbital.stop();
+      _playing = false;
+    }
+    return _playing ? _orbital.view : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _orbital = AnimationController(
+      vsync: this,
+      duration: OrbitalAssembly.duration,
+    );
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_playing &&
+        (state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused)) {
+      _orbital.stop();
+      setState(() => _playing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _orbital.dispose();
+    super.dispose();
+  }
+
   late LocalModule _selected = widget.startOnDashboard
       ? LocalModule.home
       : LocalModule.tasks;
@@ -37,6 +96,7 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell> {
         LocalModule.defaults;
     final tabs = [LocalModule.home, ...shortcuts];
     final current = tabs.contains(_selected) ? _selected : LocalModule.home;
+    final homeMotion = _homeMotion(current);
     final compactLabels =
         MediaQuery.sizeOf(context).width /
             MediaQuery.textScalerOf(context).scale(1) <
@@ -71,8 +131,12 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell> {
       child: Scaffold(
         key: _scaffold,
         drawer: _LocalDrawer(onOpen: open),
+        onDrawerChanged: (opened) => setState(() => _drawerOpen = opened),
         body: current == LocalModule.home
-            ? HomeScreen(onOpenMenu: () => _scaffold.currentState?.openDrawer())
+            ? HomeScreen(
+                onOpenMenu: () => _scaffold.currentState?.openDrawer(),
+                orbitalProgress: homeMotion,
+              )
             : Builder(builder: (context) => widget.page(context, current)),
         bottomNavigationBar: tabs.length == 1
             ? SafeArea(

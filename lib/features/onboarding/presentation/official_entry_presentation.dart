@@ -23,6 +23,24 @@ class OfficialEntryPresentation extends StatefulWidget {
       _OfficialEntryPresentationState();
 }
 
+/// Identifies a visual reveal for the currently mounted application.
+class OfficialEntryReveal extends InheritedWidget {
+  const OfficialEntryReveal({
+    required this.epoch,
+    required super.child,
+    super.key,
+  });
+
+  final int? epoch;
+
+  static int? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OfficialEntryReveal>()?.epoch;
+
+  @override
+  bool updateShouldNotify(OfficialEntryReveal oldWidget) =>
+      epoch != oldWidget.epoch;
+}
+
 class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
     with WidgetsBindingObserver {
   static const _host = MethodChannel('lifeos.official_local_entry');
@@ -138,7 +156,13 @@ class _OfficialEntryPresentationState extends State<OfficialEntryPresentation>
             offstage: covered,
             child: ExcludeFocus(
               excluding: covered,
-              child: TickerMode(enabled: !covered, child: child),
+              child: TickerMode(
+                enabled: !covered,
+                child: OfficialEntryReveal(
+                  epoch: covered || _background ? null : _entry,
+                  child: child,
+                ),
+              ),
             ),
           ),
         if (covered)

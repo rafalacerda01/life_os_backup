@@ -23,6 +23,8 @@ import 'package:life_os/features/premium/presentation/premium_provider.dart';
 import 'package:life_os/features/study/presentation/providers/study_provider.dart';
 import 'package:life_os/features/tasks/presentation/providers/tasks_provider.dart';
 
+import 'orbital_assembly.dart';
+
 void _retryHomeData(WidgetRef ref) {
   ref.invalidate(dashboardStateProvider);
   ref.invalidate(financeStreamProvider);
@@ -89,9 +91,11 @@ class HomeScreen extends ConsumerStatefulWidget {
     this.now,
     this.scheduleBoundary,
     this.onOpenMenu,
+    this.orbitalProgress,
   });
 
   final VoidCallback? onOpenMenu;
+  final Animation<double>? orbitalProgress;
 
   final DateTime Function()? now;
   final Timer Function(Duration, void Function())? scheduleBoundary;
@@ -246,6 +250,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             formattedDate: formattedDate,
             isPremium: isPremium,
             onOpenMenu: widget.onOpenMenu,
+            orbitalProgress: widget.orbitalProgress,
           );
 
     return Container(
@@ -264,6 +269,8 @@ class _HomeReadyContent extends StatelessWidget {
   final bool isPremium;
   final VoidCallback? onOpenMenu;
 
+  final Animation<double>? orbitalProgress;
+
   const _HomeReadyContent({
     required this.homeState,
     required this.offline,
@@ -272,11 +279,95 @@ class _HomeReadyContent extends StatelessWidget {
     required this.formattedDate,
     required this.isPremium,
     required this.onOpenMenu,
+    required this.orbitalProgress,
   });
 
   @override
   Widget build(BuildContext context) {
     final dashboard = homeState.dashboard!;
+
+    Widget stage(double start, double end, Widget child) => offline
+        ? OrbitalAssembly(
+            progress: orbitalProgress,
+            start: start,
+            end: end,
+            child: child,
+          )
+        : child;
+
+    final content = SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          stage(
+            0,
+            0.4,
+            _HomeHeader(
+              greeting: greeting,
+              userName: userName,
+              formattedDate: formattedDate,
+              isPremium: isPremium,
+              onOpenMenu: onOpenMenu,
+            ),
+          ),
+          const SizedBox(height: 22),
+          stage(
+            0.14,
+            0.66,
+            _MainScoreCard(
+              dashboard: dashboard,
+              orbitalProgress: orbitalProgress,
+            ),
+          ),
+          const SizedBox(height: 16),
+          stage(0.28, 0.8, _MetricsRow(dashboard: dashboard)),
+          const SizedBox(height: 18),
+          stage(
+            0.34,
+            0.88,
+            _PlanDayButton(onTap: () => _showDayPlanner(context, homeState)),
+          ),
+          if (offline) ...[
+            const SizedBox(height: 10),
+            stage(
+              0.38,
+              0.94,
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openHomeRoute(context, '/modules'),
+                  icon: const Icon(Icons.grid_view_rounded),
+                  label: const Text('Explorar módulos'),
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 26),
+          stage(
+            0.44,
+            1,
+            const _HomeSectionHeader(
+              eyebrow: 'VISÃO DO DIA',
+              title: 'Resumo rápido',
+            ),
+          ),
+          const SizedBox(height: 12),
+          stage(0.44, 1, _QuickSummaryGrid(homeState: homeState)),
+          const SizedBox(height: 26),
+          if (!offline) ...[
+            const _HomeSectionHeader(
+              eyebrow: 'LIFE OS INSIGHT',
+              title: 'Sugestão para você',
+            ),
+            const SizedBox(height: 12),
+            const PremiumInsightCard(),
+          ],
+        ],
+      ),
+    );
+
+    if (offline) return content;
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
@@ -291,54 +382,7 @@ class _HomeReadyContent extends StatelessWidget {
           child: child,
         ),
       ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _HomeHeader(
-              greeting: greeting,
-              userName: userName,
-              formattedDate: formattedDate,
-              isPremium: isPremium,
-              onOpenMenu: onOpenMenu,
-            ),
-            const SizedBox(height: 22),
-            _MainScoreCard(dashboard: dashboard),
-            const SizedBox(height: 16),
-            _MetricsRow(dashboard: dashboard),
-            const SizedBox(height: 18),
-            _PlanDayButton(onTap: () => _showDayPlanner(context, homeState)),
-            if (offline) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _openHomeRoute(context, '/modules'),
-                  icon: const Icon(Icons.grid_view_rounded),
-                  label: const Text('Explorar módulos'),
-                ),
-              ),
-            ],
-            const SizedBox(height: 26),
-            const _HomeSectionHeader(
-              eyebrow: 'VISÃO DO DIA',
-              title: 'Resumo rápido',
-            ),
-            const SizedBox(height: 12),
-            _QuickSummaryGrid(homeState: homeState),
-            const SizedBox(height: 26),
-            if (!offline) ...[
-              const _HomeSectionHeader(
-                eyebrow: 'LIFE OS INSIGHT',
-                title: 'Sugestão para você',
-              ),
-              const SizedBox(height: 12),
-              const PremiumInsightCard(),
-            ],
-          ],
-        ),
-      ),
+      child: content,
     );
   }
 }
@@ -523,7 +567,9 @@ class _HomeUnavailableState extends StatelessWidget {
 class _MainScoreCard extends StatelessWidget {
   final DashboardModel dashboard;
 
-  const _MainScoreCard({required this.dashboard});
+  final Animation<double>? orbitalProgress;
+
+  const _MainScoreCard({required this.dashboard, this.orbitalProgress});
 
   @override
   Widget build(BuildContext context) {
@@ -559,46 +605,52 @@ class _MainScoreCard extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: 102,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: 102,
-                  child: CircularProgressIndicator(
-                    value: 1,
-                    strokeWidth: 8,
-                    color: Colors.white.withOpacity(0.06),
-                  ),
-                ),
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: progress),
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 750),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, value, _) => SizedBox.square(
+            child: CustomPaint(
+              foregroundPainter: switch (orbitalProgress) {
+                final progress? => OrbitalScoreHighlight(progress),
+                null => null,
+              },
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.square(
                     dimension: 102,
                     child: CircularProgressIndicator(
-                      value: value,
+                      value: 1,
                       strokeWidth: 8,
-                      strokeCap: StrokeCap.round,
-                      color: score == null
-                          ? Colors.transparent
-                          : AppColors.primary,
+                      color: Colors.white.withOpacity(0.06),
                     ),
                   ),
-                ),
-                Text(
-                  score == null ? '—' : '${score.toInt()}%',
-                  key: const Key('home-overall-score-value'),
-                  style: const TextStyle(
-                    color: AppColors.textMain,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.8,
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: progress),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 750),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) => SizedBox.square(
+                      dimension: 102,
+                      child: CircularProgressIndicator(
+                        value: value,
+                        strokeWidth: 8,
+                        strokeCap: StrokeCap.round,
+                        color: score == null
+                            ? Colors.transparent
+                            : AppColors.primary,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  Text(
+                    score == null ? '—' : '${score.toInt()}%',
+                    key: const Key('home-overall-score-value'),
+                    style: const TextStyle(
+                      color: AppColors.textMain,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 18),

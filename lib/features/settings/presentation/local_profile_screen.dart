@@ -213,6 +213,27 @@ class _NameDialogState extends State<_NameDialog> {
 }
 
 /// Owns access to every route in the local Navigator, including dialogs.
+/// Exposes the existing app-lock presentation state to visual transitions.
+class LocalProfileVisibility extends InheritedWidget {
+  const LocalProfileVisibility({
+    required this.visible,
+    required super.child,
+    super.key,
+  });
+
+  final bool visible;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<LocalProfileVisibility>()
+          ?.visible ??
+      true;
+
+  @override
+  bool updateShouldNotify(LocalProfileVisibility oldWidget) =>
+      visible != oldWidget.visible;
+}
+
 class LocalProfileAppLock extends ConsumerStatefulWidget {
   const LocalProfileAppLock({required this.child, super.key});
   final Widget child;
@@ -277,7 +298,13 @@ class _LocalProfileAppLockState extends ConsumerState<LocalProfileAppLock>
           offstage: !visible,
           child: ExcludeFocus(
             excluding: !visible,
-            child: TickerMode(enabled: visible, child: widget.child),
+            child: TickerMode(
+              enabled: visible,
+              child: LocalProfileVisibility(
+                visible: visible,
+                child: widget.child,
+              ),
+            ),
           ),
         ),
         if (values?.onboardingComplete == false)

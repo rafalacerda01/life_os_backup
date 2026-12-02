@@ -21,6 +21,7 @@ import 'package:life_os/features/health/presentation/cycle/cycle_daily_pill_cont
 import 'package:life_os/features/health/presentation/cycle/cycle_reminder_preferences.dart';
 import 'package:life_os/features/health/presentation/providers/health_provider.dart';
 import 'package:life_os/features/health/presentation/local_medication_reminder_dialog.dart';
+import 'widgets/private_cycle_card.dart';
 
 typedef MedicationAdder =
     Future<void> Function(String name, DateTime startDate, int? durationDays);
@@ -692,18 +693,7 @@ class HealthScreen extends ConsumerWidget {
                         const SizedBox(height: 28),
 
                         if (offline)
-                          Card(
-                            color: _surface,
-                            child: ListTile(
-                              title: const Text('Ciclo menstrual'),
-                              subtitle: const Text(
-                                'Acompanhamento opcional neste dispositivo',
-                              ),
-                              onTap: () => Navigator.of(
-                                context,
-                              ).pushNamed('/health/cycle'),
-                            ),
-                          )
+                          const PrivateCycleCard()
                         else
                           CycleHealthSummaryCard(
                             health: health,
