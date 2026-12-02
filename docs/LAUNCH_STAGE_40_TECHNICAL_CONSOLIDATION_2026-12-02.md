@@ -14,10 +14,11 @@ A branch de desenvolvimento passou de `a6989760d863a5eff2dbdecbf287c2f2ff91a3f6`
 git -c push.followTags=false push --porcelain origin 9d235fee14d315934619f3ddc00bc207020de8d0:refs/heads/refactor/launch-local-first-20261117
 ```
 
-Nenhum deploy foi observado no escopo consultado da Vercel por SHA ou por vínculo de repositório. A lista de deploys do GitHub também permaneceu vazia. Os commits da Etapa 40 permaneceram locais. Revisão local observada `3a20ff276c301ed3da9f8ce302c74cdc21ca7524`. Código usado no binário `3a20ff276c301ed3da9f8ce302c74cdc21ca7524`.
+Nenhum deploy foi observado no escopo consultado da Vercel por SHA ou por vínculo de repositório. A lista de deploys do GitHub também permaneceu vazia. Os commits da Etapa 40 permaneceram locais. Revisão local observada `dc681f727a35c35b3ce580f6ccdd9745609f1a18`. Código usado no binário `3a20ff276c301ed3da9f8ce302c74cdc21ca7524`.
 
 - `1b67356 Extend Orbital Assembly to 2500 milliseconds`
 - `3a20ff2 Record measured Flutter build and raster times for Orbital`
+- `dc681f7 Record Stage 40 technical and Android qualification`
 
 ## C. Orbital Assembly
 
@@ -25,7 +26,7 @@ O controlador passou de 1.050 para 2.500 ms. Os intervalos já proporcionais for
 
 O ensaio Flutter mediu 2509 ms. Registrou 121 amostras FrameTiming, com referência de 60 Hz, p95 de build de 5 µs, p95 de raster de 1 µs e 1 amostra com intervalo total acima de 16,667 µs. Há 110 amostras de raster igual a zero e o tempo total inclui agendamento do harness. O dado de host mede este ensaio de widgets. Fluidez e pressão de memória no aparelho continuam pendentes. PSS do processo após abertura fria e após as entradas e verificações do AVD. API 34, 96946 → 118835 KiB. São amostras do processo completo.
 
-Tempos nativos da Cosmic Dawn observados. API 28, cold 5012 ms, API 28, launcher 5016 ms, API 28, otherApp 5020 ms, API 34, cold 5054 ms, API 34, launcher 5063 ms, API 34, otherApp 5119 ms. A versão mantém a arte original e o tempo intencional de 5.000 ms. A Home responde depois da Splash e da admissão. A recriação isolada da Activity permanece pendente. Retorno ou reinício de processo têm evidência própria.
+Tempos nativos da Cosmic Dawn observados. API 28, cold 5012 ms, API 28, launcher 5016 ms, API 28, otherApp 5020 ms, API 34, cold 5054 ms, API 34, launcher 5063 ms, API 34, otherApp 5119 ms. A versão mantém a arte original e o tempo intencional de 5.000 ms. A Home responde depois da Splash e da admissão. A recriação isolada foi observada nas APIs 28, 34, com o mesmo PID e a tarefa reaparecendo na rota retida. A sonda iniciou uma tarefa Android nova para recriar apenas a Activity. [Referência dos flags de Intent](https://developer.android.com/reference/android/content/Intent#FLAG_ACTIVITY_CLEAR_TASK)
 
 ## D. Triagem histórica
 
@@ -56,8 +57,8 @@ Dos 43 gates revisados, 0 foram promovidos. A matriz de 122 ficou com 79 PASS, 4
 
 | Ambiente | Retenção v19 → v20 | UID preservado | Recriação de Activity |
 | --- | --- | --- | --- |
-| API 28 | PASS | PASS | NOT_VERIFIED |
-| API 34 | PASS | PASS | NOT_VERIFIED |
+| API 28 | PASS | PASS | PASS |
+| API 34 | PASS | PASS | PASS |
 
 A retenção compara o nome local, ordem de atalhos, tarefa individual criada e reaberta no v19, hábito, saldo em centavos, lista de Mercado e histórico sintético do Ciclo. O teste de atualização verificou o hash do APK instalado, a admissão nativa e a reabertura do banco. As preferências confirmadas diretamente são a navegação personalizada e as proteções verificadas. O perfil protegido manteve o desafio independente após o upgrade. Cancelar preservou a barreira, confirmar liberou a rota e o registro parcial foi reaberto. O Android registrou FLAG_SECURE para a janela do aplicativo nas APIs 28, 34. As amostras de captura não sustentam uma conclusão ampla sobre Recents, gravação e espelhamento físicos.
 
@@ -69,7 +70,7 @@ A qualificação para teste sintético está **PASS**. A compatibilidade de pág
 
 ## H. Armazenamento
 
-Espaço inicial de 22,23 GiB (23,868,571,648 bytes), mínimo amostrado de 15,39 GiB e final de 15,64 GiB (16,794,263,552 bytes). Foi reutilizado o cache Gradle e preservado o APK v19. A bancada em 16 KiB aproveitou a imagem local existente e permanece isolada. Foram preservadas 396 evidências da Etapa 39 e excluídos zero arquivos por ação da etapa. As duplicações inventariadas anteriormente permanecem preservadas.
+Espaço inicial de 22,23 GiB (23,868,571,648 bytes), mínimo amostrado de 15,39 GiB e final de 15,63 GiB (16,787,156,992 bytes). Foi reutilizado o cache Gradle e preservado o APK v19. A bancada em 16 KiB aproveitou a imagem local existente e permanece isolada. Foram preservadas 396 evidências da Etapa 39 e excluídos zero arquivos por ação da etapa. As duplicações inventariadas anteriormente permanecem preservadas.
 
 ## I. Pendências para lançamento
 
