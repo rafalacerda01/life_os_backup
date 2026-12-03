@@ -23,9 +23,19 @@ internal fun confirmAlarm(persist: (AlarmPhase) -> Unit, arm: () -> Unit) {
 }
 
 /** Advancing the durable occurrence first allows an interrupted delivery to be missed, never replayed. */
-internal fun consumeAlarm(advance: () -> Unit, post: () -> Boolean): Boolean {
+internal fun consumeAlarm(
+    advance: () -> Unit,
+    post: () -> Boolean,
+    finish: (Boolean) -> Unit = {},
+): Boolean {
     advance()
-    return post()
+    var published = false
+    try {
+        published = post()
+        return published
+    } finally {
+        finish(published)
+    }
 }
 
 private const val MISSED_OCCURRENCE_GRACE_MILLIS = 15 * 60 * 1000L

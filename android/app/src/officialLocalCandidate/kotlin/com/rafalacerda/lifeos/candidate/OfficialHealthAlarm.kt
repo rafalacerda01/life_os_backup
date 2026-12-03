@@ -147,16 +147,9 @@ internal class OfficialHealthAlarm(
             advance = {
                 if (following == null) entries.remove(id) else entries[id] = following
                 save(entries)
-                disarm(current.token)
-                cleanRetired(current)
                 Log.i(STARTUP_LOG, "HEALTH_OCCURRENCE_CONSUMED")
             },
             post = {
-                if (following != null && allowed()) {
-                    try { reconcile(entries, following) } catch (_: Exception) {
-                        Log.i(STARTUP_LOG, "HEALTH_RECURRENCE_PENDING")
-                    }
-                }
                 if (dueDate != today || (current.expires != null && now >= current.expires) || !allowed()) {
                     false
                 } else {
@@ -168,6 +161,21 @@ internal class OfficialHealthAlarm(
                         Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_FAILED")
                         false
                     }
+                }
+            },
+            finish = { published ->
+                // A failure retiring an old operation must not prevent publishing the due one.
+                // Its replacement uses the same notification tag, so preserve a successful post.
+                try {
+                    disarm(current.token)
+                    if (published) current.retired?.let { disarm(it) } else cleanRetired(current)
+                } catch (_: RuntimeException) {
+                    Log.i(STARTUP_LOG, "HEALTH_ALARM_RETIREMENT_PENDING")
+                }
+                try {
+                    if (following != null && allowed()) reconcile(entries, following)
+                } catch (_: Exception) {
+                    Log.i(STARTUP_LOG, "HEALTH_RECURRENCE_PENDING")
                 }
             },
         )

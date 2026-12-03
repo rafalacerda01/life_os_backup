@@ -932,12 +932,14 @@ class HealthScreen extends ConsumerWidget {
                     size: 15,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'Estado registrado: ${health.mood}',
-                    style: const TextStyle(
-                      color: _moodColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Estado registrado: ${health.mood}',
+                      style: const TextStyle(
+                        color: _moodColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
