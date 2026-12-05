@@ -9,8 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.Instant
@@ -31,18 +32,6 @@ internal class OfficialHealthAlarm(
     private val staging = File(fence.root, "health-reminders.pending")
     private val alarms get() = context.getSystemService(AlarmManager::class.java)
     private val notifications get() = context.getSystemService(NotificationManager::class.java)
-
-    private data class Entry(
-        val id: String,
-        val minute: Int,
-        val expires: Long?,
-        val token: String,
-        val due: Long,
-        val zone: String,
-        val lastDate: Long?,
-        val phase: AlarmPhase = AlarmPhase.ARMING,
-        val retired: String? = null,
-    )
 
     fun status(id: String): Map<String, Any?> {
         requireId(id)
@@ -65,7 +54,7 @@ internal class OfficialHealthAlarm(
         val entries = load()
         if (!allowed()) return false
         val old = entries[id]
-        if (old == null && entries.size >= MAX_ENTRIES) throw StartupDenied("HEALTH_REMINDER_LIMIT")
+        if (old == null && entries.size >= OfficialHealthAlarmRecord.MAX_ENTRIES) throw StartupDenied("HEALTH_REMINDER_LIMIT")
         if (old?.phase == AlarmPhase.CANCELLED) finishCancellation(entries, old)
         else if (old != null) cleanRetired(old)
         val previous = entries[id]
@@ -82,7 +71,7 @@ internal class OfficialHealthAlarm(
             notifications.cancel(id, NOTIFICATION_ID)
             return
         }
-        val cancelled = entry.copy(phase = AlarmPhase.CANCELLED)
+        val cancelled = entry.copy(phase = AlarmPhase.CANCELLED, publication = null)
         entries[id] = cancelled
         save(entries)
         finishCancellation(entries, cancelled)
@@ -95,9 +84,25 @@ internal class OfficialHealthAlarm(
         var reclaimed = false
         for (old in entries.values.toList()) {
             if (old.phase == AlarmPhase.CANCELLED || (old.expires != null && old.expires <= now)) {
-                entries[old.id] = old.copy(phase = AlarmPhase.CANCELLED)
+                entries[old.id] = old.copy(phase = AlarmPhase.CANCELLED, publication = null)
                 save(entries)
                 finishCancellation(entries, old)
+                continue
+            }
+            if (old.publication != null) {
+                val eligible = !clockChanged && old.zone == zone.id &&
+                    healthPublicationEligible(old.due, now, old.expires, zone, isRecovery = true)
+                if (old.publication == HealthPublication.FINISHED || !eligible) {
+                    val finished = old.copy(publication = HealthPublication.FINISHED)
+                    entries[old.id] = finished
+                    save(entries)
+                    finishPublication(entries, finished)
+                    reclaimed = true
+                } else if (allowed()) {
+                    // Keep work on the receiver instead of publishing every pending entry in this loop.
+                    armRecovery(old, RESTORE_DELAY_MILLIS)
+                    reclaimed = true
+                }
                 continue
             }
             val replace = clockChanged || old.zone != zone.id ||
@@ -133,68 +138,104 @@ internal class OfficialHealthAlarm(
         val entries = load()
         val current = entries[id] ?: throw StartupDenied("HEALTH_REMINDER_STALE")
         val now = System.currentTimeMillis()
-        if (current.phase == AlarmPhase.CANCELLED || current.phase == AlarmPhase.FAILED ||
-            intent.data != uri(current.token) || intent.getStringExtra("namespace") != state.namespace ||
-            intent.getLongExtra("epoch", -1) != state.epoch || intent.getLongExtra("due", -1) != current.due ||
-            current.zone != ZoneId.systemDefault().id || now < current.due
+        val recovery = intent.data == uri(current.token, recovery = true)
+        val zone = ZoneId.systemDefault()
+        if (!healthCallbackMatches(
+                current,
+                matchesToken = recovery || intent.data == uri(current.token),
+                matchesNamespace = intent.getStringExtra("namespace") == state.namespace,
+                matchesEpoch = intent.getLongExtra("epoch", -1) == state.epoch,
+                due = intent.getLongExtra("due", -1),
+                now = now,
+                zone = zone,
+            )
         ) throw StartupDenied("HEALTH_REMINDER_STALE")
 
-        val zone = ZoneId.of(current.zone)
-        val dueDate = Instant.ofEpochMilli(current.due).atZone(zone).toLocalDate()
-        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        val following = next(id, current.minute, current.expires, dueDate.toEpochDay())
-        return consumeAlarm(
-            advance = {
-                if (following == null) entries.remove(id) else entries[id] = following
-                save(entries)
-                Log.i(STARTUP_LOG, "HEALTH_OCCURRENCE_CONSUMED")
-            },
-            post = {
-                if (dueDate != today || (current.expires != null && now >= current.expires) || !allowed()) {
-                    false
-                } else {
-                    try {
-                        postNotification(id)
-                        Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_ACCEPTED")
-                        true
-                    } catch (_: RuntimeException) {
-                        Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_FAILED")
-                        false
-                    }
-                }
-            },
-            finish = { published ->
-                // A failure retiring an old operation must not prevent publishing the due one.
-                // Its replacement uses the same notification tag, so preserve a successful post.
-                try {
-                    disarm(current.token)
-                    if (published) current.retired?.let { disarm(it) } else cleanRetired(current)
-                } catch (_: RuntimeException) {
-                    Log.i(STARTUP_LOG, "HEALTH_ALARM_RETIREMENT_PENDING")
-                }
-                try {
-                    if (following != null && allowed()) reconcile(entries, following)
-                } catch (_: Exception) {
-                    Log.i(STARTUP_LOG, "HEALTH_RECURRENCE_PENDING")
-                }
-            },
+        var work = current
+        fun persist(phase: HealthPublication) {
+            val updated = work.copy(publication = phase)
+            entries[updated.id] = updated
+            save(entries)
+            work = updated
+        }
+
+        val eligible = healthPublicationEligible(current.due, now, current.expires, zone,
+            isRecovery = recovery || current.publication != null)
+        if (current.publication == null) {
+            if (eligible && healthPublicationEligible(current.due, now, current.expires, zone, isRecovery = true)) {
+                // Register the bounded wakeup first so that a persisted intent has a way to run.
+                tryArmRecovery(current)
+            }
+            persist(if (eligible) HealthPublication.PENDING else HealthPublication.FINISHED)
+        }
+        val published = processHealthPublication(
+            phase = checkNotNull(work.publication),
+            eligible = eligible,
+            allowed = ::allowed,
+            isActive = { hasActivePublication(current) },
+            ensureRecovery = { tryArmRecovery(current) },
+            persist = ::persist,
+            post = { quiet -> postNotification(current, quiet) },
         )
+        if (work.publication == HealthPublication.FINISHED) finishPublication(entries, work)
+        return published
     }
 
-    private fun postNotification(id: String) {
-        val channel = NotificationChannel(CHANNEL, "Lembretes privados", NotificationManager.IMPORTANCE_DEFAULT)
-        channel.lockscreenVisibility = Notification.VISIBILITY_SECRET
-        notifications.createNotificationChannel(channel)
-        val open = PendingIntent.getActivity(context, NOTIFICATION_ID,
-            Intent(context, OfficialStartupActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val message = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
-            .setContentTitle("Life OS").setContentText("Você tem um lembrete.")
-            .setVisibility(Notification.VISIBILITY_SECRET).setAutoCancel(true).setContentIntent(open).build()
-        notifications.notify(id, NOTIFICATION_ID, message)
+    private fun hasActivePublication(entry: HealthAlarmEntry): Boolean = notifications.activeNotifications.any {
+        it.tag == entry.id && it.id == NOTIFICATION_ID &&
+            it.notification.extras.getString(PUBLICATION_TOKEN) == entry.token
     }
 
-    private fun finishCancellation(entries: MutableMap<String, Entry>, entry: Entry) {
+    private fun postNotification(entry: HealthAlarmEntry, quiet: Boolean): HealthPostResult {
+        if (!allowed()) return HealthPostResult.PERMISSION_DENIED
+        return try {
+            val channel = NotificationChannel(CHANNEL, "Lembretes privados", NotificationManager.IMPORTANCE_DEFAULT)
+            channel.lockscreenVisibility = Notification.VISIBILITY_SECRET
+            notifications.createNotificationChannel(channel)
+            val open = PendingIntent.getActivity(context, NOTIFICATION_ID,
+                Intent(context, OfficialStartupActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val message = Notification.Builder(context, CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle("Life OS").setContentText("Você tem um lembrete.")
+                .setVisibility(Notification.VISIBILITY_SECRET).setAutoCancel(true).setContentIntent(open)
+                .setExtras(Bundle().apply { putString(PUBLICATION_TOKEN, entry.token) })
+            if (quiet) {
+                // This explicit group has no summary. Child notifications are suppressed for alerts.
+                message.setOnlyAlertOnce(true)
+                message.setGroup(RECOVERY_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            }
+            if (!allowed()) return HealthPostResult.PERMISSION_DENIED
+            notifications.notify(entry.id, NOTIFICATION_ID, message.build())
+            Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_ACCEPTED")
+            HealthPostResult.SUBMITTED
+        } catch (_: RuntimeException) {
+            Log.i(STARTUP_LOG, "HEALTH_NOTIFICATION_POST_UNKNOWN")
+            HealthPostResult.UNKNOWN
+        }
+    }
+
+    private fun finishPublication(entries: MutableMap<String, HealthAlarmEntry>, current: HealthAlarmEntry) {
+        val dueDate = Instant.ofEpochMilli(current.due).atZone(ZoneId.of(current.zone)).toLocalDate()
+        val following = next(current.id, current.minute, current.expires, dueDate.toEpochDay())?.copy(
+            // Repeating finalization after interruption must replace the same next operation.
+            token = followingHealthOccurrenceToken(current.token),
+        )
+        if (following == null) {
+            entries.remove(current.id)
+        } else if (!allowed()) {
+            entries[current.id] = following
+        } else {
+            // Keep the completed receipt on disk until Android has accepted the next occurrence.
+            arm(following)
+            entries[current.id] = following.copy(phase = AlarmPhase.CONFIRMED)
+        }
+        save(entries)
+        Log.i(STARTUP_LOG, "HEALTH_OCCURRENCE_CONSUMED")
+        disarm(current.token)
+        current.retired?.let { disarm(it) }
+    }
+
+    private fun finishCancellation(entries: MutableMap<String, HealthAlarmEntry>, entry: HealthAlarmEntry) {
         disarm(entry.token)
         cleanRetired(entry)
         notifications.cancel(entry.id, NOTIFICATION_ID)
@@ -202,14 +243,14 @@ internal class OfficialHealthAlarm(
         save(entries)
     }
 
-    private fun cleanRetired(entry: Entry) {
+    private fun cleanRetired(entry: HealthAlarmEntry) {
         entry.retired?.let { token ->
             disarm(token)
             notifications.cancel(entry.id, NOTIFICATION_ID)
         }
     }
 
-    private fun reconcile(entries: MutableMap<String, Entry>, entry: Entry) {
+    private fun reconcile(entries: MutableMap<String, HealthAlarmEntry>, entry: HealthAlarmEntry) {
         confirmAlarm(persist = { phase ->
             entries[entry.id] = entry.copy(phase = phase, retired = entry.retired.takeUnless { phase == AlarmPhase.CONFIRMED })
             save(entries)
@@ -224,7 +265,7 @@ internal class OfficialHealthAlarm(
 
     private fun exact() = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
 
-    private fun next(id: String, minute: Int, expires: Long?, lastDate: Long?): Entry? {
+    private fun next(id: String, minute: Int, expires: Long?, lastDate: Long?): HealthAlarmEntry? {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val time = LocalTime.of(minute / 60, minute % 60)
@@ -236,78 +277,67 @@ internal class OfficialHealthAlarm(
         }
         val due = day.atTime(time).atZone(zone).toInstant().toEpochMilli()
         if (expires != null && due >= expires) return null
-        return Entry(id, minute, expires, UUID.randomUUID().toString(), due, zone.id, lastDate)
+        return HealthAlarmEntry(id, minute, expires, UUID.randomUUID().toString(), due, zone.id, lastDate)
     }
 
-    private fun load(): MutableMap<String, Entry> {
+    private fun load(): MutableMap<String, HealthAlarmEntry> {
         val entries = if (record.exists()) parseRecord() else linkedMapOf()
         fence.discardUnpublishedAlarmRecord(staging)
         return entries
     }
 
-    private fun parseRecord(): MutableMap<String, Entry> {
+    private fun parseRecord(): MutableMap<String, HealthAlarmEntry> {
         if (record.canonicalFile != record.absoluteFile || !record.isFile || record.length() !in 1..16384) invalid()
-        val json = JSONObject(record.readText())
-        val version = json.opt("version")
-        if (json.length() != 4 || version !in setOf(1, 2)) invalid()
-        if (json.opt("namespace") != state.namespace || number(json.opt("epoch")) != state.epoch) {
-            throw StartupDenied("HEALTH_REMINDER_IDENTITY_MISMATCH")
-        }
-        val entries = json.optJSONArray("entries") ?: invalid()
-        if (entries.length() > MAX_ENTRIES) invalid()
-        val result = linkedMapOf<String, Entry>()
-        for (index in 0 until entries.length()) {
-            val item = entries.getJSONObject(index)
-            val id = item.opt("id") as? String ?: invalid()
-            val token = item.opt("token") as? String ?: invalid()
-            val minute = item.opt("minute") as? Int ?: invalid()
-            val due = number(item.opt("due"))
-            val expires = optionalNumber(item, "expires")
-            val lastDate = optionalNumber(item, "lastDate")
-            val zone = item.opt("zone") as? String ?: invalid()
-            if (item.length() != (if (version == 1) 7 else 9) || !ID.matches(id) || !ID.matches(token) || id in result || minute !in 0..1439 ||
-                due < 1 || (expires != null && due >= expires) || zone.length > 64 ||
-                (lastDate != null && lastDate !in -365000L..365000L)
-            ) invalid()
-            ZoneId.of(zone)
-            val phase = if (version == 1) AlarmPhase.ARMING else
-                AlarmPhase.entries.singleOrNull { it.name == item.opt("phase") } ?: invalid()
-            val retired = if (version == 1 || item.get("retired") === JSONObject.NULL) null else
-                item.opt("retired") as? String ?: invalid()
-            if (retired != null && (!ID.matches(retired) || retired == token)) invalid()
-            result[id] = Entry(id, minute, expires, token, due, zone, lastDate, phase, retired)
-        }
-        return result
+        return OfficialHealthAlarmRecord.decode(JSONObject(record.readText()), state.namespace, state.epoch)
     }
 
-    private fun save(entries: Map<String, Entry>) {
-        val items = JSONArray()
-        entries.values.forEach { entry -> items.put(JSONObject().put("id", entry.id).put("minute", entry.minute)
-            .put("expires", entry.expires ?: JSONObject.NULL).put("token", entry.token).put("due", entry.due)
-            .put("zone", entry.zone).put("lastDate", entry.lastDate ?: JSONObject.NULL)
-            .put("phase", entry.phase.name).put("retired", entry.retired ?: JSONObject.NULL)) }
-        fence.writeRecord(record, staging, JSONObject().put("version", 2)
-            .put("namespace", state.namespace).put("epoch", state.epoch).put("entries", items))
+    private fun save(entries: Map<String, HealthAlarmEntry>) {
+        fence.writeRecord(record, staging, OfficialHealthAlarmRecord.encode(entries, state.namespace, state.epoch))
     }
 
-    private fun uri(token: String) = Uri.parse("lifeos-candidate://health-reminder/$token")
+    private fun uri(token: String, recovery: Boolean = false): Uri {
+        val destination = if (recovery) "health-recovery" else "health-reminder"
+        return Uri.parse("lifeos-candidate://$destination/$token")
+    }
 
-    private fun pending(token: String, flags: Int, entry: Entry? = null) = PendingIntent.getBroadcast(
+    private fun pending(token: String, flags: Int, entry: HealthAlarmEntry? = null, recovery: Boolean = false) = PendingIntent.getBroadcast(
         context, NOTIFICATION_ID, Intent(context, OfficialTaskAlarmReceiver::class.java).setAction(HEALTH_DELIVERY)
-            .setData(uri(token)).also {
+            .setData(uri(token, recovery)).also {
                 if (entry != null) it.putExtra("id", entry.id).putExtra("namespace", state.namespace)
                     .putExtra("epoch", state.epoch).putExtra("due", entry.due)
             }, flags or PendingIntent.FLAG_IMMUTABLE,
     )
 
     private fun disarm(token: String) {
-        pending(token, PendingIntent.FLAG_NO_CREATE)?.let {
-            alarms.cancel(it)
-            it.cancel()
+        for (recovery in listOf(false, true)) {
+            pending(token, PendingIntent.FLAG_NO_CREATE, recovery = recovery)?.let {
+                alarms.cancel(it)
+                it.cancel()
+            }
         }
     }
 
-    private fun arm(entry: Entry) {
+    private fun armRecovery(entry: HealthAlarmEntry, delay: Long) {
+        val operation = checkNotNull(pending(entry.token, PendingIntent.FLAG_UPDATE_CURRENT, entry, recovery = true))
+        try {
+            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + delay, operation)
+        } catch (error: RuntimeException) {
+            operation.cancel()
+            throw error
+        }
+    }
+
+    private fun tryArmRecovery(entry: HealthAlarmEntry) {
+        try {
+            armRecovery(entry, RECOVERY_DELAY_MILLIS)
+        } catch (_: RuntimeException) {
+            // Boot and Activity reconciliation can still recover authenticated pending records.
+            Log.i(STARTUP_LOG, "HEALTH_RECOVERY_WAKE_UNAVAILABLE")
+        }
+    }
+
+    private fun arm(entry: HealthAlarmEntry) {
         val operation = checkNotNull(pending(entry.token, PendingIntent.FLAG_UPDATE_CURRENT, entry))
         try {
             if (exact()) {
@@ -326,24 +356,16 @@ internal class OfficialHealthAlarm(
     }
 
     private fun requireId(id: String) {
-        if (!ID.matches(id)) throw StartupDenied("HEALTH_REMINDER_ID_INVALID")
+        if (!OfficialHealthAlarmRecord.ID.matches(id)) throw StartupDenied("HEALTH_REMINDER_ID_INVALID")
     }
-
-    private fun number(value: Any?): Long = when (value) {
-        is Int -> value.toLong()
-        is Long -> value
-        else -> invalid()
-    }
-
-    private fun optionalNumber(item: JSONObject, key: String): Long? =
-        if (item.get(key) == JSONObject.NULL) null else number(item.get(key))
 
     private fun invalid(): Nothing = throw StartupDenied("HEALTH_REMINDER_RECORD_INVALID")
 
     private companion object {
-        val ID = Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
-        // Thirty medication slots and two optional cycle slots. Free quotas still live in Dart.
-        const val MAX_ENTRIES = 32
+        const val RECOVERY_DELAY_MILLIS = 120_000L
+        const val RESTORE_DELAY_MILLIS = 2_000L
+        const val RECOVERY_GROUP = "official_private_recovery"
+        const val PUBLICATION_TOKEN = "lifeos.publication_token"
         const val CHANNEL = "official_local_private_reminder"
         const val NOTIFICATION_ID = 22002
     }
