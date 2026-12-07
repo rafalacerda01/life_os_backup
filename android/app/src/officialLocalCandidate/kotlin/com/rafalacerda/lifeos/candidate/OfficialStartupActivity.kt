@@ -159,7 +159,7 @@ private object CandidateSession {
             flutter.plugins.add(com.github.dart_lang.jni.JniPlugin())
             flutter.plugins.add(com.github.dart_lang.jni_flutter.JniFlutterPlugin())
             flutter.plugins.add(io.flutter.plugins.sharedpreferences.SharedPreferencesPlugin())
-            flutter.plugins.add(io.flutter.plugins.localauth.LocalAuthPlugin())
+            flutter.plugins.add(io.flutter.plugins.localauth.OfficialLifecycleLocalAuthPlugin())
             flutter.plugins.add(com.baseflow.permissionhandler.PermissionHandlerPlugin())
             MethodChannel(flutter.dartExecutor.binaryMessenger, "lifeos.official_local_candidate").setMethodCallHandler { call, result ->
                 if (call.method == "admission") {

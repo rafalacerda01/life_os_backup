@@ -133,7 +133,7 @@ android {
     }
     if (officialStartup) {
         // The default host registers its local Kotlin plugin list after native admission.
-        sourceSets.getByName("main").java.setSrcDirs(emptyList<String>())
+        sourceSets.getByName("main").java.setSrcDirs(listOf("src/officialLocalCandidate/java"))
         listOf("debug", "profile", "release").forEach { buildType ->
             sourceSets.getByName(buildType).manifest.srcFile("src/officialLocalCandidate/AndroidManifest.xml")
             sourceSets.getByName(buildType).res.srcDir("src/officialLocalCandidate/res")
