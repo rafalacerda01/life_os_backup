@@ -57,6 +57,19 @@ class CommercialCheckout extends ChangeNotifier {
   CheckoutState get state => _state;
   String? price(CommercialPlan plan) => _offers[plan]?.formattedPrice;
 
+  bool matchesBrlComparison(int monthlyCents, int annualCents) {
+    bool matches(CommercialPlan plan, int cents) {
+      final offer = _offers[plan];
+      return offer != null &&
+          offer.currencyCode == 'BRL' &&
+          offer.rawPrice.isFinite &&
+          (offer.rawPrice * 100).round() == cents;
+    }
+
+    return matches(CommercialPlan.monthly, monthlyCents) &&
+        matches(CommercialPlan.annual, annualCents);
+  }
+
   Future<void> catalog() async {
     _set(CheckoutState.loading);
     _offers.clear();

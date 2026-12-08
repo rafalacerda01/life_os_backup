@@ -161,6 +161,15 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
     const twelveMonths = monthly * 12;
     const savings = twelveMonths - annual;
     final money = LocalPremiumScreen._money;
+    final checkout = widget.checkout;
+    final monthlyPrice = checkout == null
+        ? money(monthly)
+        : checkout.price(CommercialPlan.monthly) ?? 'Oferta indisponível';
+    final annualPrice = checkout == null
+        ? money(annual)
+        : checkout.price(CommercialPlan.annual) ?? 'Oferta indisponível';
+    final showApprovedComparison =
+        checkout == null || checkout.matchesBrlComparison(monthly, annual);
     final percentage = NumberFormat.decimalPatternDigits(
       locale: 'pt_BR',
       decimalDigits: 1,
@@ -228,7 +237,7 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
                       _Offer(
                         annual: true,
                         title: 'Premium anual',
-                        price: money(annual),
+                        price: annualPrice,
                         interval: 'por ano',
                         selected: _selected == _Term.annual,
                         sweep: _allowMotion ? _lightSweep : null,
@@ -236,46 +245,48 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
                             setState(() => _selected = _Term.annual),
                         details: [
                           const Text('Cobrança anual integral.'),
-                          Text(
-                            'Equivalente a ${money((annual + 6) ~/ 12)} por mês.',
-                          ),
-                          const SizedBox(height: 12),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF271846),
-                              borderRadius: BorderRadius.circular(14),
+                          if (showApprovedComparison) ...[
+                            Text(
+                              'Equivalente a ${money((annual + 6) ~/ 12)} por mês.',
                             ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Economize ${money(savings)}',
-                                    style: text.titleLarge?.copyWith(
-                                      color: _light,
-                                      fontWeight: FontWeight.w800,
+                            const SizedBox(height: 12),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF271846),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Economize ${money(savings)}',
+                                      style: text.titleLarge?.copyWith(
+                                        color: _light,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    '$percentage% de economia',
-                                    style: const TextStyle(color: _light),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    'Doze mensalidades de ${money(monthly)} totalizam ${money(twelveMonths)}.',
-                                  ),
-                                ],
+                                    Text(
+                                      '$percentage% de economia',
+                                      style: const TextStyle(color: _light),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      'Doze mensalidades de ${money(monthly)} totalizam ${money(twelveMonths)}.',
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 12),
                       _Offer(
                         annual: false,
                         title: 'Premium mensal',
-                        price: money(monthly),
+                        price: monthlyPrice,
                         interval: 'por mês',
                         selected: _selected == _Term.monthly,
                         sweep: _allowMotion ? _lightSweep : null,

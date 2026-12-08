@@ -418,6 +418,8 @@ void main() {
       await checkout.catalog();
       expect(checkout.price(CommercialPlan.monthly), 'R\$ 19,90');
       expect(checkout.price(CommercialPlan.annual), 'R\$ 179,90');
+      expect(checkout.matchesBrlComparison(1990, 17990), true);
+      expect(checkout.matchesBrlComparison(2090, 17990), false);
       await checkout.purchase(CommercialPlan.annual);
       expect(billing.selectedPlan, 'annual');
       billing.emit(PlayPurchaseState.canceled, '', product);
