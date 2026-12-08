@@ -7,6 +7,10 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/database/app_database.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
+import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
+import 'package:life_os/features/goals/data/models/local/repositories/goal_repository.dart';
+import 'package:life_os/features/habits/data/repositories/habits_repository.dart';
+import 'package:life_os/features/health/data/repositories/health_repository.dart';
 import 'package:life_os/features/market/data/market_repository.dart';
 import 'package:life_os/features/premium/commercial/authority.dart';
 import 'package:life_os/features/premium/commercial/checkout.dart';
@@ -14,6 +18,8 @@ import 'package:life_os/features/premium/commercial/commercial_client.dart';
 import 'package:life_os/features/premium/commercial/receipt.dart';
 import 'package:life_os/features/premium/data/services/google_play_billing_client.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
+import 'package:life_os/features/study/data/study_repository.dart';
+import 'package:life_os/features/tasks/presentation/providers/tasks_provider.dart';
 import 'package:pointycastle/export.dart';
 
 class MemoryReceiptStore implements CommercialReceiptStore {
@@ -440,6 +446,47 @@ void main() {
       );
       addTearDown(database.close);
       final market = MarketRepository(database);
+      final tasks = TasksRepository.local(database);
+      final finance = FinanceRepository.local(database);
+      final habits = HabitsRepository.local(database);
+      final goals = GoalRepository.local(database);
+      final study = StudyRepository.local(database);
+      final health = HealthRepository.local(database);
+      final modules = <(String, int, Future<void> Function(String))>[
+        ('task_table', 4, (name) => tasks.addTask(name, 'medium')),
+        (
+          'transactions',
+          11,
+          (name) => finance.addTransaction(
+            title: name,
+            amount: 21.12,
+            type: 'expense',
+            category: 'Outros',
+          ),
+        ),
+        ('habits', 4, habits.addHabit),
+        ('goals', 4, (name) => goals.createGoal(name, 'DIÁRIA', 2)),
+        ('subjects', 4, study.createSubject),
+        (
+          'medications',
+          4,
+          (name) => health.addMedication(name, DateTime.utc(2026, 12, 8), null),
+        ),
+      ];
+      Future<List<Map<String, Object?>>> rows(String table) async =>
+          (await database
+                  .customSelect('SELECT * FROM $table ORDER BY rowid')
+                  .get())
+              .map((row) => row.data)
+              .toList();
+      final snapshots = <String, List<Map<String, Object?>>>{};
+      for (final (table, count, add) in modules) {
+        for (var index = 0; index < count; index++) {
+          await add('synthetic_private_module_content_45_${table}_$index');
+        }
+        snapshots[table] = await rows(table);
+        expect(snapshots[table], hasLength(count));
+      }
       for (var index = 0; index < 31; index++) {
         await market.addItem(
           name: 'synthetic_private_module_content_45_$index',
@@ -466,6 +513,14 @@ void main() {
       addTearDown(withdrawn.close);
       await withdrawn.load();
       expect(withdrawn.plan, isNull);
+      for (final (table, _, add) in modules) {
+        await expectLater(
+          add('Guarded synthetic row'),
+          throwsA(isA<PlanQuotaExceeded>()),
+          reason: table,
+        );
+        expect(await rows(table), snapshots[table], reason: table);
+      }
       expect(await market.watchList().first, previousRows);
       await expectLater(
         market.addItem(name: 'Guarded synthetic row', quantity: 1),
@@ -492,6 +547,11 @@ void main() {
       ];
       await checkout.restore();
       expect(authority.plan, CommercialPlan.monthly);
+      for (final (table, count, add) in modules) {
+        expect(await rows(table), snapshots[table], reason: table);
+        await add('Authorized synthetic row');
+        expect(await rows(table), hasLength(count + 1), reason: table);
+      }
       expect(await market.watchList().first, previousRows);
       await market.addItem(name: 'Authorized synthetic row', quantity: 1);
       expect(await market.watchList().first, hasLength(32));
