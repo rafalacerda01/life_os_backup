@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:life_os/features/premium/commercial/authority.dart';
+import 'package:life_os/features/premium/commercial/checkout.dart';
+import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/core/database/local_device_session.dart';
@@ -71,6 +74,7 @@ Future<LocalDeviceSession> prepareLocalDevelopmentSession() async {
 Future<LocalDeviceSession> prepareLocalDeviceSession({
   required LocalInstallationStorageInspector inspector,
   String? expectedInstallationId,
+  PremiumAuthority? commercialAuthority,
 }) async {
   await initializeDateFormatting('pt_BR');
   final container = ProviderContainer(
@@ -83,6 +87,7 @@ Future<LocalDeviceSession> prepareLocalDeviceSession({
   );
   final session = LocalDeviceSession(
     identityService: container.read(localInstallationIdentityServiceProvider),
+    commercialAuthority: commercialAuthority,
     clearKeyCache: UserDbKeyManager.instance.clearCache,
   );
   try {
@@ -134,12 +139,14 @@ class LocalFirstDevelopmentApp extends StatefulWidget {
     this.taskReminder,
     this.medicationReminder,
     this.startOnDashboard = false,
+    this.commercialCheckout,
     super.key,
   });
   final TaskReminder? taskReminder;
   final MedicationReminder? medicationReminder;
   final bool startOnDashboard;
   final LocalDeviceSession session;
+  final CommercialCheckout? commercialCheckout;
   @override
   State<LocalFirstDevelopmentApp> createState() =>
       _LocalFirstDevelopmentAppState();
@@ -147,6 +154,20 @@ class LocalFirstDevelopmentApp extends StatefulWidget {
 
 class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
   late final _reminderDatabase = widget.session.requirePrepared();
+  AppLifecycleListener? _commercialLifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    final checkout = widget.commercialCheckout;
+    if (checkout != null) {
+      _commercialLifecycle = AppLifecycleListener(
+        onResume: () => unawaited(checkout.resume()),
+      );
+      unawaited(checkout.initialize());
+    }
+  }
+
   late final _taskReminder = LocalTaskReminder(
     identity: _reminderDatabase.identity!,
     isCurrent: () {
@@ -164,6 +185,9 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
     overrides: [
       databaseProvider.overrideWithValue(widget.session.requirePrepared()),
       appRuntimeModeProvider.overrideWithValue(AppRuntimeMode.localFirst),
+      localCommercialCheckoutProvider.overrideWithValue(
+        widget.commercialCheckout,
+      ),
       localMedicationReminderProvider.overrideWithValue(
         widget.medicationReminder,
       ),
@@ -183,8 +207,10 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
         '/profile/navigation': (context) =>
             const LocalNavigationSettingsScreen(),
         '/premium': (context) => Consumer(
-          builder: (context, ref, _) =>
-              LocalPremiumScreen(plan: ref.watch(databaseProvider).localPlan),
+          builder: (context, ref, _) => LocalPremiumScreen(
+            plan: ref.watch(planLimitsProvider),
+            checkout: ref.watch(localCommercialCheckoutProvider),
+          ),
         ),
         '/support': (context) => const LocalSupportScreen(),
         '/notifications': (context) => const LocalNotificationCenterScreen(),
@@ -210,6 +236,7 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
 
   @override
   void dispose() {
+    _commercialLifecycle?.dispose();
     unawaited(widget.session.dispose());
     super.dispose();
   }

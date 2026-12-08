@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:async';
+import 'package:life_os/features/premium/commercial/authority.dart';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -78,12 +79,15 @@ class AppDatabase extends _$AppDatabase {
     required QueryExecutor executor,
     DatabaseSyncPolicy syncPolicy = DatabaseSyncPolicy.remoteEnabled,
     LocalProfileOpenPermit? localProfileOpenPermit,
+    PremiumAuthority? commercialAuthority,
   }) : this._(
          executor,
          _mutationGateFor(identity, syncPolicy),
          identity,
          syncPolicy,
          localProfileOpenPermit,
+         null,
+         commercialAuthority,
        );
 
   @visibleForTesting
@@ -121,6 +125,7 @@ class AppDatabase extends _$AppDatabase {
     this.syncPolicy,
     this._localProfileOpenPermit, [
     this._readSyntheticPlan,
+    this._commercialAuthority,
   ]) : super(
          executor
              .interceptWith(LocalMutationInterceptor(localMutations))
@@ -134,7 +139,11 @@ class AppDatabase extends _$AppDatabase {
   bool get isLocalOnly => syncPolicy == DatabaseSyncPolicy.localOnly;
 
   final PlanLimits Function()? _readSyntheticPlan;
-  PlanLimits get localPlan => _readSyntheticPlan?.call() ?? PlanLimits.free;
+  final PremiumAuthority? _commercialAuthority;
+  PlanLimits get localPlan =>
+      _commercialAuthority?.limits ??
+      _readSyntheticPlan?.call() ??
+      PlanLimits.free;
 
   @override
   Future<T> transaction<T>(

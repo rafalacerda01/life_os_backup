@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../commercial/checkout.dart';
+import '../commercial/receipt.dart';
 import 'package:intl/intl.dart';
 import 'package:life_os/core/theme/local_app_theme.dart';
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
@@ -12,9 +16,14 @@ const _outline = Color(0xFF49365F);
 enum _Term { annual, monthly }
 
 class LocalPremiumScreen extends StatefulWidget {
-  const LocalPremiumScreen({this.plan = PlanLimits.free, super.key});
+  const LocalPremiumScreen({
+    this.plan = PlanLimits.free,
+    this.checkout,
+    super.key,
+  });
 
   final PlanLimits plan;
+  final CommercialCheckout? checkout;
   static const monthlyCents = 1990;
   static const annualCents = 17990;
   static final _currency = NumberFormat.currency(
@@ -42,6 +51,8 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.checkout?.addListener(_commercialChanged);
+    if (widget.checkout case final checkout?) unawaited(checkout.catalog());
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed;
   }
@@ -72,9 +83,70 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
 
   @override
   void dispose() {
+    widget.checkout?.removeListener(_commercialChanged);
     WidgetsBinding.instance.removeObserver(this);
     _lightSweep.dispose();
     super.dispose();
+  }
+
+  void _commercialChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Widget _checkoutTile() {
+    final checkout = widget.checkout;
+    final selected = _selected == _Term.monthly
+        ? CommercialPlan.monthly
+        : CommercialPlan.annual;
+    if (checkout != null) {
+      final price = checkout.price(selected);
+      final busy = switch (checkout.state) {
+        CheckoutState.loading ||
+        CheckoutState.validating ||
+        CheckoutState.pending => true,
+        _ => false,
+      };
+      final status = switch (checkout.state) {
+        CheckoutState.loading => 'Consultando a Google Play',
+        CheckoutState.pending => 'Compra pendente',
+        CheckoutState.validating => 'Validando a compra',
+        CheckoutState.canceled => 'Compra cancelada',
+        CheckoutState.unavailable => 'Contratação indisponível',
+        CheckoutState.rejected => 'Compra ainda sem autorização',
+        CheckoutState.installationLimit => 'Limite de instalações atingido',
+        CheckoutState.premium => 'Premium ativo',
+        _ => price != null ? 'Contratar por $price' : 'Oferta indisponível',
+      };
+      return Column(
+        children: [
+          ListTile(
+            tileColor: _surface,
+            leading: const Icon(Icons.lock_outline, color: _light),
+            title: Text(status),
+            onTap: busy || price == null || checkout.authority.plan != null
+                ? null
+                : () => unawaited(checkout.purchase(selected)),
+          ),
+          ListTile(
+            tileColor: _surface,
+            title: const Text('Restaurar compra'),
+            onTap: busy ? null : () => unawaited(checkout.restore()),
+          ),
+        ],
+      );
+    }
+    return const ListTile(
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      tileColor: _surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
+      leading: Icon(Icons.lock_outline, color: _light),
+      title: Text('Contratação indisponível'),
+      subtitle: Text(
+        'A compra será disponibilizada após a integração comercial oficial.',
+      ),
+    );
   }
 
   static String _quota(QuotaLimit limit) => limit.mode == QuotaMode.unlimited
@@ -211,21 +283,7 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
                             setState(() => _selected = _Term.monthly),
                       ),
                       const SizedBox(height: 14),
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        tileColor: _surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        leading: const Icon(Icons.lock_outline, color: _light),
-                        title: const Text('Contratação indisponível'),
-                        subtitle: const Text(
-                          'A compra será disponibilizada após a integração comercial oficial.',
-                        ),
-                      ),
+                      _checkoutTile(),
                       const SizedBox(height: 20),
                       Text(
                         'O que você ganha com Premium',

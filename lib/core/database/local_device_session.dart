@@ -1,3 +1,5 @@
+import 'package:life_os/features/premium/commercial/authority.dart';
+
 import 'app_database.dart';
 import 'database_sync_policy.dart';
 import 'local_database_identity.dart';
@@ -15,12 +17,16 @@ import 'user_database_factory.dart';
 class LocalDeviceSession {
   LocalDeviceSession({
     required this.identityService,
+    PremiumAuthority? commercialAuthority,
     Future<AppDatabase> Function(LocalDatabaseIdentity)? openDatabase,
     void Function(LocalDatabaseIdentity)? clearKeyCache,
   }) {
     final open =
         openDatabase ??
-        UserDatabaseFactory(syncPolicy: DatabaseSyncPolicy.localOnly).open;
+        UserDatabaseFactory(
+          syncPolicy: DatabaseSyncPolicy.localOnly,
+          commercialAuthority: commercialAuthority,
+        ).open;
     coordinator = SessionDatabaseCoordinator(
       currentUserId: () => _uid,
       openDatabase: (identity) async {

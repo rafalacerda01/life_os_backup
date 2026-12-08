@@ -112,9 +112,7 @@ class TasksRepository {
 
   Future<void> _enforceLocalFreeQuota() async {
     if (!_db.isLocalOnly) return;
-    // Development local mode is Free until a verified hybrid entitlement
-    // authority exists. No preference or boolean can grant Premium here.
-    final limit = PlanLimits.free.tasks;
+    final limit = _db.localPlan.tasks;
     final count = _db.taskTable.id.count();
     final value = await (_db.selectOnly(
       _db.taskTable,

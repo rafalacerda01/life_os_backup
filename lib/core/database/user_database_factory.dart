@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:life_os/features/premium/commercial/authority.dart';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -19,12 +20,14 @@ class UserDatabaseFactory {
     UserDbKeyManager? keyManager,
     Future<Directory> Function()? directoryProvider,
     this.syncPolicy = DatabaseSyncPolicy.remoteEnabled,
+    this.commercialAuthority,
   }) : _keyManager = keyManager ?? UserDbKeyManager.instance,
        _directoryProvider =
            directoryProvider ?? getApplicationDocumentsDirectory;
 
   final UserDbKeyManager _keyManager;
   final DatabaseSyncPolicy syncPolicy;
+  final PremiumAuthority? commercialAuthority;
   final Future<Directory> Function() _directoryProvider;
 
   Future<AppDatabase> open(LocalDatabaseIdentity identity) async {
@@ -105,6 +108,9 @@ class UserDatabaseFactory {
       ),
       syncPolicy: syncPolicy,
       localProfileOpenPermit: creationPermit,
+      commercialAuthority: syncPolicy == DatabaseSyncPolicy.localOnly
+          ? commercialAuthority
+          : null,
     );
     // Complete schema creation while admission is still held, before another
     // engine can observe schema zero and before the journal becomes READY.
