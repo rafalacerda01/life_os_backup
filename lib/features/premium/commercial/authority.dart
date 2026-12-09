@@ -40,8 +40,9 @@ sealed class CommercialDecision {
 }
 
 class ReceiptDecision extends CommercialDecision {
-  const ReceiptDecision(this.token);
+  const ReceiptDecision(this.token, {this.authenticatedServerTime});
   final String token;
+  final int? authenticatedServerTime;
 }
 
 class WithdrawnDecision extends CommercialDecision {
@@ -171,10 +172,8 @@ class PremiumAuthority {
         changed = _storageHealthy;
         return;
       }
-      final receipt = _verifier.verify(
-        (decision as ReceiptDecision).token,
-        _installation,
-      );
+      final authorization = decision as ReceiptDecision;
+      final receipt = _verifier.verify(authorization.token, _installation);
       final now = _time();
       if (receipt == null ||
           now.boot < 0 ||
@@ -191,10 +190,25 @@ class PremiumAuthority {
           (_withdrawn && receipt.revision <= _revision)) {
         return;
       }
+      var anchorWall = max(now.wall, receipt.issuedAt);
       if (receipt.issuedAt == _issued && receipt.revision == _revision) {
-        if (_effectiveNow() == null) return;
-        changed = plan != null;
-        return;
+        if (_receipt?.token != receipt.token) return;
+        if (_effectiveNow() != null) {
+          changed = plan != null;
+          return;
+        }
+        final confirmed = authorization.authenticatedServerTime;
+        final previous = _anchor;
+        if (confirmed == null ||
+            previous == null ||
+            confirmed < receipt.issuedAt ||
+            confirmed < previous.wall - _skewMs ||
+            (confirmed - now.wall).abs() > _skewMs) {
+          return;
+        }
+        // Re-anchor the exact stored receipt without changing its issue or expiry.
+        anchorWall = max(previous.wall, max(anchorWall, confirmed));
+        if (anchorWall >= receipt.expiresAt) return;
       }
       _entitlement = receipt.entitlementId;
       _revision = receipt.revision;
@@ -202,7 +216,7 @@ class PremiumAuthority {
       _withdrawn = false;
       _receipt = receipt;
       _anchor = CommercialTime(
-        wall: max(now.wall, receipt.issuedAt),
+        wall: anchorWall,
         elapsed: now.elapsed,
         boot: now.boot,
       );

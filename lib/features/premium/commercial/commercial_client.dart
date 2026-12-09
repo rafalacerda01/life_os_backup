@@ -259,9 +259,22 @@ class CommercialClient {
     if (result.status == 200 &&
         returnedReceipt is String &&
         returnedReceipt.length <= 4096) {
+      final challengeExpiry = challenge.body['expires'];
+      // The signed request consumed this challenge, whose lifetime is fixed by v1.
+      final authenticatedServerTime =
+          refreshing &&
+              result.body['status'] == 'unchanged' &&
+              result.body['entitlementId'] == identifier &&
+              challengeExpiry is int &&
+              challengeExpiry > const Duration(minutes: 2).inMilliseconds
+          ? challengeExpiry - const Duration(minutes: 2).inMilliseconds
+          : null;
       return CommercialResult(
         PurchaseOutcome.authorized,
-        ReceiptDecision(returnedReceipt),
+        ReceiptDecision(
+          returnedReceipt,
+          authenticatedServerTime: authenticatedServerTime,
+        ),
       );
     }
     final revision = result.body['revision'];

@@ -177,6 +177,95 @@ Future<String> fixtureReceipt(
 
 void main() {
   test(
+    'cached refresh re-anchors an exact receipt only with a fresh challenge',
+    () async {
+      final key = FixtureKey();
+      final fingerprint = installationFingerprint(key.jwk);
+      final store = MemoryReceiptStore();
+      const issued = 1796650000000;
+      const bootWall = issued + 600000;
+      const challengeLifetimeMs = 120000;
+      const end = issued + 900000;
+      var time = const CommercialTime(wall: issued, elapsed: 1000, boot: 7);
+      final authority = PremiumAuthority(
+        verifier: ReceiptVerifier.synthetic({
+          'synthetic-authority': ReceiptKey(x: key.jwk['x']!, y: key.jwk['y']!),
+        }),
+        installationFingerprint: fingerprint,
+        store: store,
+        time: () => time,
+      );
+      addTearDown(authority.close);
+      await authority.load();
+      final receipt = await fixtureReceipt(
+        key,
+        fingerprint,
+        issued,
+        expiry: end,
+      );
+      expect(await authority.apply(ReceiptDecision(receipt)), isTrue);
+      time = const CommercialTime(wall: bootWall, elapsed: 50, boot: 8);
+      expect(authority.plan, isNull);
+      expect(await authority.apply(ReceiptDecision(receipt)), isFalse);
+
+      var expiry = issued + challengeLifetimeMs;
+      var returnedReceipt = receipt;
+      final client = CommercialClient(
+        installation: key,
+        transport: (path, _) async {
+          if (path.endsWith('/installations')) {
+            return (
+              status: 201,
+              body: {'installationId': 'fixture-installation'},
+            );
+          }
+          if (path.endsWith('/challenges')) {
+            return (
+              status: 200,
+              body: {'nonce': 'fixture-challenge', 'expires': expiry},
+            );
+          }
+          return (
+            status: 200,
+            body: {
+              'status': 'unchanged',
+              'entitlementId': 'fixture-entitlement',
+              'authorization': returnedReceipt,
+            },
+          );
+        },
+      );
+      Future<bool> refresh() async {
+        final result = await client.submit(
+          PurchaseOperation.refresh,
+          'fixture-entitlement',
+        );
+        return authority.apply(result.decision!);
+      }
+
+      expect(await refresh(), isFalse);
+      expiry = bootWall + challengeLifetimeMs;
+      returnedReceipt = await fixtureReceipt(
+        key,
+        fingerprint,
+        issued,
+        expiry: end,
+        claims: {'jti': 'different-receipt'},
+      );
+      expect(await refresh(), isFalse);
+      returnedReceipt = receipt;
+      expect(await refresh(), isTrue);
+      expect(authority.plan, CommercialPlan.annual);
+      final stored = jsonDecode(store.value!) as Map<String, dynamic>;
+      expect(stored['token'], receipt);
+      expect(stored['issued'], issued);
+      expect(stored['boot'], 8);
+      time = const CommercialTime(wall: end, elapsed: 300050, boot: 8);
+      expect(authority.plan, isNull);
+    },
+  );
+
+  test(
     'ES256 requires trusted domain, catalog, key, algorithm and installation',
     () async {
       final issuer = FixtureKey();
