@@ -94,6 +94,16 @@ class PremiumAuthority {
 
   PlanLimits get limits => plan == null ? PlanLimits.free : PlanLimits.premium;
 
+  bool get needsValidationAfterReboot {
+    final anchor = _anchor;
+    final receipt = _receipt;
+    if (!_storageHealthy || _withdrawn || anchor == null || receipt == null) {
+      return false;
+    }
+    final now = _time();
+    return now.boot >= 0 && now.boot != anchor.boot;
+  }
+
   Future<void> load() => _serialize(() async {
     try {
       final raw = await _store.read();

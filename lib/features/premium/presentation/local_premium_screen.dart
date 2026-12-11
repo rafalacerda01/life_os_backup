@@ -46,6 +46,7 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
   _Term _selected = _Term.annual;
   bool _allowMotion = false;
   bool _foreground = true;
+  bool _validatingReceipt = false;
 
   @override
   void initState() {
@@ -91,6 +92,54 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
 
   void _commercialChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _validateReceipt(CommercialCheckout checkout) async {
+    setState(() => _validatingReceipt = true);
+    await checkout.resume();
+    if (!mounted) return;
+    setState(() => _validatingReceipt = false);
+    if (checkout.authority.needsValidationAfterReboot) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível validar agora. Tente novamente em instantes.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _revalidationTile(CommercialCheckout checkout) {
+    return Card(
+      color: _surface,
+      child: Column(
+        children: [
+          const ListTile(
+            leading: Icon(Icons.lock_outline, color: _light),
+            title: Text('Validação Premium necessária'),
+            subtitle: Text(
+              'Após a reinicialização do dispositivo, precisamos confirmar a validade do seu Premium. '
+              'Seus registros estão preservados. Conecte-se à internet para validar novamente sua assinatura.',
+            ),
+          ),
+          ListTile(
+            title: Text(
+              _validatingReceipt
+                  ? 'Validando assinatura'
+                  : 'Validar assinatura',
+            ),
+            onTap: _validatingReceipt
+                ? null
+                : () => unawaited(_validateReceipt(checkout)),
+          ),
+          ListTile(
+            title: const Text('Continuar usando o Life OS'),
+            onTap: () => unawaited(Navigator.maybePop(context)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _checkoutTile() {
@@ -162,6 +211,8 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
     const savings = twelveMonths - annual;
     final money = LocalPremiumScreen._money;
     final checkout = widget.checkout;
+    final needsValidation =
+        checkout?.authority.needsValidationAfterReboot ?? false;
     final monthlyPrice = checkout == null
         ? money(monthly)
         : checkout.price(CommercialPlan.monthly) ?? 'Oferta indisponível';
@@ -232,69 +283,78 @@ class _LocalPremiumScreenState extends State<LocalPremiumScreen>
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                     children: [
-                      _AuroraHeader(isPremium: widget.plan.marketInsights),
+                      _AuroraHeader(
+                        isPremium: checkout == null
+                            ? widget.plan.marketInsights
+                            : checkout.authority.plan != null,
+                      ),
                       const SizedBox(height: 18),
-                      _Offer(
-                        annual: true,
-                        title: 'Premium anual',
-                        price: annualPrice,
-                        interval: 'por ano',
-                        selected: _selected == _Term.annual,
-                        sweep: _allowMotion ? _lightSweep : null,
-                        onSelect: () =>
-                            setState(() => _selected = _Term.annual),
-                        details: [
-                          const Text('Cobrança anual integral.'),
-                          if (showApprovedComparison) ...[
-                            Text(
-                              'Equivalente a ${money((annual + 6) ~/ 12)} por mês.',
-                            ),
-                            const SizedBox(height: 12),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF271846),
-                                borderRadius: BorderRadius.circular(14),
+                      if (needsValidation)
+                        _revalidationTile(checkout!)
+                      else ...[
+                        _Offer(
+                          annual: true,
+                          title: 'Premium anual',
+                          price: annualPrice,
+                          interval: 'por ano',
+                          selected: _selected == _Term.annual,
+                          sweep: _allowMotion ? _lightSweep : null,
+                          onSelect: () =>
+                              setState(() => _selected = _Term.annual),
+                          details: [
+                            const Text('Cobrança anual integral.'),
+                            if (showApprovedComparison) ...[
+                              Text(
+                                'Equivalente a ${money((annual + 6) ~/ 12)} por mês.',
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Economize ${money(savings)}',
-                                      style: text.titleLarge?.copyWith(
-                                        color: _light,
-                                        fontWeight: FontWeight.w800,
+                              const SizedBox(height: 12),
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF271846),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(12),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Economize ${money(savings)}',
+                                        style: text.titleLarge?.copyWith(
+                                          color: _light,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
-                                    ),
-                                    Text(
-                                      '$percentage% de economia',
-                                      style: const TextStyle(color: _light),
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      'Doze mensalidades de ${money(monthly)} totalizam ${money(twelveMonths)}.',
-                                    ),
-                                  ],
+                                      Text(
+                                        '$percentage% de economia',
+                                        style: const TextStyle(color: _light),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        'Doze mensalidades de ${money(monthly)} totalizam ${money(twelveMonths)}.',
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _Offer(
-                        annual: false,
-                        title: 'Premium mensal',
-                        price: monthlyPrice,
-                        interval: 'por mês',
-                        selected: _selected == _Term.monthly,
-                        sweep: _allowMotion ? _lightSweep : null,
-                        onSelect: () =>
-                            setState(() => _selected = _Term.monthly),
-                      ),
-                      const SizedBox(height: 14),
-                      _checkoutTile(),
+                        ),
+                        const SizedBox(height: 12),
+                        _Offer(
+                          annual: false,
+                          title: 'Premium mensal',
+                          price: monthlyPrice,
+                          interval: 'por mês',
+                          selected: _selected == _Term.monthly,
+                          sweep: _allowMotion ? _lightSweep : null,
+                          onSelect: () =>
+                              setState(() => _selected = _Term.monthly),
+                        ),
+                        const SizedBox(height: 14),
+                        _checkoutTile(),
+                      ],
                       const SizedBox(height: 20),
                       Text(
                         'O que você ganha com Premium',
