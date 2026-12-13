@@ -292,7 +292,11 @@ void main() {
         ('10-central', const LocalNotificationCenterScreen()),
       ]) {
         viewport(tester, const Size(412, 932));
-        await mount(tester, db, screen);
+        await mount(
+          tester,
+          db,
+          screen is HomeScreen ? Scaffold(body: screen) : screen,
+        );
         expect(tester.takeException(), isNull, reason: name);
         if (screen is HomeScreen) {
           await tester.ensureVisible(find.byType(DailyScorePanel));
