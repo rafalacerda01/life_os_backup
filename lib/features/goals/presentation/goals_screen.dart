@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'dart:async';
 import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
@@ -22,16 +23,6 @@ class GoalsScreen extends ConsumerStatefulWidget {
 }
 
 class _GoalsScreenState extends ConsumerState<GoalsScreen> {
-  static const Color _backgroundColor = Color(0xFF070B14);
-  static const Color _cardColor = Color(0xFF11182E);
-  static const Color _cardSecondaryColor = Color(0xFF0D1326);
-  static const Color _primaryColor = Color(0xFFB026FF);
-  static const Color _successColor = Color(0xFF45E6A3);
-  static const Color _dangerColor = Color(0xFFFF5C70);
-  static const Color _white45 = Color(0x73FFFFFF);
-  static const Color _white38 = Color(0x61FFFFFF);
-  static const Color _white60 = Color(0x99FFFFFF);
-
   @override
   void initState() {
     super.initState();
@@ -99,7 +90,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: _cardColor,
+          backgroundColor: context.life.card,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
@@ -107,14 +98,18 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
           titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
           contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
           actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.delete_outline_rounded, color: _dangerColor, size: 24),
+              Icon(
+                Icons.delete_outline_rounded,
+                color: context.life.danger,
+                size: 24,
+              ),
               SizedBox(width: 10),
               Text(
                 'Excluir meta?',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.life.text,
                   fontSize: 19,
                   fontWeight: FontWeight.w700,
                 ),
@@ -124,20 +119,27 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
           content: Text(
             'Tem certeza que deseja apagar a meta "$goalTitle"? '
             'Essa ação não pode ser desfeita.',
-            style: const TextStyle(color: _white60, fontSize: 14, height: 1.45),
+            style: TextStyle(
+              color: context.life.subtle(const Color(0x99FFFFFF)),
+              fontSize: 14,
+              height: 1.45,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 'Cancelar',
-                style: TextStyle(color: _white60, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: context.life.subtle(const Color(0x99FFFFFF)),
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: _dangerColor,
-                foregroundColor: Colors.white,
+                backgroundColor: context.life.danger,
+                foregroundColor: context.life.text,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -188,8 +190,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return Container(
-              decoration: const BoxDecoration(
-                color: _cardColor,
+              decoration: BoxDecoration(
+                color: context.life.card,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
               child: SafeArea(
@@ -211,7 +213,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                             width: 42,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: _white45,
+                              color: context.life.subtle(
+                                const Color(0x73FFFFFF),
+                              ),
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
@@ -227,17 +231,19 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                                 children: [
                                   Text(
                                     goal == null ? 'Nova meta' : 'Editar meta',
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: context.life.text,
                                       fontSize: 21,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
-                                  const Text(
+                                  Text(
                                     'Defina um resultado mensurável para acompanhar por ciclo.',
                                     style: TextStyle(
-                                      color: _white45,
+                                      color: context.life.subtle(
+                                        const Color(0x73FFFFFF),
+                                      ),
                                       fontSize: 12,
                                     ),
                                   ),
@@ -255,12 +261,13 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                         TextFormField(
                           initialValue: titleInput,
                           onChanged: (value) => titleInput = value,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.life.text,
                             fontSize: 15,
                           ),
                           textInputAction: TextInputAction.next,
                           decoration: _modalInputDecoration(
+                            context,
                             hintText: 'Ex.: Páginas lidas',
                           ),
                         ),
@@ -272,18 +279,20 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                         const SizedBox(height: 8),
                         Container(
                           decoration: BoxDecoration(
-                            color: _backgroundColor,
+                            color: context.life.background,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.06),
+                              color: context.life.text.withValues(alpha: 0.06),
                             ),
                           ),
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedTimeframe,
-                            dropdownColor: _cardColor,
-                            icon: const Icon(
+                            dropdownColor: context.life.card,
+                            icon: Icon(
                               Icons.keyboard_arrow_down_rounded,
-                              color: _white60,
+                              color: context.life.subtle(
+                                const Color(0x99FFFFFF),
+                              ),
                             ),
                             decoration: const InputDecoration(
                               border: InputBorder.none,
@@ -298,8 +307,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                                     value: s,
                                     child: Text(
                                       _formatPeriod(s),
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: context.life.text,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -324,25 +333,29 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           initialValue: targetInput,
                           onChanged: (value) => targetInput = value,
                           keyboardType: TextInputType.number,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.life.text,
                             fontSize: 15,
                           ),
                           decoration: _modalInputDecoration(
+                            context,
                             hintText: 'Ex.: 10',
                           ),
                         ),
                         const SizedBox(height: 7),
-                        const Text(
+                        Text(
                           'O progresso é ajustado em passos de 1.',
-                          style: TextStyle(color: _white45, fontSize: 11),
+                          style: TextStyle(
+                            color: context.life.subtle(const Color(0x73FFFFFF)),
+                            fontSize: 11,
+                          ),
                         ),
                         if (formError != null)
                           Semantics(
                             liveRegion: true,
                             child: Text(
                               formError!,
-                              style: const TextStyle(color: _dangerColor),
+                              style: TextStyle(color: context.life.danger),
                             ),
                           ),
                         const SizedBox(height: 24),
@@ -351,8 +364,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           height: 54,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _primaryColor,
-                              foregroundColor: Colors.white,
+                              backgroundColor: context.life.accent,
+                              foregroundColor: context.life.onAction,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
@@ -593,20 +606,20 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: _backgroundColor,
+        backgroundColor: context.life.background,
         appBar: AppBar(
-          backgroundColor: _backgroundColor,
+          backgroundColor: context.life.background,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
           titleSpacing: 20,
-          title: const Column(
+          title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Minhas metas',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.life.text,
                   fontSize: 25,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.4,
@@ -616,7 +629,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               Text(
                 'Acompanhe alvos recorrentes por ciclo.',
                 style: TextStyle(
-                  color: _white45,
+                  color: context.life.subtle(const Color(0x73FFFFFF)),
                   fontSize: 12,
                   fontWeight: FontWeight.w400,
                 ),
@@ -629,18 +642,20 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               height: 44,
               decoration: BoxDecoration(
-                color: _cardSecondaryColor,
+                color: context.life.surface(const Color(0xFF0D1326)),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: TabBar(
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
                 indicator: BoxDecoration(
-                  color: _primaryColor,
+                  color: context.life.accent,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: _white45,
+                labelColor: context.life.text,
+                unselectedLabelColor: context.life.subtle(
+                  const Color(0x73FFFFFF),
+                ),
                 labelStyle: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -660,9 +675,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
           ),
         ),
         body: goalsAsync.when(
-          loading: () => const Center(
+          loading: () => Center(
             child: CircularProgressIndicator(
-              color: _primaryColor,
+              color: context.life.accent,
               strokeWidth: 2.5,
             ),
           ),
@@ -781,8 +796,8 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
           },
         ),
         floatingActionButton: FloatingActionButton(
-          backgroundColor: _primaryColor,
-          foregroundColor: Colors.white,
+          backgroundColor: context.life.accent,
+          foregroundColor: context.life.onAction,
           elevation: 8,
           onPressed: () => _showAddGoalModal(context, ref),
           child: const Icon(Icons.add_rounded, size: 28),
@@ -804,12 +819,18 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     }
   }
 
-  static InputDecoration _modalInputDecoration({required String hintText}) {
+  static InputDecoration _modalInputDecoration(
+    BuildContext context, {
+    required String hintText,
+  }) {
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(color: _white45, fontSize: 14),
+      hintStyle: TextStyle(
+        color: context.life.subtle(const Color(0x73FFFFFF)),
+        fontSize: 14,
+      ),
       filled: true,
-      fillColor: _backgroundColor,
+      fillColor: context.life.background,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -817,11 +838,13 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        borderSide: BorderSide(
+          color: context.life.text.withValues(alpha: 0.06),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: _primaryColor, width: 1.2),
+        borderSide: BorderSide(color: context.life.accent, width: 1.2),
       ),
     );
   }
@@ -857,12 +880,12 @@ class _GoalCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        color: _GoalsScreenState._cardColor,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isCompleted
-              ? _GoalsScreenState._successColor.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.045),
+              ? context.life.success.withValues(alpha: 0.20)
+              : context.life.text.withValues(alpha: 0.045),
         ),
         boxShadow: [
           BoxShadow(
@@ -884,19 +907,15 @@ class _GoalCard extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     color: isCompleted
-                        ? _GoalsScreenState._successColor.withValues(
-                            alpha: 0.12,
-                          )
-                        : _GoalsScreenState._primaryColor.withValues(
-                            alpha: 0.11,
-                          ),
+                        ? context.life.success.withValues(alpha: 0.12)
+                        : context.life.accent.withValues(alpha: 0.11),
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
                     Icons.flag_outlined,
                     color: isCompleted
-                        ? _GoalsScreenState._successColor
-                        : _GoalsScreenState._primaryColor,
+                        ? context.life.success
+                        : context.life.accent,
                     size: 21,
                   ),
                 ),
@@ -909,8 +928,8 @@ class _GoalCard extends StatelessWidget {
                         goal.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.text,
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           height: 1.25,
@@ -923,8 +942,8 @@ class _GoalCard extends StatelessWidget {
                             : '$percentage% do alvo',
                         style: TextStyle(
                           color: isCompleted
-                              ? _GoalsScreenState._successColor
-                              : _GoalsScreenState._white45,
+                              ? context.life.success
+                              : context.life.subtle(const Color(0x73FFFFFF)),
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                         ),
@@ -939,15 +958,15 @@ class _GoalCard extends StatelessWidget {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: _GoalsScreenState._backgroundColor,
+                    color: context.life.background,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     '${goal.currentValue} / ${goal.targetValue}',
                     style: TextStyle(
                       color: isCompleted
-                          ? _GoalsScreenState._successColor
-                          : _GoalsScreenState._primaryColor,
+                          ? context.life.success
+                          : context.life.accent,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -965,11 +984,9 @@ class _GoalCard extends StatelessWidget {
                 builder: (context, value, _) => LinearProgressIndicator(
                   value: value,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withValues(alpha: 0.06),
+                  backgroundColor: context.life.text.withValues(alpha: 0.06),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    isCompleted
-                        ? _GoalsScreenState._successColor
-                        : _GoalsScreenState._primaryColor,
+                    isCompleted ? context.life.success : context.life.accent,
                   ),
                 ),
               ),
@@ -989,8 +1006,8 @@ class _GoalCard extends StatelessWidget {
                   child: Text(
                     'Ajustar progresso',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: _GoalsScreenState._white45,
+                    style: TextStyle(
+                      color: context.life.subtle(const Color(0x73FFFFFF)),
                       fontSize: 11,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1018,9 +1035,9 @@ class _GoalCard extends StatelessWidget {
                   tooltip: 'Excluir meta',
                   visualDensity: VisualDensity.compact,
                   onPressed: onDelete,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
-                    color: _GoalsScreenState._dangerColor,
+                    color: context.life.danger,
                     size: 20,
                   ),
                 ),
@@ -1062,11 +1079,9 @@ class _CycleSummary extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 18),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: _GoalsScreenState._cardColor,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: _GoalsScreenState._primaryColor.withValues(alpha: 0.16),
-        ),
+        border: Border.all(color: context.life.accent.withValues(alpha: 0.16)),
       ),
       child: Row(
         children: [
@@ -1074,12 +1089,12 @@ class _CycleSummary extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: _GoalsScreenState._primaryColor.withValues(alpha: 0.10),
+              color: context.life.accent.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.track_changes_rounded,
-              color: _GoalsScreenState._primaryColor,
+              color: context.life.accent,
               size: 20,
             ),
           ),
@@ -1090,8 +1105,8 @@ class _CycleSummary extends StatelessWidget {
               children: [
                 Text(
                   cycleLabel,
-                  style: const TextStyle(
-                    color: _GoalsScreenState._white45,
+                  style: TextStyle(
+                    color: context.life.subtle(const Color(0x73FFFFFF)),
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
@@ -1100,8 +1115,8 @@ class _CycleSummary extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '$reached de $total $targetLabel',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.life.text,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
@@ -1137,15 +1152,13 @@ class _ProgressButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = primary
-        ? _GoalsScreenState._primaryColor
-        : _GoalsScreenState._backgroundColor;
+    final background = primary ? context.life.accent : context.life.background;
 
     final foreground = primary
-        ? Colors.white
+        ? context.life.text
         : enabled
-        ? _GoalsScreenState._white60
-        : _GoalsScreenState._white38;
+        ? context.life.subtle(const Color(0x99FFFFFF))
+        : context.life.subtle(const Color(0x61FFFFFF));
 
     return Tooltip(
       message: label,
@@ -1168,7 +1181,7 @@ class _ProgressButton extends StatelessWidget {
                 border: Border.all(
                   color: primary
                       ? Colors.transparent
-                      : Colors.white.withValues(alpha: 0.05),
+                      : context.life.text.withValues(alpha: 0.05),
                 ),
               ),
               child: Icon(icon, color: foreground, size: 20),
@@ -1202,21 +1215,21 @@ class _EmptyGoalsState extends StatelessWidget {
               width: 76,
               height: 76,
               decoration: BoxDecoration(
-                color: _GoalsScreenState._primaryColor.withValues(alpha: 0.10),
+                color: context.life.accent.withValues(alpha: 0.10),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.flag_outlined,
-                color: _GoalsScreenState._primaryColor,
+                color: context.life.accent,
                 size: 34,
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'Nenhuma meta neste ciclo',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: context.life.text,
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
@@ -1225,8 +1238,8 @@ class _EmptyGoalsState extends StatelessWidget {
             Text(
               'Crie uma meta ${_GoalsScreenState._formatPeriod(timeframe).toLowerCase()} com um alvo mensurável para acompanhar.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _GoalsScreenState._white45,
+              style: TextStyle(
+                color: context.life.subtle(const Color(0x73FFFFFF)),
                 fontSize: 13,
                 height: 1.45,
               ),
@@ -1235,8 +1248,8 @@ class _EmptyGoalsState extends StatelessWidget {
             ElevatedButton(
               onPressed: onAdd,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _GoalsScreenState._primaryColor,
-                foregroundColor: Colors.white,
+                backgroundColor: context.life.accent,
+                foregroundColor: context.life.onAction,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -1275,26 +1288,29 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
+            Icon(
               Icons.error_outline_rounded,
-              color: _GoalsScreenState._dangerColor,
+              color: context.life.danger,
               size: 42,
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Não foi possível carregar suas metas.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: context.life.text,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Tente novamente em instantes.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _GoalsScreenState._white45, fontSize: 12),
+              style: TextStyle(
+                color: context.life.subtle(const Color(0x73FFFFFF)),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 12),
             TextButton(
@@ -1322,12 +1338,12 @@ class _ModalLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: _GoalsScreenState._primaryColor, size: 16),
+        Icon(icon, color: context.life.accent, size: 16),
         const SizedBox(width: 7),
         Text(
           label,
-          style: const TextStyle(
-            color: _GoalsScreenState._white60,
+          style: TextStyle(
+            color: context.life.subtle(const Color(0x99FFFFFF)),
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -1350,14 +1366,10 @@ class _ModalIcon extends StatelessWidget {
       width: 48,
       height: 48,
       decoration: BoxDecoration(
-        color: _GoalsScreenState._primaryColor.withValues(alpha: 0.12),
+        color: context.life.accent.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(15),
       ),
-      child: const Icon(
-        Icons.flag_rounded,
-        color: _GoalsScreenState._primaryColor,
-        size: 23,
-      ),
+      child: Icon(Icons.flag_rounded, color: context.life.accent, size: 23),
     );
   }
 }

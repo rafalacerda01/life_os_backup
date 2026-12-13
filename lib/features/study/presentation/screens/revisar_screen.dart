@@ -1,13 +1,9 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/features/study/presentation/providers/study_provider.dart';
-
-const _backgroundColor = Color(0xFF070B14);
-const _surfaceColor = Color(0xFF11182E);
-const _primaryColor = Color(0xFFB026FF);
-const _primaryEndColor = Color(0xFFD94CFF);
 
 class RevisarScreen extends ConsumerStatefulWidget {
   const RevisarScreen({super.key});
@@ -36,21 +32,24 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
     final cardsAsync = ref.watch(flashcardStreamProvider);
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: context.life.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
+        foregroundColor: context.life.text,
         elevation: 0,
-        title: const Text(
+        title: Text(
           'Revisão',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: context.life.text,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: SafeArea(
         top: false,
         child: cardsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: _primaryColor),
+          loading: () => Center(
+            child: CircularProgressIndicator(color: context.life.accent),
           ),
           error: (_, _) => const _ReviewMessageState(
             icon: Icons.cloud_off_rounded,
@@ -86,12 +85,16 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                                 width: 38,
                                 height: 38,
                                 decoration: BoxDecoration(
-                                  color: _primaryColor.withValues(alpha: 0.12),
+                                  color: context.life.accent.withValues(
+                                    alpha: 0.12,
+                                  ),
                                   borderRadius: BorderRadius.circular(13),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.auto_stories_rounded,
-                                  color: _primaryEndColor,
+                                  color: context.life.originalAccent(
+                                    const Color(0xFFD94CFF),
+                                  ),
                                   size: 20,
                                 ),
                               ),
@@ -99,8 +102,8 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                               Expanded(
                                 child: Text(
                                   remainingLabel,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
+                                  style: TextStyle(
+                                    color: context.life.subtle(Colors.white70),
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -113,14 +116,18 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(24),
                             decoration: BoxDecoration(
-                              color: _surfaceColor,
+                              color: context.life.card,
                               borderRadius: BorderRadius.circular(27),
                               border: Border.all(
-                                color: _primaryColor.withValues(alpha: 0.25),
+                                color: context.life.accent.withValues(
+                                  alpha: 0.25,
+                                ),
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: _primaryColor.withValues(alpha: 0.1),
+                                  color: context.life.accent.withValues(
+                                    alpha: 0.1,
+                                  ),
                                   blurRadius: 26,
                                   offset: const Offset(0, 12),
                                 ),
@@ -135,8 +142,8 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                                 const SizedBox(height: 18),
                                 Text(
                                   card.question,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: context.life.text,
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
                                     height: 1.35,
@@ -144,9 +151,13 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                                   textAlign: TextAlign.center,
                                 ),
                                 if (showAnswer) ...[
-                                  const Padding(
+                                  Padding(
                                     padding: EdgeInsets.symmetric(vertical: 26),
-                                    child: Divider(color: Colors.white12),
+                                    child: Divider(
+                                      color: context.life.text.withValues(
+                                        alpha: .12,
+                                      ),
+                                    ),
                                   ),
                                   const _CardSectionLabel(
                                     icon: Icons.lightbulb_outline_rounded,
@@ -155,8 +166,10 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                                   const SizedBox(height: 18),
                                   Text(
                                     card.answer,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
+                                    style: TextStyle(
+                                      color: context.life.subtle(
+                                        Colors.white70,
+                                      ),
                                       fontSize: 18,
                                       height: 1.45,
                                     ),
@@ -172,8 +185,8 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                             height: 54,
                             child: ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: _primaryColor,
-                                disabledBackgroundColor: _primaryColor
+                                backgroundColor: context.life.accent,
+                                disabledBackgroundColor: context.life.accent
                                     .withValues(alpha: 0.45),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(18),
@@ -199,10 +212,10 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                                       }
                                     },
                               child: _isSubmitting
-                                  ? const SizedBox.square(
+                                  ? SizedBox.square(
                                       dimension: 20,
                                       child: CircularProgressIndicator(
-                                        color: Colors.white,
+                                        color: context.life.text,
                                         strokeWidth: 2,
                                       ),
                                     )
@@ -210,8 +223,8 @@ class _RevisarScreenState extends ConsumerState<RevisarScreen> {
                                       showAnswer
                                           ? 'Marcar como revisado'
                                           : 'Ver resposta',
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: context.life.text,
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
@@ -242,12 +255,16 @@ class _CardSectionLabel extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, color: _primaryEndColor, size: 16),
+        Icon(
+          icon,
+          color: context.life.originalAccent(const Color(0xFFD94CFF)),
+          size: 16,
+        ),
         const SizedBox(width: 7),
         Text(
           label,
-          style: const TextStyle(
-            color: _primaryEndColor,
+          style: TextStyle(
+            color: context.life.originalAccent(const Color(0xFFD94CFF)),
             fontSize: 11,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.3,
@@ -304,25 +321,25 @@ class _ReviewMessageState extends StatelessWidget {
                 width: 76,
                 height: 76,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF5D0EFF), _primaryColor],
+                  gradient: LinearGradient(
+                    colors: [context.life.gradient, context.life.accent],
                   ),
                   borderRadius: BorderRadius.circular(25),
                   boxShadow: [
                     BoxShadow(
-                      color: _primaryColor.withValues(alpha: 0.22),
+                      color: context.life.accent.withValues(alpha: 0.22),
                       blurRadius: 26,
                     ),
                   ],
                 ),
-                child: Icon(icon, color: Colors.white, size: 36),
+                child: Icon(icon, color: context.life.text, size: 36),
               ),
               const SizedBox(height: 24),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.life.text,
                   fontSize: 21,
                   fontWeight: FontWeight.w800,
                 ),
@@ -331,8 +348,8 @@ class _ReviewMessageState extends StatelessWidget {
               Text(
                 description,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white60,
+                style: TextStyle(
+                  color: context.life.subtle(Colors.white60),
                   fontSize: 14,
                   height: 1.4,
                 ),
@@ -344,9 +361,9 @@ class _ReviewMessageState extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: Text(actionLabel!),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
+                    foregroundColor: context.life.text,
                     side: BorderSide(
-                      color: _primaryColor.withValues(alpha: 0.5),
+                      color: context.life.accent.withValues(alpha: 0.5),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),

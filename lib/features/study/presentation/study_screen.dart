@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,13 +15,6 @@ import 'package:life_os/features/premium/presentation/plan_limits_provider.dart'
 import 'package:life_os/core/security/input_sanitizer.dart';
 import 'package:life_os/features/study/data/models/study_model.dart';
 import 'package:life_os/features/study/domain/entities/study_subject_entity.dart';
-
-const _backgroundColor = Color(0xFF070B14);
-const _surfaceColor = Color(0xFF11182E);
-const _sheetColor = Color(0xFF0A0F1E);
-const _primaryColor = Color(0xFFB026FF);
-const _primaryStartColor = Color(0xFF5D0EFF);
-const _primaryEndColor = Color(0xFFD94CFF);
 
 String? validateSubjectExamDate({
   required bool hasExam,
@@ -111,10 +105,12 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: _surfaceColor,
+              color: context.life.card,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: recovery ? const Color(0xFFB58CFF) : Colors.white24,
+                color: recovery
+                    ? context.life.originalAccent(const Color(0xFFB58CFF))
+                    : context.life.text.withValues(alpha: .24),
               ),
             ),
             child: Column(
@@ -129,7 +125,9 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                             : unknown
                             ? Icons.cloud_off_outlined
                             : Icons.cloud_upload_outlined,
-                        color: const Color(0xFFD8C5FF),
+                        color: context.life.originalAccent(
+                          const Color(0xFFD8C5FF),
+                        ),
                         size: 22,
                       ),
                     ),
@@ -137,8 +135,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                     Expanded(
                       child: Text(
                         title,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.text,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -149,8 +147,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                 const SizedBox(height: 8),
                 Text(
                   message,
-                  style: const TextStyle(
-                    color: Color(0xFFD1D5E0),
+                  style: TextStyle(
+                    color: context.life.subtle(const Color(0xFFD1D5E0)),
                     fontSize: 13,
                     height: 1.45,
                   ),
@@ -160,8 +158,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       '${status.affected} cartões aguardam confirmação.',
-                      style: const TextStyle(
-                        color: Color(0xFFD1D5E0),
+                      style: TextStyle(
+                        color: context.life.subtle(const Color(0xFFD1D5E0)),
                         fontSize: 12,
                       ),
                     ),
@@ -173,8 +171,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                       status.pendingWithoutCard == 1
                           ? '1 operação pendente sem cartão neste dispositivo.'
                           : '${status.pendingWithoutCard} operações pendentes sem cartão neste dispositivo.',
-                      style: const TextStyle(
-                        color: Color(0xFFD1D5E0),
+                      style: TextStyle(
+                        color: context.life.subtle(const Color(0xFFD1D5E0)),
                         fontSize: 12,
                       ),
                     ),
@@ -186,8 +184,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                       status.studyInfoHold == 1
                           ? '1 registro antigo de estudos precisa de verificação.'
                           : '${status.studyInfoHold} registros antigos de estudos precisam de verificação.',
-                      style: const TextStyle(
-                        color: Color(0xFFD1D5E0),
+                      style: TextStyle(
+                        color: context.life.subtle(const Color(0xFFD1D5E0)),
                         fontSize: 12,
                       ),
                     ),
@@ -199,8 +197,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                       status.studyVerification == 1
                           ? '1 operação de estudos precisa de verificação.'
                           : '${status.studyVerification} operações de estudos precisam de verificação.',
-                      style: const TextStyle(
-                        color: Color(0xFFD1D5E0),
+                      style: TextStyle(
+                        color: context.life.subtle(const Color(0xFFD1D5E0)),
                         fontSize: 12,
                       ),
                     ),
@@ -214,8 +212,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                       status.waitingBehindHead == 1
                           ? '1 operação posterior aguarda nesta fila.'
                           : '${status.waitingBehindHead} operações posteriores aguardam nesta fila.',
-                      style: const TextStyle(
-                        color: Color(0xFFD1D5E0),
+                      style: TextStyle(
+                        color: context.life.subtle(const Color(0xFFD1D5E0)),
                         fontSize: 12,
                       ),
                     ),
@@ -228,7 +226,9 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                       icon: const Icon(Icons.sync_rounded, size: 18),
                       label: const Text('Tentar sincronizar novamente'),
                       style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFFE2CEFF),
+                        foregroundColor: context.life.originalAccent(
+                          const Color(0xFFE2CEFF),
+                        ),
                         minimumSize: const Size(48, 48),
                       ),
                     ),
@@ -240,8 +240,8 @@ class _ReviewCreationNoticeState extends State<_ReviewCreationNotice> {
                       _requesting
                           ? 'Tentativa solicitada…'
                           : 'A confirmação ainda está pendente.',
-                      style: const TextStyle(
-                        color: Color(0xFFD1D5E0),
+                      style: TextStyle(
+                        color: context.life.subtle(const Color(0xFFD1D5E0)),
                         fontSize: 12,
                       ),
                     ),
@@ -291,25 +291,31 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: _surfaceColor,
+          backgroundColor: context.life.card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
-          title: const Text(
+          title: Text(
             "Excluir Disciplina?",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: context.life.text,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           content: Text(
             "Tem certeza que deseja apagar \"$subjectTitle\"? Essa ação removerá a matéria do seu painel.",
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
+            style: TextStyle(
+              color: context.life.subtle(Colors.white70),
+              fontSize: 14,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
+              child: Text(
                 "Cancelar",
                 style: TextStyle(
-                  color: Colors.white38,
+                  color: context.life.subtle(Colors.white38),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -325,10 +331,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                 ref.read(studyRepositoryProvider).removeSubject(subjectId);
                 Navigator.pop(context);
               },
-              child: const Text(
+              child: Text(
                 "Excluir",
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.life.text,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -353,7 +359,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _sheetColor,
+      backgroundColor: context.life.surface(const Color(0xFF0A0F1E)),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
@@ -375,23 +381,27 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                   const SizedBox(height: 22),
                   Text(
                     subject == null ? 'Nova disciplina' : 'Editar disciplina',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.life.text,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Organize seus flashcards e acompanhe o progresso.',
-                    style: TextStyle(color: Colors.white60, fontSize: 14),
+                    style: TextStyle(
+                      color: context.life.subtle(Colors.white60),
+                      fontSize: 14,
+                    ),
                   ),
                   const SizedBox(height: 22),
                   TextFormField(
                     initialValue: titleInput,
                     onChanged: (value) => titleInput = value,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: context.life.text),
                     decoration: _sheetInputDecoration(
+                      context,
                       labelText: "Nome da disciplina",
                       prefixIcon: Icons.menu_book_rounded,
                     ),
@@ -400,12 +410,14 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
 
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
+                    title: Text(
                       "Possui prova agendada?",
-                      style: TextStyle(color: Colors.white70),
+                      style: TextStyle(
+                        color: context.life.subtle(Colors.white70),
+                      ),
                     ),
                     value: hasExam,
-                    activeColor: _primaryColor,
+                    activeColor: context.life.accent,
                     onChanged: (val) => setModalState(() => hasExam = val),
                   ),
 
@@ -429,18 +441,22 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                           setModalState(() => selectedDate = date);
                         }
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.calendar_today,
-                        color: Colors.white70,
+                        color: context.life.subtle(Colors.white70),
                       ),
                       label: Text(
                         selectedDate == null
                             ? "Selecione a data da prova"
                             : DateFormat('dd/MM/yyyy').format(selectedDate!),
-                        style: const TextStyle(color: Colors.white70),
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white70),
+                        ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.white24),
+                        side: BorderSide(
+                          color: context.life.text.withValues(alpha: .24),
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -465,7 +481,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                     height: 54,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _primaryColor,
+                        backgroundColor: context.life.accent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
                         ),
@@ -617,8 +633,8 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                         subject == null
                             ? 'Adicionar Disciplina'
                             : 'Salvar disciplina',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.text,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -641,7 +657,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: _sheetColor,
+      backgroundColor: context.life.surface(const Color(0xFF0A0F1E)),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
@@ -665,24 +681,27 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                     children: [
                       const _SheetHandle(),
                       const SizedBox(height: 22),
-                      const Text(
+                      Text(
                         "Novo Flashcard",
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.life.text,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Crie uma pergunta objetiva para revisar depois.',
-                        style: TextStyle(color: Colors.white60, fontSize: 14),
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white60),
+                          fontSize: 14,
+                        ),
                       ),
                       const SizedBox(height: 22),
                       subjectsAsync.when(
-                        loading: () => const Center(
+                        loading: () => Center(
                           child: CircularProgressIndicator(
-                            color: Color(0xFFB026FF),
+                            color: context.life.accent,
                           ),
                         ),
                         error: (_, _) => const Text(
@@ -705,20 +724,24 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             decoration: BoxDecoration(
-                              color: _surfaceColor,
+                              color: context.life.card,
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: Colors.white10),
+                              border: Border.all(
+                                color: context.life.text.withValues(alpha: .10),
+                              ),
                             ),
                             child: DropdownButtonHideUnderline(
                               child: DropdownButton<String>(
                                 value: selectedSubjectId,
-                                hint: const Text(
+                                hint: Text(
                                   "Selecione a Disciplina",
-                                  style: TextStyle(color: Colors.white38),
+                                  style: TextStyle(
+                                    color: context.life.subtle(Colors.white38),
+                                  ),
                                 ),
-                                dropdownColor: _surfaceColor,
+                                dropdownColor: context.life.card,
                                 isExpanded: true,
-                                style: const TextStyle(color: Colors.white),
+                                style: TextStyle(color: context.life.text),
                                 items: subjects.map((sub) {
                                   return DropdownMenuItem<String>(
                                     value: sub.id,
@@ -738,8 +761,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                       const SizedBox(height: 16),
                       TextField(
                         controller: questionController,
-                        style: const TextStyle(color: Colors.white),
+                        style: TextStyle(color: context.life.text),
                         decoration: _sheetInputDecoration(
+                          context,
                           labelText: "Pergunta",
                           prefixIcon: Icons.help_outline_rounded,
                         ),
@@ -747,8 +771,9 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: answerController,
-                        style: const TextStyle(color: Colors.white),
+                        style: TextStyle(color: context.life.text),
                         decoration: _sheetInputDecoration(
+                          context,
                           labelText: "Resposta",
                           prefixIcon: Icons.lightbulb_outline_rounded,
                         ),
@@ -759,7 +784,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                         height: 54,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: _primaryColor,
+                            backgroundColor: context.life.accent,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(18),
                             ),
@@ -794,10 +819,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                               );
                             }
                           },
-                          child: const Text(
+                          child: Text(
                             "Criar Flashcard",
                             style: TextStyle(
-                              color: Colors.white,
+                              color: context.life.text,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -818,33 +843,39 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: _surfaceColor,
+        backgroundColor: context.life.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
+        title: Text(
           'Resetar progresso diário?',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: context.life.text,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        content: const Text(
+        content: Text(
           'O progresso de hoje voltará ao início. Sua sequência e suas disciplinas serão mantidas.',
-          style: TextStyle(color: Colors.white70, height: 1.4),
+          style: TextStyle(
+            color: context.life.subtle(Colors.white70),
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(
+            child: Text(
               'Cancelar',
-              style: TextStyle(color: Colors.white60),
+              style: TextStyle(color: context.life.subtle(Colors.white60)),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _primaryColor,
+              backgroundColor: context.life.accent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            child: const Text('Resetar', style: TextStyle(color: Colors.white)),
+            child: Text('Resetar', style: TextStyle(color: context.life.text)),
           ),
         ],
       ),
@@ -863,7 +894,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
     final repository = ref.watch(studyRepositoryProvider);
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: context.life.background,
       body: SafeArea(
         child: studyAsync.when(
           loading: () => const _StudyLoadingState(),
@@ -880,20 +911,20 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Estudos',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.life.text,
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.7,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Organize sua rotina e mantenha o aprendizado em dia.',
                     style: TextStyle(
-                      color: Colors.white60,
+                      color: context.life.subtle(Colors.white60),
                       fontSize: 14,
                       height: 1.4,
                     ),
@@ -926,7 +957,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                       icon: const Icon(Icons.refresh_rounded, size: 17),
                       label: const Text('Resetar progresso diário'),
                       style: TextButton.styleFrom(
-                        foregroundColor: Colors.white54,
+                        foregroundColor: context.life.subtle(Colors.white54),
                         textStyle: const TextStyle(fontSize: 12),
                       ),
                     ),
@@ -1025,7 +1056,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: _primaryColor.withValues(alpha: 0.28),
+              color: context.life.accent.withValues(alpha: 0.28),
               blurRadius: 22,
               spreadRadius: 1,
             ),
@@ -1033,12 +1064,12 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
         ),
         child: FloatingActionButton(
           tooltip: 'Adicionar disciplina',
-          backgroundColor: _primaryColor,
+          backgroundColor: context.life.accent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
           onPressed: () => _showAddSubjectModal(context, ref),
-          child: const Icon(Icons.add_rounded, color: Colors.white),
+          child: Icon(Icons.add_rounded, color: context.life.onAction),
         ),
       ),
     );
@@ -1058,15 +1089,19 @@ class _ReviewHeroCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [_primaryStartColor, _primaryColor, _primaryEndColor],
+          colors: [
+            context.life.gradient,
+            context.life.accent,
+            context.life.originalAccent(const Color(0xFFD94CFF)),
+          ],
         ),
         borderRadius: BorderRadius.circular(26),
         boxShadow: [
           BoxShadow(
-            color: _primaryColor.withValues(alpha: 0.22),
+            color: context.life.accent.withValues(alpha: 0.22),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -1086,14 +1121,14 @@ class _ReviewHeroCard extends StatelessWidget {
                   width: 54,
                   height: 54,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
+                    color: context.life.onAction.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Icon(
                     hasReviews
                         ? Icons.auto_stories_rounded
                         : Icons.task_alt_rounded,
-                    color: Colors.white,
+                    color: context.life.onAction,
                     size: 28,
                   ),
                 ),
@@ -1104,8 +1139,8 @@ class _ReviewHeroCard extends StatelessWidget {
                     children: [
                       Text(
                         hasReviews ? 'Revisões de hoje' : 'Revisões em dia',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.onAction,
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1116,7 +1151,7 @@ class _ReviewHeroCard extends StatelessWidget {
                             ? '$countLabel aguardando você'
                             : 'Nenhum flashcard pendente por enquanto',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.78),
+                          color: context.life.onAction.withValues(alpha: 0.78),
                           fontSize: 13,
                           height: 1.35,
                         ),
@@ -1124,8 +1159,8 @@ class _ReviewHeroCard extends StatelessWidget {
                       const SizedBox(height: 14),
                       Text(
                         hasReviews ? 'Revisar agora' : 'Ver revisões',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.onAction,
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
@@ -1134,9 +1169,9 @@ class _ReviewHeroCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(
+                Icon(
                   Icons.arrow_forward_rounded,
-                  color: Colors.white,
+                  color: context.life.onAction,
                   size: 24,
                 ),
               ],
@@ -1162,9 +1197,9 @@ class _StudyMetricsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _surfaceColor,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.07)),
       ),
       child: Row(
         children: [
@@ -1179,7 +1214,7 @@ class _StudyMetricsCard extends StatelessWidget {
           Container(
             width: 1,
             height: 64,
-            color: Colors.white.withValues(alpha: 0.09),
+            color: context.life.text.withValues(alpha: 0.09),
           ),
           const SizedBox(width: 18),
           Expanded(
@@ -1188,11 +1223,11 @@ class _StudyMetricsCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Progresso diário',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1200,8 +1235,10 @@ class _StudyMetricsCard extends StatelessWidget {
                     ),
                     Text(
                       '$percentage%',
-                      style: const TextStyle(
-                        color: _primaryEndColor,
+                      style: TextStyle(
+                        color: context.life.originalAccent(
+                          const Color(0xFFD94CFF),
+                        ),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1213,8 +1250,8 @@ class _StudyMetricsCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: safeProgress,
                     minHeight: 9,
-                    backgroundColor: _backgroundColor,
-                    valueColor: const AlwaysStoppedAnimation(_primaryColor),
+                    backgroundColor: context.life.background,
+                    valueColor: AlwaysStoppedAnimation(context.life.accent),
                   ),
                 ),
               ],
@@ -1253,8 +1290,8 @@ class _MetricBlock extends StatelessWidget {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.life.text,
                   fontSize: 23,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1263,7 +1300,10 @@ class _MetricBlock extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white54, fontSize: 11),
+                style: TextStyle(
+                  color: context.life.subtle(Colors.white54),
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
@@ -1287,8 +1327,8 @@ class _SectionTitle extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.life.text,
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
@@ -1296,7 +1336,10 @@ class _SectionTitle extends StatelessWidget {
         ),
         Text(
           subtitle,
-          style: const TextStyle(color: Colors.white38, fontSize: 12),
+          style: TextStyle(
+            color: context.life.subtle(Colors.white38),
+            fontSize: 12,
+          ),
         ),
       ],
     );
@@ -1320,10 +1363,12 @@ class _SecondaryStudyAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = enabled ? Colors.white : Colors.white38;
+    final foreground = enabled
+        ? context.life.text
+        : context.life.subtle(Colors.white38);
 
     return Material(
-      color: _surfaceColor,
+      color: context.life.card,
       borderRadius: BorderRadius.circular(19),
       child: InkWell(
         onTap: onTap,
@@ -1336,12 +1381,16 @@ class _SecondaryStudyAction extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: _primaryColor.withValues(alpha: enabled ? 0.14 : 0.06),
+                  color: context.life.accent.withValues(
+                    alpha: enabled ? 0.14 : 0.06,
+                  ),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   icon,
-                  color: enabled ? _primaryEndColor : Colors.white24,
+                  color: enabled
+                      ? context.life.originalAccent(const Color(0xFFD94CFF))
+                      : context.life.text.withValues(alpha: .24),
                   size: 22,
                 ),
               ),
@@ -1360,8 +1409,8 @@ class _SecondaryStudyAction extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Colors.white54,
+                      style: TextStyle(
+                        color: context.life.subtle(Colors.white54),
                         fontSize: 12,
                         height: 1.3,
                       ),
@@ -1371,7 +1420,9 @@ class _SecondaryStudyAction extends StatelessWidget {
               ),
               Icon(
                 Icons.chevron_right_rounded,
-                color: enabled ? Colors.white38 : Colors.white12,
+                color: enabled
+                    ? context.life.subtle(Colors.white38)
+                    : context.life.text.withValues(alpha: .12),
               ),
             ],
           ),
@@ -1405,9 +1456,9 @@ class _SubjectCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(17, 16, 10, 16),
       decoration: BoxDecoration(
-        color: _surfaceColor,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.06)),
       ),
       child: Column(
         children: [
@@ -1418,12 +1469,12 @@ class _SubjectCard extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: _primaryColor.withValues(alpha: 0.12),
+                  color: context.life.accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.school_outlined,
-                  color: _primaryEndColor,
+                  color: context.life.originalAccent(const Color(0xFFD94CFF)),
                   size: 22,
                 ),
               ),
@@ -1436,8 +1487,8 @@ class _SubjectCard extends StatelessWidget {
                       subject.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.life.text,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
@@ -1447,8 +1498,10 @@ class _SubjectCard extends StatelessWidget {
                       const SizedBox(height: 5),
                       Text(
                         'Prova em ${DateFormat('dd/MM').format(subject.examDate!)}',
-                        style: const TextStyle(
-                          color: _primaryEndColor,
+                        style: TextStyle(
+                          color: context.life.originalAccent(
+                            const Color(0xFFD94CFF),
+                          ),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1465,13 +1518,15 @@ class _SubjectCard extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: _primaryColor.withValues(alpha: 0.13),
+                    color: context.life.accent.withValues(alpha: 0.13),
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Text(
                     reviewLabel,
-                    style: const TextStyle(
-                      color: _primaryEndColor,
+                    style: TextStyle(
+                      color: context.life.originalAccent(
+                        const Color(0xFFD94CFF),
+                      ),
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1488,9 +1543,9 @@ class _SubjectCard extends StatelessWidget {
                 key: ValueKey('subject-delete-${subject.id}'),
                 tooltip: 'Excluir disciplina',
                 onPressed: onDelete,
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline_rounded,
-                  color: Colors.white38,
+                  color: context.life.subtle(Colors.white38),
                   size: 21,
                 ),
               ),
@@ -1513,16 +1568,16 @@ class _SubjectCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: safeProgress,
                     minHeight: 6,
-                    backgroundColor: _backgroundColor,
-                    valueColor: const AlwaysStoppedAnimation(_primaryColor),
+                    backgroundColor: context.life.background,
+                    valueColor: AlwaysStoppedAnimation(context.life.accent),
                   ),
                 ),
               ),
               const SizedBox(width: 12),
               Text(
                 progressLabel,
-                style: const TextStyle(
-                  color: Colors.white54,
+                style: TextStyle(
+                  color: context.life.subtle(Colors.white54),
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1746,19 +1801,23 @@ class _SubjectsEmptyState extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
       decoration: BoxDecoration(
-        color: _surfaceColor,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.06)),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.school_outlined, color: _primaryEndColor, size: 38),
+          Icon(
+            Icons.school_outlined,
+            color: context.life.originalAccent(const Color(0xFFD94CFF)),
+            size: 38,
+          ),
           SizedBox(height: 14),
           Text(
             'Comece sua área de estudos',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white,
+              color: context.life.text,
               fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
@@ -1767,7 +1826,11 @@ class _SubjectsEmptyState extends StatelessWidget {
           Text(
             'Use o botão + para adicionar sua primeira disciplina.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white60, fontSize: 13, height: 1.4),
+            style: TextStyle(
+              color: context.life.subtle(Colors.white60),
+              fontSize: 13,
+              height: 1.4,
+            ),
           ),
         ],
       ),
@@ -1780,7 +1843,7 @@ class _StudyLoadingState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator(color: _primaryColor));
+    return Center(child: CircularProgressIndicator(color: context.life.accent));
   }
 }
 
@@ -1797,16 +1860,19 @@ class _StudyErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.cloud_off_rounded,
-              color: _primaryEndColor,
+              color: context.life.originalAccent(const Color(0xFFD94CFF)),
               size: 36,
             ),
             const SizedBox(height: 14),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, height: 1.4),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white70),
+                height: 1.4,
+              ),
             ),
           ],
         ),
@@ -1825,7 +1891,7 @@ class _SheetHandle extends StatelessWidget {
         width: 42,
         height: 4,
         decoration: BoxDecoration(
-          color: Colors.white24,
+          color: context.life.text.withValues(alpha: .24),
           borderRadius: BorderRadius.circular(99),
         ),
       ),
@@ -1833,23 +1899,28 @@ class _SheetHandle extends StatelessWidget {
   }
 }
 
-InputDecoration _sheetInputDecoration({
+InputDecoration _sheetInputDecoration(
+  BuildContext context, {
   required String labelText,
   required IconData prefixIcon,
 }) {
   return InputDecoration(
     labelText: labelText,
-    labelStyle: const TextStyle(color: Colors.white54),
-    prefixIcon: Icon(prefixIcon, color: Colors.white54, size: 21),
+    labelStyle: TextStyle(color: context.life.subtle(Colors.white54)),
+    prefixIcon: Icon(
+      prefixIcon,
+      color: context.life.subtle(Colors.white54),
+      size: 21,
+    ),
     filled: true,
-    fillColor: _surfaceColor,
+    fillColor: context.life.card,
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(18),
-      borderSide: const BorderSide(color: Colors.white10),
+      borderSide: BorderSide(color: context.life.text.withValues(alpha: .10)),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(18),
-      borderSide: const BorderSide(color: _primaryColor, width: 1.4),
+      borderSide: BorderSide(color: context.life.accent, width: 1.4),
     ),
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(18),

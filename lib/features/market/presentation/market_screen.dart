@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:life_os/core/theme/life_panel.dart';
@@ -26,10 +27,6 @@ final _marketList = StreamProvider.autoDispose.family<List<MarketItem>, int>((
 ) {
   return ref.watch(_marketRepository).watchList(listId: listId);
 });
-
-const _marketSurface = Color(0xFF121625);
-const _marketOutline = Color(0xFF2B2940);
-const _marketAccent = Color(0xFFB026FF);
 
 final _currency = NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
 String _formatCents(int cents) => _currency.format(cents / 100);
@@ -434,7 +431,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         bottom: TabBar(
           isScrollable: scrollTabs,
           tabAlignment: scrollTabs ? TabAlignment.start : TabAlignment.fill,
-          indicatorColor: _marketAccent,
+          indicatorColor: context.life.accent,
           labelColor: Theme.of(context).colorScheme.secondary,
           controller: _tabs,
           tabs: [
@@ -804,8 +801,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: _marketSurface,
-              border: Border.all(color: _marketOutline),
+              color: context.life.surface(const Color(0xFF121625)),
+              border: Border.all(
+                color: context.life.surface(const Color(0xff2b2940)),
+              ),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -844,8 +843,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                   ),
                   builder: (context, value, _) => LinearProgressIndicator(
                     value: value,
-                    color: _marketAccent,
-                    backgroundColor: _marketOutline,
+                    color: context.life.accent,
+                    backgroundColor: context.life.surface(
+                      const Color(0xff2b2940),
+                    ),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -901,14 +902,16 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                 child: child,
                 builder: (context, child) => Material(
                   key: const ValueKey('market-reorder-proxy'),
-                  color: _marketSurface,
+                  color: context.life.surface(const Color(0xFF121625)),
                   surfaceTintColor: Colors.transparent,
                   elevation: MediaQuery.disableAnimationsOf(context)
                       ? 0
                       : animation.value * 4,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: _marketOutline),
+                    side: BorderSide(
+                      color: context.life.surface(const Color(0xff2b2940)),
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: child,
@@ -920,9 +923,13 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
                 final item = items[index];
                 return DecoratedBox(
                   key: ValueKey('market-item-${item.id}'),
-                  decoration: const BoxDecoration(
-                    color: _marketSurface,
-                    border: Border(bottom: BorderSide(color: _marketOutline)),
+                  decoration: BoxDecoration(
+                    color: context.life.surface(const Color(0xFF121625)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: context.life.surface(const Color(0xff2b2940)),
+                      ),
+                    ),
                   ),
                   child: ListTile(
                     leading: Checkbox(
@@ -1022,13 +1029,19 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         final purchase = receipt.purchase;
         return ExpansionTile(
           key: ValueKey('market-purchase-${purchase.id}'),
-          backgroundColor: _marketSurface,
-          collapsedBackgroundColor: _marketSurface,
-          shape: const RoundedRectangleBorder(
-            side: BorderSide(color: _marketOutline),
+          backgroundColor: context.life.surface(const Color(0xFF121625)),
+          collapsedBackgroundColor: context.life.surface(
+            const Color(0xFF121625),
           ),
-          collapsedShape: const RoundedRectangleBorder(
-            side: BorderSide(color: _marketOutline),
+          shape: RoundedRectangleBorder(
+            side: BorderSide(
+              color: context.life.surface(const Color(0xff2b2940)),
+            ),
+          ),
+          collapsedShape: RoundedRectangleBorder(
+            side: BorderSide(
+              color: context.life.surface(const Color(0xff2b2940)),
+            ),
           ),
           title: Text(currency.format(purchase.totalCents / 100)),
           subtitle: Text(date.format(purchase.purchasedAt.toLocal())),

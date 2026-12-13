@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:life_os/core/database/local_database_identity.dart';
 import 'package:life_os/core/database/local_mutation_gate.dart';
 import 'package:life_os/features/finance/data/repositories/finance_repository.dart';
@@ -82,14 +83,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   FinanceTypeFilter _typeFilter = FinanceTypeFilter.all;
   String? _categoryFilter;
 
-  static const Color _backgroundColor = Color(0xFF070B14);
-  static const Color _cardColor = Color(0xFF11182E);
-  static const Color _inputColor = Color(0xFF11182E);
-  static const Color _primaryColor = Color(0xFFB026FF);
-  static const Color _gradientStart = Color(0xFF5D0EFF);
-  static const Color _incomeColor = Color(0xFF69E6B6);
-  static const Color _expenseColor = Color(0xFFFF6B8A);
-
   FinanceFilters get _filters =>
       FinanceFilters(type: _typeFilter, category: _categoryFilter);
 
@@ -162,22 +155,28 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: _cardColor,
+        backgroundColor: context.life.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
+        title: Text(
           'Excluir transação',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: context.life.text,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-        content: const Text(
+        content: Text(
           'Tem certeza? Esta ação não pode ser desfeita.',
-          style: TextStyle(color: Colors.white70, height: 1.4),
+          style: TextStyle(
+            color: context.life.subtle(Colors.white70),
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(
+            child: Text(
               'Cancelar',
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: context.life.subtle(Colors.white70)),
             ),
           ),
           TextButton(
@@ -214,7 +213,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           SnackBar(
             content: const Text('Transação excluída.'),
             behavior: SnackBarBehavior.floating,
-            backgroundColor: _cardColor,
+            backgroundColor: context.life.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
             ),
@@ -280,8 +279,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             }
 
             return Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFF0A0F1E),
+              decoration: BoxDecoration(
+                color: context.life.surface(const Color(0xFF0A0F1E)),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
               child: Padding(
@@ -301,7 +300,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           width: 42,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: Colors.white24,
+                            color: context.life.text.withValues(alpha: .24),
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
@@ -319,8 +318,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                   edit == null
                                       ? 'Nova transação'
                                       : 'Editar transação',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: context.life.text,
                                     fontSize: 23,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.4,
@@ -331,8 +330,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                   edit == null
                                       ? 'Registre uma nova movimentação.'
                                       : 'A data original será mantida.',
-                                  style: const TextStyle(
-                                    color: Colors.white54,
+                                  style: TextStyle(
+                                    color: context.life.subtle(Colors.white54),
                                     fontSize: 13,
                                   ),
                                 ),
@@ -342,10 +341,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         ],
                       ),
                       const SizedBox(height: 28),
-                      const Text(
+                      Text(
                         'Título',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -353,8 +352,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       const SizedBox(height: 8),
                       TextField(
                         controller: titleController,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.text,
                           fontSize: 15,
                         ),
                         decoration: _inputDec(
@@ -363,10 +362,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
+                      Text(
                         'Valor',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -378,8 +377,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.text,
                           fontSize: 17,
                           fontWeight: FontWeight.w600,
                         ),
@@ -389,10 +388,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      const Text(
+                      Text(
                         'Tipo de transação',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -404,7 +403,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             child: _TransactionTypeButton(
                               label: 'Entrada',
                               icon: Icons.arrow_upward_rounded,
-                              color: _incomeColor,
+                              color: context.life.income,
                               selected: selectedType == 'income',
                               onTap: marketLinked
                                   ? null
@@ -420,7 +419,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             child: _TransactionTypeButton(
                               label: 'Saída',
                               icon: Icons.arrow_downward_rounded,
-                              color: _expenseColor,
+                              color: context.life.expense,
                               selected: selectedType == 'expense',
                               onTap: marketLinked
                                   ? null
@@ -435,16 +434,18 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       ),
                       if (marketLinked) ...[
                         const SizedBox(height: 12),
-                        const Text(
+                        Text(
                           'Valor e tipo seguem o recibo de Mercado.',
-                          style: TextStyle(color: Colors.white70),
+                          style: TextStyle(
+                            color: context.life.subtle(Colors.white70),
+                          ),
                         ),
                       ],
                       const SizedBox(height: 20),
-                      const Text(
+                      Text(
                         'Categoria',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -461,19 +462,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             onSelected: (_) {
                               setModalState(() => selectedCategory = category);
                             },
-                            selectedColor: _primaryColor.withValues(
+                            selectedColor: context.life.accent.withValues(
                               alpha: 0.18,
                             ),
-                            backgroundColor: _inputColor,
+                            backgroundColor: context.life.card,
                             side: BorderSide(
                               color: selectedCategory == category
-                                  ? _primaryColor.withValues(alpha: 0.65)
-                                  : Colors.white10,
+                                  ? context.life.accent.withValues(alpha: 0.65)
+                                  : context.life.text.withValues(alpha: .10),
                             ),
                             labelStyle: TextStyle(
                               color: selectedCategory == category
-                                  ? Colors.white
-                                  : Colors.white60,
+                                  ? context.life.text
+                                  : context.life.subtle(Colors.white60),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
@@ -482,10 +483,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       ),
                       if (selectedCategory == 'Outros') ...[
                         const SizedBox(height: 18),
-                        const Text(
+                        Text(
                           'Categoria personalizada',
                           style: TextStyle(
-                            color: Colors.white70,
+                            color: context.life.subtle(Colors.white70),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -494,8 +495,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                         TextField(
                           key: const ValueKey('custom-category-field'),
                           controller: customCategoryController,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.life.text,
                             fontSize: 15,
                           ),
                           decoration: _inputDec(
@@ -513,17 +514,24 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             gradient: LinearGradient(
                               colors: isSubmitting
                                   ? [
-                                      _gradientStart.withValues(alpha: 0.45),
-                                      _primaryColor.withValues(alpha: 0.45),
+                                      context.life.gradient.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                      context.life.accent.withValues(
+                                        alpha: 0.45,
+                                      ),
                                     ]
-                                  : const [_gradientStart, _primaryColor],
+                                  : [
+                                      context.life.gradient,
+                                      context.life.accent,
+                                    ],
                             ),
                             borderRadius: BorderRadius.circular(18),
                             boxShadow: isSubmitting
                                 ? null
                                 : [
                                     BoxShadow(
-                                      color: _primaryColor.withValues(
+                                      color: context.life.accent.withValues(
                                         alpha: 0.24,
                                       ),
                                       blurRadius: 20,
@@ -536,8 +544,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                               backgroundColor: Colors.transparent,
                               disabledBackgroundColor: Colors.transparent,
                               shadowColor: Colors.transparent,
-                              foregroundColor: Colors.white,
-                              disabledForegroundColor: Colors.white70,
+                              foregroundColor: context.life.onAction,
+                              disabledForegroundColor: context.life.subtle(
+                                Colors.white70,
+                              ),
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(18),
@@ -697,12 +707,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 if (isSubmitting) ...[
-                                  const SizedBox(
+                                  SizedBox(
                                     width: 17,
                                     height: 17,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: context.life.text,
                                     ),
                                   ),
                                   const SizedBox(width: 10),
@@ -757,18 +767,24 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   InputDecoration _inputDec(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: Colors.white30),
-      prefixIcon: Icon(icon, color: Colors.white38, size: 20),
+      hintStyle: TextStyle(color: context.life.subtle(Colors.white30)),
+      prefixIcon: Icon(
+        icon,
+        color: context.life.subtle(Colors.white38),
+        size: 20,
+      ),
       filled: true,
-      fillColor: _inputColor,
+      fillColor: context.life.card,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
+        borderSide: BorderSide(
+          color: context.life.text.withValues(alpha: 0.07),
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: const BorderSide(color: _primaryColor, width: 1.2),
+        borderSide: BorderSide(color: context.life.accent, width: 1.2),
       ),
     );
   }
@@ -785,7 +801,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final limit = ref.watch(transactionLimitProvider);
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: context.life.background,
       floatingActionButton: FloatingActionButton(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -798,36 +814,45 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           height: 56,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_gradientStart, _primaryColor],
+              colors: [context.life.gradient, context.life.accent],
             ),
             boxShadow: [
               BoxShadow(
-                color: _primaryColor.withValues(alpha: 0.30),
+                color: context.life.accent.withValues(alpha: 0.30),
                 blurRadius: 22,
                 offset: const Offset(0, 8),
               ),
             ],
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 27),
+          child: Icon(
+            Icons.add_rounded,
+            color: context.life.onAction,
+            size: 27,
+          ),
         ),
       ),
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF090D1A), _backgroundColor],
+            colors: [
+              context.life == LifeTheme.original
+                  ? const Color(0xFF090D1A)
+                  : context.life.background,
+              context.life.background,
+            ],
             stops: [0, 0.42],
           ),
         ),
         child: SafeArea(
           child: ledger.when(
             skipLoadingOnRefresh: false,
-            loading: () => const Center(
-              child: CircularProgressIndicator(color: _primaryColor),
+            loading: () => Center(
+              child: CircularProgressIndicator(color: context.life.accent),
             ),
             error: (error, stackTrace) {
               AppLogger.e('Falha ao carregar transações.', error, stackTrace);
@@ -895,23 +920,23 @@ class _FinanceHeaderIcon extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF5D0EFF), Color(0xFFB026FF)],
+          colors: [context.life.gradient, context.life.accent],
         ),
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFB026FF).withValues(alpha: 0.20),
+            color: context.life.accent.withValues(alpha: 0.20),
             blurRadius: 18,
             offset: const Offset(0, 7),
           ),
         ],
       ),
-      child: const Icon(
+      child: Icon(
         Icons.account_balance_wallet_outlined,
-        color: Colors.white,
+        color: context.life.onAction,
         size: 21,
       ),
     );
@@ -927,15 +952,13 @@ class _SheetHeaderIcon extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: const Color(0xFFB026FF).withValues(alpha: 0.13),
+        color: context.life.accent.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: const Color(0xFFB026FF).withValues(alpha: 0.24),
-        ),
+        border: Border.all(color: context.life.accent.withValues(alpha: 0.24)),
       ),
-      child: const Icon(
+      child: Icon(
         Icons.add_card_rounded,
-        color: Color(0xFFD8A1FF),
+        color: context.life.originalAccent(const Color(0xFFD8A1FF)),
         size: 21,
       ),
     );
@@ -969,9 +992,11 @@ class _TransactionFilters extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: const Color(0xFF0C1224),
+            color: context.life.surface(const Color(0xFF0C1224)),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.055)),
+            border: Border.all(
+              color: context.life.text.withValues(alpha: 0.055),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1009,10 +1034,10 @@ class _TransactionFilters extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF11182E),
+                  color: context.life.card,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.055),
+                    color: context.life.text.withValues(alpha: 0.055),
                   ),
                 ),
                 child: DropdownButtonHideUnderline(
@@ -1020,24 +1045,24 @@ class _TransactionFilters extends StatelessWidget {
                     key: const ValueKey('finance-category-filter'),
                     value: category ?? _allCategoriesValue,
                     isExpanded: true,
-                    dropdownColor: const Color(0xFF11182E),
-                    icon: const Icon(
+                    dropdownColor: context.life.card,
+                    icon: Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: Colors.white54,
+                      color: context.life.subtle(Colors.white54),
                     ),
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      color: context.life.subtle(Colors.white70),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
                     items: [
-                      const DropdownMenuItem(
+                      DropdownMenuItem(
                         value: _allCategoriesValue,
                         child: Row(
                           children: [
                             Icon(
                               Icons.tune_rounded,
-                              color: Colors.white38,
+                              color: context.life.subtle(Colors.white38),
                               size: 17,
                             ),
                             SizedBox(width: 9),
@@ -1099,12 +1124,12 @@ class _FinanceFilterChip extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? const Color(0xFFB026FF).withValues(alpha: 0.16)
+                ? context.life.accent.withValues(alpha: 0.16)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected
-                  ? const Color(0xFFB026FF).withValues(alpha: 0.48)
+                  ? context.life.accent.withValues(alpha: 0.48)
                   : Colors.transparent,
             ),
           ),
@@ -1113,7 +1138,9 @@ class _FinanceFilterChip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: selected ? Colors.white : Colors.white54,
+              color: selected
+                  ? context.life.text
+                  : context.life.subtle(Colors.white54),
               fontSize: 12,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             ),
@@ -1134,19 +1161,23 @@ class _FinanceLoadError extends StatelessWidget {
         margin: const EdgeInsets.all(24),
         padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
         decoration: BoxDecoration(
-          color: const Color(0xFF11182E),
+          color: context.life.card,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+          border: Border.all(color: context.life.text.withValues(alpha: 0.05)),
         ),
-        child: const Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off_outlined, color: Color(0xFFB026FF), size: 28),
+            Icon(
+              Icons.cloud_off_outlined,
+              color: context.life.accent,
+              size: 28,
+            ),
             SizedBox(height: 14),
             Text(
               'Não foi possível carregar suas transações.',
               style: TextStyle(
-                color: Colors.white70,
+                color: context.life.subtle(Colors.white70),
                 fontWeight: FontWeight.w600,
               ),
               textAlign: TextAlign.center,
@@ -1154,7 +1185,10 @@ class _FinanceLoadError extends StatelessWidget {
             SizedBox(height: 6),
             Text(
               'Tente novamente em instantes.',
-              style: TextStyle(color: Colors.white38, fontSize: 12),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white38),
+                fontSize: 12,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -1189,7 +1223,7 @@ class _FinanceSummary extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
       sliver: SliverList(
         delegate: SliverChildListDelegate([
-          const Row(
+          Row(
             children: [
               _FinanceHeaderIcon(),
               SizedBox(width: 13),
@@ -1200,7 +1234,7 @@ class _FinanceSummary extends StatelessWidget {
                     Text(
                       'Finanças',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.life.text,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.7,
@@ -1209,7 +1243,10 @@ class _FinanceSummary extends StatelessWidget {
                     SizedBox(height: 2),
                     Text(
                       'Acompanhe suas movimentações.',
-                      style: TextStyle(color: Colors.white54, fontSize: 13),
+                      style: TextStyle(
+                        color: context.life.subtle(Colors.white54),
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -1221,18 +1258,21 @@ class _FinanceSummary extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.fromLTRB(22, 21, 22, 23),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF171D39), Color(0xFF10162C)],
+                colors: [
+                  context.life.surface(const Color(0xFF171D39)),
+                  context.life.surface(const Color(0xFF10162C)),
+                ],
               ),
               borderRadius: BorderRadius.circular(26),
               border: Border.all(
-                color: const Color(0xFFB026FF).withValues(alpha: 0.24),
+                color: context.life.accent.withValues(alpha: 0.24),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF5D0EFF).withValues(alpha: 0.13),
+                  color: context.life.gradient.withValues(alpha: 0.13),
                   blurRadius: 30,
                   offset: const Offset(0, 14),
                 ),
@@ -1248,7 +1288,7 @@ class _FinanceSummary extends StatelessWidget {
                     height: 92,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFFB026FF).withValues(alpha: 0.07),
+                      color: context.life.accent.withValues(alpha: 0.07),
                     ),
                   ),
                 ),
@@ -1266,17 +1306,19 @@ class _FinanceSummary extends StatelessWidget {
                             ).withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(11),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.account_balance_wallet_outlined,
-                            color: Color(0xFFD8A1FF),
+                            color: context.life.originalAccent(
+                              const Color(0xFFD8A1FF),
+                            ),
                             size: 18,
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Text(
+                        Text(
                           'Saldo',
                           style: TextStyle(
-                            color: Colors.white60,
+                            color: context.life.subtle(Colors.white60),
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1292,7 +1334,7 @@ class _FinanceSummary extends StatelessWidget {
                         maxLines: 1,
                         style: TextStyle(
                           color: balance >= 0
-                              ? Colors.white
+                              ? context.life.text
                               : const Color(0xFFFF8CA3),
                           fontSize: 34,
                           fontWeight: FontWeight.w800,
@@ -1313,7 +1355,7 @@ class _FinanceSummary extends StatelessWidget {
                   icon: Icons.arrow_upward_rounded,
                   title: 'Entradas',
                   value: _formatCurrency(income),
-                  color: const Color(0xFF69E6B6),
+                  color: context.life.income,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1322,20 +1364,24 @@ class _FinanceSummary extends StatelessWidget {
                   icon: Icons.arrow_downward_rounded,
                   title: 'Saídas',
                   value: _formatCurrency(expense),
-                  color: const Color(0xFFFF6B8A),
+                  color: context.life.expense,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 30),
-          const Row(
+          Row(
             children: [
-              Icon(Icons.swap_vert_rounded, color: Color(0xFFB026FF), size: 21),
+              Icon(
+                Icons.swap_vert_rounded,
+                color: context.life.accent,
+                size: 21,
+              ),
               SizedBox(width: 8),
               Text(
                 'Movimentações',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.life.text,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
@@ -1372,9 +1418,9 @@ class _SummaryMetric extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
       decoration: BoxDecoration(
-        color: const Color(0xFF11182E),
+        color: context.life.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1396,8 +1442,8 @@ class _SummaryMetric extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white54,
+                  style: TextStyle(
+                    color: context.life.subtle(Colors.white54),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1490,10 +1536,10 @@ class _TransactionList extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 11),
               padding: const EdgeInsets.fromLTRB(14, 13, 8, 13),
               decoration: BoxDecoration(
-                color: const Color(0xFF11182E),
+                color: context.life.card,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.045),
+                  color: context.life.text.withValues(alpha: 0.045),
                 ),
               ),
               child: Row(
@@ -1503,8 +1549,8 @@ class _TransactionList extends StatelessWidget {
                     height: 42,
                     decoration: BoxDecoration(
                       color: isIncome
-                          ? const Color(0xFF69E6B6).withValues(alpha: 0.10)
-                          : const Color(0xFFFF6B8A).withValues(alpha: 0.10),
+                          ? context.life.income.withValues(alpha: 0.10)
+                          : context.life.expense.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
@@ -1512,8 +1558,8 @@ class _TransactionList extends StatelessWidget {
                           ? Icons.arrow_upward_rounded
                           : Icons.arrow_downward_rounded,
                       color: isIncome
-                          ? const Color(0xFF69E6B6)
-                          : const Color(0xFFFF6B8A),
+                          ? context.life.income
+                          : context.life.expense,
                       size: 20,
                     ),
                   ),
@@ -1526,8 +1572,8 @@ class _TransactionList extends StatelessWidget {
                           tx.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.life.text,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1537,8 +1583,8 @@ class _TransactionList extends StatelessWidget {
                           '${tx.category} · ${_formatDate(tx.date)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white38,
+                          style: TextStyle(
+                            color: context.life.subtle(Colors.white38),
                             fontSize: 11,
                           ),
                         ),
@@ -1556,8 +1602,8 @@ class _TransactionList extends StatelessWidget {
                         maxLines: 1,
                         style: TextStyle(
                           color: isIncome
-                              ? const Color(0xFF69E6B6)
-                              : const Color(0xFFFF6B8A),
+                              ? context.life.income
+                              : context.life.expense,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1569,9 +1615,9 @@ class _TransactionList extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       key: ValueKey('edit-finance-${tx.id}'),
                       tooltip: 'Editar transação: ${tx.title}',
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.edit_outlined,
-                        color: Colors.white54,
+                        color: context.life.subtle(Colors.white54),
                         size: 19,
                       ),
                       onPressed: () => onEdit!(tx),
@@ -1584,9 +1630,9 @@ class _TransactionList extends StatelessWidget {
                     ),
                     padding: const EdgeInsets.only(left: 6),
                     tooltip: 'Excluir transação',
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.delete_outline_rounded,
-                      color: Colors.white30,
+                      color: context.life.subtle(Colors.white30),
                       size: 19,
                     ),
                     onPressed: () => onDelete(tx),
@@ -1617,9 +1663,9 @@ class _EmptyTransactions extends StatelessWidget {
       margin: const EdgeInsets.only(top: 4),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
       decoration: BoxDecoration(
-        color: const Color(0xFF11182E),
+        color: context.life.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.05)),
       ),
       child: Column(
         children: [
@@ -1627,14 +1673,14 @@ class _EmptyTransactions extends StatelessWidget {
             width: 52,
             height: 52,
             decoration: BoxDecoration(
-              color: const Color(0xFFB026FF).withValues(alpha: 0.10),
+              color: context.life.accent.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(17),
             ),
             child: Icon(
               filtered
                   ? Icons.filter_alt_off_outlined
                   : Icons.receipt_long_outlined,
-              color: const Color(0xFFB026FF),
+              color: context.life.accent,
               size: 24,
             ),
           ),
@@ -1643,8 +1689,8 @@ class _EmptyTransactions extends StatelessWidget {
             filtered
                 ? 'Nenhuma movimentação encontrada.'
                 : 'Nenhuma transação ainda',
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.life.text,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -1655,8 +1701,8 @@ class _EmptyTransactions extends StatelessWidget {
                 ? 'Ajuste os filtros para ver outras transações.'
                 : 'Adicione sua primeira movimentação para começar.',
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white38,
+            style: TextStyle(
+              color: context.life.subtle(Colors.white38),
               fontSize: 12,
               height: 1.4,
             ),
@@ -1699,23 +1745,27 @@ class _TransactionTypeButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? color.withValues(alpha: 0.10)
-                : const Color(0xFF0B1020),
+                : context.life.surface(const Color(0xFF0B1020)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
                   ? color.withValues(alpha: 0.55)
-                  : Colors.white.withValues(alpha: 0.07),
+                  : context.life.text.withValues(alpha: 0.07),
             ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: selected ? color : Colors.white38, size: 18),
+              Icon(
+                icon,
+                color: selected ? color : context.life.subtle(Colors.white38),
+                size: 18,
+              ),
               const SizedBox(width: 7),
               Text(
                 label,
                 style: TextStyle(
-                  color: selected ? color : Colors.white60,
+                  color: selected ? color : context.life.subtle(Colors.white60),
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),

@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'dart:math' as math;
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
@@ -14,17 +15,7 @@ import 'package:life_os/features/circles/presentation/circle_focus_contribution_
 class FocusScreen extends ConsumerWidget {
   const FocusScreen({super.key});
 
-  static const Color _background = Color(0xFF070B14);
-  static const Color _surface = Color(0xFF0E1526);
-  static const Color _surfaceElevated = Color(0xFF111A2E);
-
-  static const Color _purple = Color(0xFF7C3AED);
-  static const Color _purpleBright = Color(0xFFB026FF);
-
   static const Color _green = Color(0xFF34D399);
-
-  static const Color _textPrimary = Colors.white;
-  static const Color _textSecondary = Color(0xFF9CA3AF);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,7 +55,7 @@ class FocusScreen extends ConsumerWidget {
     final isBreak = focusState.isBreak;
 
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: context.life.background,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -90,7 +81,7 @@ class FocusScreen extends ConsumerWidget {
                 ),
                 child: Column(
                   children: [
-                    _buildHeader(focusState),
+                    _buildHeader(context, focusState),
 
                     SizedBox(height: isCompactHeight ? 18 : 26),
 
@@ -99,17 +90,19 @@ class FocusScreen extends ConsumerWidget {
                     if (eligibleCircleChallengeCount > 0) ...[
                       SizedBox(height: isCompactHeight ? 12 : 16),
                       _buildCircleContributionBanner(
+                        context,
                         eligibleCircleChallengeCount,
                       ),
                     ],
 
                     SizedBox(height: isCompactHeight ? 18 : 24),
 
-                    _buildSessionType(isBreak: isBreak),
+                    _buildSessionType(context, isBreak: isBreak),
 
                     SizedBox(height: isCompactHeight ? 12 : 18),
 
                     _buildTimer(
+                      context,
                       focusState: focusState,
                       minutes: minutes,
                       seconds: seconds,
@@ -118,7 +111,7 @@ class FocusScreen extends ConsumerWidget {
 
                     SizedBox(height: isCompactHeight ? 18 : 26),
 
-                    _buildDurationSection(ref, focusState),
+                    _buildDurationSection(context, ref, focusState),
 
                     SizedBox(height: isCompactHeight ? 18 : 26),
 
@@ -142,17 +135,17 @@ class FocusScreen extends ConsumerWidget {
   // HEADER
   // ===========================================================================
 
-  Widget _buildHeader(FocusState focusState) {
+  Widget _buildHeader(BuildContext context, FocusState focusState) {
     return Row(
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'FOCUS',
                 style: TextStyle(
-                  color: _purpleBright,
+                  color: context.life.accent,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 2.4,
@@ -161,8 +154,8 @@ class FocusScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 focusState.isBreak ? 'Hora de respirar' : 'Hora de focar',
-                style: const TextStyle(
-                  color: _textPrimary,
+                style: TextStyle(
+                  color: context.life.text,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -172,30 +165,30 @@ class FocusScreen extends ConsumerWidget {
           ),
         ),
 
-        _buildStatusBadge(focusState),
+        _buildStatusBadge(context, focusState),
       ],
     );
   }
 
-  Widget _buildStatusBadge(FocusState focusState) {
+  Widget _buildStatusBadge(BuildContext context, FocusState focusState) {
     final isActive = focusState.isRunning;
 
     final Color statusColor;
 
     if (!isActive) {
-      statusColor = Colors.white38;
+      statusColor = context.life.subtle(Colors.white38);
     } else if (focusState.isBreak) {
       statusColor = _green;
     } else {
-      statusColor = _purpleBright;
+      statusColor = context.life.accent;
     }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.surface(const Color(0xFF0E1526)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.06)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -223,7 +216,9 @@ class FocusScreen extends ConsumerWidget {
                 ? (focusState.isVerified ? 'VERIFICADO' : 'LOCAL')
                 : 'PRONTO',
             style: TextStyle(
-              color: isActive ? Colors.white : _textSecondary,
+              color: isActive
+                  ? context.life.text
+                  : context.life.subtle(const Color(0xFF9CA3AF)),
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1,
@@ -258,17 +253,21 @@ class FocusScreen extends ConsumerWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _surface,
+          color: context.life.surface(const Color(0xFF0E1526)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: hasTarget
-                ? _purple.withValues(alpha: 0.55)
-                : Colors.white.withValues(alpha: 0.07),
+                ? context.life
+                      .originalAccent(const Color(0xFF7C3AED))
+                      .withValues(alpha: 0.55)
+                : context.life.text.withValues(alpha: 0.07),
           ),
           boxShadow: hasTarget
               ? [
                   BoxShadow(
-                    color: _purple.withValues(alpha: 0.10),
+                    color: context.life
+                        .originalAccent(const Color(0xFF7C3AED))
+                        .withValues(alpha: 0.10),
                     blurRadius: 24,
                   ),
                 ]
@@ -281,15 +280,19 @@ class FocusScreen extends ConsumerWidget {
               height: 46,
               decoration: BoxDecoration(
                 color: hasTarget
-                    ? _purple.withValues(alpha: 0.14)
-                    : Colors.white.withValues(alpha: 0.05),
+                    ? context.life
+                          .originalAccent(const Color(0xFF7C3AED))
+                          .withValues(alpha: 0.14)
+                    : context.life.text.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
                 hasTarget
                     ? Icons.track_changes_rounded
                     : Icons.add_task_rounded,
-                color: hasTarget ? _purpleBright : Colors.white38,
+                color: hasTarget
+                    ? context.life.accent
+                    : context.life.subtle(Colors.white38),
                 size: 23,
               ),
             ),
@@ -303,7 +306,9 @@ class FocusScreen extends ConsumerWidget {
                   Text(
                     hasTarget ? 'ALVO ATUAL' : 'NENHUM ALVO SELECIONADO',
                     style: TextStyle(
-                      color: hasTarget ? _purpleBright : _textSecondary,
+                      color: hasTarget
+                          ? context.life.accent
+                          : context.life.subtle(const Color(0xFF9CA3AF)),
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.1,
@@ -318,7 +323,9 @@ class FocusScreen extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: hasTarget ? _textPrimary : Colors.white54,
+                      color: hasTarget
+                          ? context.life.text
+                          : context.life.subtle(Colors.white54),
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -333,14 +340,14 @@ class FocusScreen extends ConsumerWidget {
               width: 34,
               height: 34,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: context.life.text.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 isTargetLocked
                     ? Icons.lock_outline_rounded
                     : Icons.chevron_right_rounded,
-                color: Colors.white54,
+                color: context.life.subtle(Colors.white54),
                 size: 20,
               ),
             ),
@@ -381,7 +388,10 @@ class FocusScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildCircleContributionBanner(int challengeCount) {
+  Widget _buildCircleContributionBanner(
+    BuildContext context,
+    int challengeCount,
+  ) {
     final challengeLabel = challengeCount == 1
         ? '1 desafio ativo'
         : '$challengeCount desafios ativos';
@@ -390,9 +400,11 @@ class FocusScreen extends ConsumerWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: _purple.withValues(alpha: 0.10),
+        color: context.life
+            .originalAccent(const Color(0xFF7C3AED))
+            .withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _purpleBright.withValues(alpha: 0.24)),
+        border: Border.all(color: context.life.accent.withValues(alpha: 0.24)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,12 +413,12 @@ class FocusScreen extends ConsumerWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: _purpleBright.withValues(alpha: 0.12),
+              color: context.life.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.groups_rounded,
-              color: _purpleBright,
+              color: context.life.accent,
               size: 21,
             ),
           ),
@@ -415,10 +427,10 @@ class FocusScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'CONTRIBUIÇÃO PARA O CÍRCULO',
                   style: TextStyle(
-                    color: _purpleBright,
+                    color: context.life.accent,
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 1,
@@ -428,19 +440,19 @@ class FocusScreen extends ConsumerWidget {
                 Text(
                   'Esta sessão pode contribuir para '
                   '$challengeLabel do seu Círculo.',
-                  style: const TextStyle(
-                    color: _textPrimary,
+                  style: TextStyle(
+                    color: context.life.text,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     height: 1.35,
                   ),
                 ),
                 const SizedBox(height: 5),
-                const Text(
+                Text(
                   'Após a conclusão verificada, o progresso é '
                   'creditado automaticamente.',
                   style: TextStyle(
-                    color: _textSecondary,
+                    color: context.life.subtle(const Color(0xFF9CA3AF)),
                     fontSize: 11,
                     height: 1.4,
                   ),
@@ -456,25 +468,36 @@ class FocusScreen extends ConsumerWidget {
   // FOCO / PAUSA
   // ===========================================================================
 
-  Widget _buildSessionType({required bool isBreak}) {
+  Widget _buildSessionType(BuildContext context, {required bool isBreak}) {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.surface(const Color(0xFF0E1526)),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.05)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _sessionBadge(label: 'FOCO', active: !isBreak, color: _purpleBright),
-          _sessionBadge(label: 'PAUSA', active: isBreak, color: _green),
+          _sessionBadge(
+            context,
+            label: 'FOCO',
+            active: !isBreak,
+            color: context.life.accent,
+          ),
+          _sessionBadge(
+            context,
+            label: 'PAUSA',
+            active: isBreak,
+            color: _green,
+          ),
         ],
       ),
     );
   }
 
-  Widget _sessionBadge({
+  Widget _sessionBadge(
+    BuildContext context, {
     required String label,
     required bool active,
     required Color color,
@@ -489,7 +512,7 @@ class FocusScreen extends ConsumerWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: active ? color : Colors.white38,
+          color: active ? color : context.life.subtle(Colors.white38),
           fontSize: 11,
           fontWeight: FontWeight.w900,
           letterSpacing: 1.2,
@@ -502,7 +525,8 @@ class FocusScreen extends ConsumerWidget {
   // TIMER
   // ===========================================================================
 
-  Widget _buildTimer({
+  Widget _buildTimer(
+    BuildContext context, {
     required FocusState focusState,
     required String minutes,
     required String seconds,
@@ -510,7 +534,7 @@ class FocusScreen extends ConsumerWidget {
   }) {
     final isBreak = focusState.isBreak;
 
-    final progressColor = isBreak ? _green : _purpleBright;
+    final progressColor = isBreak ? _green : context.life.accent;
 
     final progress = _calculateProgress(focusState);
 
@@ -530,7 +554,7 @@ class FocusScreen extends ConsumerWidget {
               value: 1,
               strokeWidth: 8,
               strokeCap: StrokeCap.round,
-              color: Colors.white.withValues(alpha: 0.055),
+              color: context.life.text.withValues(alpha: 0.055),
             ),
           ),
 
@@ -563,7 +587,7 @@ class FocusScreen extends ConsumerWidget {
             height: size - 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: _surfaceElevated,
+              color: context.life.surface(const Color(0xFF111A2E)),
               boxShadow: [
                 BoxShadow(
                   color: progressColor.withValues(alpha: 0.13),
@@ -603,7 +627,7 @@ class FocusScreen extends ConsumerWidget {
               Text(
                 '$minutes:$seconds',
                 style: TextStyle(
-                  color: _textPrimary,
+                  color: context.life.text,
                   fontSize: size >= 270 ? 48 : 42,
                   fontWeight: FontWeight.w800,
                   fontFamily: 'monospace',
@@ -620,7 +644,7 @@ class FocusScreen extends ConsumerWidget {
                     ? 'MANTENHA O FOCO'
                     : 'PRONTO PARA COMEÇAR',
                 style: TextStyle(
-                  color: isBreak ? _green : Colors.white54,
+                  color: isBreak ? _green : context.life.subtle(Colors.white54),
                   fontSize: 9,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 1.3,
@@ -703,25 +727,29 @@ class FocusScreen extends ConsumerWidget {
   // DURAÇÃO
   // ===========================================================================
 
-  Widget _buildDurationSection(WidgetRef ref, FocusState focusState) {
+  Widget _buildDurationSection(
+    BuildContext context,
+    WidgetRef ref,
+    FocusState focusState,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.surface(const Color(0xFF0E1526)),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        border: Border.all(color: context.life.text.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'DURAÇÃO DA SESSÃO',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: context.life.subtle(Colors.white70),
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.2,
@@ -730,18 +758,18 @@ class FocusScreen extends ConsumerWidget {
               ),
 
               if (focusState.isRunning)
-                const Row(
+                Row(
                   children: [
                     Icon(
                       Icons.lock_outline_rounded,
                       size: 13,
-                      color: Colors.white30,
+                      color: context.life.subtle(Colors.white30),
                     ),
                     SizedBox(width: 5),
                     Text(
                       'BLOQUEADO',
                       style: TextStyle(
-                        color: Colors.white30,
+                        color: context.life.subtle(Colors.white30),
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
@@ -758,6 +786,7 @@ class FocusScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: _buildDurationChip(
+                  context,
                   ref,
                   focusState,
                   label: '1m',
@@ -767,6 +796,7 @@ class FocusScreen extends ConsumerWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: _buildDurationChip(
+                  context,
                   ref,
                   focusState,
                   label: '3m',
@@ -776,6 +806,7 @@ class FocusScreen extends ConsumerWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: _buildDurationChip(
+                  context,
                   ref,
                   focusState,
                   label: '10m',
@@ -785,6 +816,7 @@ class FocusScreen extends ConsumerWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: _buildDurationChip(
+                  context,
                   ref,
                   focusState,
                   label: '25m',
@@ -794,6 +826,7 @@ class FocusScreen extends ConsumerWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: _buildDurationChip(
+                  context,
                   ref,
                   focusState,
                   label: '45m',
@@ -808,6 +841,7 @@ class FocusScreen extends ConsumerWidget {
   }
 
   Widget _buildDurationChip(
+    BuildContext context,
     WidgetRef ref,
     FocusState focusState, {
     required String label,
@@ -831,23 +865,25 @@ class FocusScreen extends ConsumerWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isSelected
-              ? _purple.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.035),
+              ? context.life
+                    .originalAccent(const Color(0xFF7C3AED))
+                    .withValues(alpha: 0.20)
+              : context.life.text.withValues(alpha: 0.035),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
-                ? _purpleBright.withValues(alpha: 0.75)
-                : Colors.white.withValues(alpha: 0.055),
+                ? context.life.accent.withValues(alpha: 0.75)
+                : context.life.text.withValues(alpha: 0.055),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: isLocked
-                ? Colors.white24
+                ? context.life.text.withValues(alpha: .24)
                 : isSelected
-                ? Colors.white
-                : Colors.white60,
+                ? context.life.text
+                : context.life.subtle(Colors.white60),
             fontSize: 12,
             fontWeight: FontWeight.w800,
           ),
@@ -902,11 +938,11 @@ class FocusScreen extends ConsumerWidget {
 
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: const Row(
+                        content: Row(
                           children: [
                             Icon(
                               Icons.info_outline_rounded,
-                              color: Colors.white,
+                              color: context.life.text,
                             ),
                             SizedBox(width: 10),
                             Expanded(
@@ -916,7 +952,9 @@ class FocusScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        backgroundColor: _surfaceElevated,
+                        backgroundColor: context.life.surface(
+                          const Color(0xFF111A2E),
+                        ),
                         behavior: SnackBarBehavior.floating,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -932,12 +970,12 @@ class FocusScreen extends ConsumerWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: canPlay
-                    ? _purpleBright
-                    : Colors.white.withValues(alpha: 0.06),
+                    ? context.life.accent
+                    : context.life.text.withValues(alpha: 0.06),
                 boxShadow: canPlay
                     ? [
                         BoxShadow(
-                          color: _purpleBright.withValues(alpha: 0.28),
+                          color: context.life.accent.withValues(alpha: 0.28),
                           blurRadius: 28,
                           spreadRadius: 2,
                         ),
@@ -948,7 +986,9 @@ class FocusScreen extends ConsumerWidget {
                 focusState.isRunning
                     ? Icons.pause_rounded
                     : Icons.play_arrow_rounded,
-                color: canPlay ? Colors.white : Colors.white24,
+                color: canPlay
+                    ? context.life.text
+                    : context.life.text.withValues(alpha: .24),
                 size: 38,
               ),
             ),
@@ -960,7 +1000,9 @@ class FocusScreen extends ConsumerWidget {
           child: Text(
             controlLabel.toUpperCase(),
             style: TextStyle(
-              color: hasTarget ? Colors.white54 : Colors.white30,
+              color: hasTarget
+                  ? context.life.subtle(Colors.white54)
+                  : context.life.subtle(Colors.white30),
               fontSize: 9,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.1,
@@ -969,12 +1011,12 @@ class FocusScreen extends ConsumerWidget {
         ),
 
         if (focusState.saveFailed)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
               'Não foi possível salvar a sessão. Tente novamente ou redefina.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: context.life.subtle(Colors.white70)),
             ),
           ),
         const SizedBox(height: 12),
@@ -984,7 +1026,7 @@ class FocusScreen extends ConsumerWidget {
             ref.read(focusProvider.notifier).resetTimer();
           },
           style: TextButton.styleFrom(
-            foregroundColor: Colors.white54,
+            foregroundColor: context.life.subtle(Colors.white54),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           ),
           icon: const Icon(Icons.restart_alt_rounded, size: 18),

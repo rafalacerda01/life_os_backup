@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/core/database/app_database.dart' show Medication;
 import 'package:life_os/features/health/services/local_medication_reminder.dart';
@@ -44,15 +45,6 @@ class HealthScreen extends ConsumerWidget {
   final MedicationTimePicker? medicationTimePicker;
   final DateTime Function()? clock;
 
-  static const Color _background = Color(0xFF070B14);
-  static const Color _surface = Color(0xFF11182E);
-  static const Color _surfaceSecondary = Color(0xFF0D1326);
-  static const Color _primary = Color(0xFFB026FF);
-  static const Color _moodColor = Color(0xFFC58CFF);
-  static const Color _hydrationColor = Color(0xFF5EA8FF);
-  static const Color _medicationColor = Color(0xFF63D6B0);
-  static const Color _danger = Color(0xFFFF5C70);
-
   void _showSnackBar(
     BuildContext context,
     String message, {
@@ -64,8 +56,13 @@ class HealthScreen extends ConsumerWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
-          backgroundColor: error ? _danger : _surface,
+          content: Text(
+            message,
+            style: TextStyle(
+              color: error ? context.life.onAction : context.life.text,
+            ),
+          ),
+          backgroundColor: error ? context.life.danger : context.life.card,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
           shape: RoundedRectangleBorder(
@@ -131,19 +128,22 @@ class HealthScreen extends ConsumerWidget {
         return StatefulBuilder(
           builder: (modalContext, setModalState) {
             return AlertDialog(
-              backgroundColor: _surface,
+              backgroundColor: parentContext.life.card,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.medication_rounded, color: _medicationColor),
+                  Icon(
+                    Icons.medication_rounded,
+                    color: parentContext.life.medication,
+                  ),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Adicionar medicamento',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: parentContext.life.text,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -160,7 +160,7 @@ class HealthScreen extends ConsumerWidget {
                       controller: nameController,
                       label: 'Nome',
                       hint: 'Ex.: Vitamina D',
-                      focusedBorderColor: _primary,
+                      focusedBorderColor: parentContext.life.accent,
                     ),
                     const SizedBox(height: 14),
                     _DialogField(
@@ -168,12 +168,15 @@ class HealthScreen extends ConsumerWidget {
                       label: 'Duração',
                       hint: 'Opcional',
                       keyboardType: TextInputType.number,
-                      focusedBorderColor: _primary,
+                      focusedBorderColor: parentContext.life.accent,
                     ),
                     const SizedBox(height: 18),
-                    const Text(
+                    Text(
                       'Data de início',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                      style: TextStyle(
+                        color: parentContext.life.subtle(Colors.white54),
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     InkWell(
@@ -201,29 +204,33 @@ class HealthScreen extends ConsumerWidget {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: _background,
+                          color: parentContext.life.background,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white10),
+                          border: Border.all(
+                            color: parentContext.life.text.withValues(
+                              alpha: .10,
+                            ),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.calendar_today_rounded,
-                              color: _primary,
+                              color: parentContext.life.accent,
                               size: 18,
                             ),
                             const SizedBox(width: 10),
                             Text(
                               DateFormat('dd/MM/yyyy').format(startDate),
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: parentContext.life.text,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             const Spacer(),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right_rounded,
-                              color: Colors.white38,
+                              color: parentContext.life.subtle(Colors.white38),
                             ),
                           ],
                         ),
@@ -231,9 +238,12 @@ class HealthScreen extends ConsumerWidget {
                     ),
                     if (!offline) ...[
                       const SizedBox(height: 18),
-                      const Text(
+                      Text(
                         'Horário do lembrete',
-                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                        style: TextStyle(
+                          color: parentContext.life.subtle(Colors.white54),
+                          fontSize: 12,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       InkWell(
@@ -274,15 +284,19 @@ class HealthScreen extends ConsumerWidget {
                             vertical: 14,
                           ),
                           decoration: BoxDecoration(
-                            color: _background,
+                            color: parentContext.life.background,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Colors.white10),
+                            border: Border.all(
+                              color: parentContext.life.text.withValues(
+                                alpha: .10,
+                              ),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.schedule_rounded,
-                                color: _primary,
+                                color: parentContext.life.accent,
                                 size: 18,
                               ),
                               const SizedBox(width: 10),
@@ -291,15 +305,19 @@ class HealthScreen extends ConsumerWidget {
                                     'Selecionar horário',
                                 style: TextStyle(
                                   color: reminderTime == null
-                                      ? Colors.white54
-                                      : Colors.white,
+                                      ? parentContext.life.subtle(
+                                          Colors.white54,
+                                        )
+                                      : parentContext.life.text,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const Spacer(),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
-                                color: Colors.white38,
+                                color: parentContext.life.subtle(
+                                  Colors.white38,
+                                ),
                               ),
                             ],
                           ),
@@ -316,15 +334,17 @@ class HealthScreen extends ConsumerWidget {
                     FocusManager.instance.primaryFocus?.unfocus();
                     Navigator.pop(dialogContext);
                   },
-                  child: const Text(
+                  child: Text(
                     'Cancelar',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(
+                      color: parentContext.life.subtle(Colors.white54),
+                    ),
                   ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: parentContext.life.accent,
+                    foregroundColor: parentContext.life.text,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
@@ -493,19 +513,22 @@ class HealthScreen extends ConsumerWidget {
       context: parentContext,
       builder: (dialogContext) {
         return AlertDialog(
-          backgroundColor: _surface,
+          backgroundColor: parentContext.life.card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: _danger),
+              Icon(
+                Icons.warning_amber_rounded,
+                color: parentContext.life.danger,
+              ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Excluir medicamento?',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: parentContext.life.text,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -513,24 +536,29 @@ class HealthScreen extends ConsumerWidget {
               ),
             ],
           ),
-          content: const Text(
+          content: Text(
             'O medicamento será removido da sua lista. '
             'Essa ação não poderá ser desfeita.',
-            style: TextStyle(color: Colors.white70, height: 1.4),
+            style: TextStyle(
+              color: parentContext.life.subtle(Colors.white70),
+              height: 1.4,
+            ),
           ),
           actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text(
+              child: Text(
                 'Cancelar',
-                style: TextStyle(color: Colors.white54),
+                style: TextStyle(
+                  color: parentContext.life.subtle(Colors.white54),
+                ),
               ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: _danger,
-                foregroundColor: Colors.white,
+                backgroundColor: parentContext.life.danger,
+                foregroundColor: parentContext.life.text,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -589,7 +617,7 @@ class HealthScreen extends ConsumerWidget {
     ];
 
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: context.life.background,
       body: SafeArea(
         child: healthAsync.when(
           loading: () => const _HealthLoading(),
@@ -610,8 +638,8 @@ class HealthScreen extends ConsumerWidget {
                     .toDouble();
 
             return RefreshIndicator(
-              color: _primary,
-              backgroundColor: _surface,
+              color: context.life.accent,
+              backgroundColor: context.life.card,
               onRefresh: () async {
                 ref.invalidate(healthStreamProvider);
 
@@ -627,11 +655,12 @@ class HealthScreen extends ConsumerWidget {
                         _buildHeader(context),
                         const SizedBox(height: 22),
 
-                        _buildDailySnapshot(health),
+                        _buildDailySnapshot(context, health),
 
                         const SizedBox(height: 28),
 
                         _buildSectionLabel(
+                          context,
                           'COMO VOCÊ ESTÁ HOJE?',
                           'Seu estado mental',
                         ),
@@ -659,6 +688,7 @@ class HealthScreen extends ConsumerWidget {
                         const SizedBox(height: 28),
 
                         _buildSectionLabel(
+                          context,
                           'HIDRATAÇÃO',
                           'Meta diária de ${ref.watch(healthWaterGoalProvider).value ?? 3000} ml',
                         ),
@@ -675,13 +705,14 @@ class HealthScreen extends ConsumerWidget {
                         const SizedBox(height: 28),
 
                         _buildSectionLabel(
+                          context,
                           'MEDICAMENTOS',
                           'Sua rotina de medicamentos',
                           trailing: IconButton(
                             onPressed: () =>
                                 _showAddMedicationModal(context, ref),
                             icon: const Icon(Icons.add_rounded),
-                            color: _primary,
+                            color: context.life.accent,
                             tooltip: 'Adicionar medicamento',
                           ),
                         ),
@@ -715,14 +746,14 @@ class HealthScreen extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Saúde',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.life.text,
                   fontSize: 29,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -731,16 +762,19 @@ class HealthScreen extends ConsumerWidget {
               SizedBox(height: 4),
               Text(
                 'Acompanhe seu bem-estar de hoje.',
-                style: TextStyle(color: Colors.white54, fontSize: 14),
+                style: TextStyle(
+                  color: context.life.subtle(Colors.white54),
+                  fontSize: 14,
+                ),
               ),
             ],
           ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: _surface,
+            color: context.life.card,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white10),
+            border: Border.all(color: context.life.text.withValues(alpha: .10)),
           ),
           child: IconButton(
             onPressed: () {
@@ -749,7 +783,7 @@ class HealthScreen extends ConsumerWidget {
                 MaterialPageRoute(builder: (_) => const CheckInScreen()),
               );
             },
-            icon: const Icon(Icons.insights_rounded, color: _primary),
+            icon: Icon(Icons.insights_rounded, color: context.life.accent),
             tooltip: 'Check-in de estado',
           ),
         ),
@@ -757,29 +791,32 @@ class HealthScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildDailySnapshot(HealthModel health) {
+  Widget _buildDailySnapshot(BuildContext context, HealthModel health) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [_surface, _surfaceSecondary],
+          colors: [
+            context.life.card,
+            context.life.surface(const Color(0xFF17121F)),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: context.life.text.withValues(alpha: .10)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.today_rounded, color: _primary, size: 18),
+              Icon(Icons.today_rounded, color: context.life.accent, size: 18),
               SizedBox(width: 8),
               Text(
                 'HOJE',
                 style: TextStyle(
-                  color: Colors.white54,
+                  color: context.life.subtle(Colors.white54),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1,
@@ -793,7 +830,7 @@ class HealthScreen extends ConsumerWidget {
               Expanded(
                 child: _SnapshotItem(
                   icon: Icons.psychology_rounded,
-                  color: _moodColor,
+                  color: context.life.mood,
                   label: 'Humor',
                   value: health.mood == '—' ? 'Não registrado' : health.mood,
                 ),
@@ -802,7 +839,7 @@ class HealthScreen extends ConsumerWidget {
               Expanded(
                 child: _SnapshotItem(
                   icon: Icons.water_drop_rounded,
-                  color: _hydrationColor,
+                  color: context.life.hydration,
                   label: 'Hidratação',
                   value: '${health.waterIntakeMl} ml',
                 ),
@@ -814,7 +851,12 @@ class HealthScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionLabel(String title, String subtitle, {Widget? trailing}) {
+  Widget _buildSectionLabel(
+    BuildContext context,
+    String title,
+    String subtitle, {
+    Widget? trailing,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -824,8 +866,8 @@ class HealthScreen extends ConsumerWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: context.life.text,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.4,
@@ -834,7 +876,10 @@ class HealthScreen extends ConsumerWidget {
               const SizedBox(height: 3),
               Text(
                 subtitle,
-                style: const TextStyle(color: Colors.white38, fontSize: 11),
+                style: TextStyle(
+                  color: context.life.subtle(Colors.white38),
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
@@ -853,9 +898,9 @@ class HealthScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 18, 10, 16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: context.life.text.withValues(alpha: .10)),
       ),
       child: Column(
         children: [
@@ -874,12 +919,12 @@ class HealthScreen extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? _moodColor.withValues(alpha: 0.12)
+                          ? context.life.mood.withValues(alpha: 0.12)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isSelected
-                            ? _moodColor.withValues(alpha: 0.78)
+                            ? context.life.mood.withValues(alpha: 0.78)
                             : Colors.transparent,
                         width: 1.4,
                       ),
@@ -901,7 +946,9 @@ class HealthScreen extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: isSelected ? _moodColor : Colors.white38,
+                            color: isSelected
+                                ? context.life.mood
+                                : context.life.subtle(Colors.white38),
                             fontSize: 10,
                             fontWeight: isSelected
                                 ? FontWeight.w700
@@ -920,23 +967,23 @@ class HealthScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: _moodColor.withValues(alpha: 0.08),
+                color: context.life.mood.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.check_circle_rounded,
-                    color: _moodColor,
+                    color: context.life.mood,
                     size: 15,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'Estado registrado: ${health.mood}',
-                      style: const TextStyle(
-                        color: _moodColor,
+                      style: TextStyle(
+                        color: context.life.mood,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
@@ -965,9 +1012,11 @@ class HealthScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _hydrationColor.withValues(alpha: 0.16)),
+        border: Border.all(
+          color: context.life.hydration.withValues(alpha: 0.16),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -978,12 +1027,12 @@ class HealthScreen extends ConsumerWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: _hydrationColor.withValues(alpha: 0.10),
+                  color: context.life.hydration.withValues(alpha: 0.10),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.water_drop_rounded,
-                  color: _hydrationColor,
+                  color: context.life.hydration,
                   size: 21,
                 ),
               ),
@@ -995,22 +1044,25 @@ class HealthScreen extends ConsumerWidget {
                     Text(
                       'Hidratação diária',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.life.text,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     SizedBox(height: 3),
                     Text(
                       'Meta de $goal ml',
-                      style: TextStyle(color: Colors.white38, fontSize: 11),
+                      style: TextStyle(
+                        color: context.life.subtle(Colors.white38),
+                        fontSize: 11,
+                      ),
                     ),
                   ],
                 ),
               ),
               Text(
                 '$percentage%',
-                style: const TextStyle(
-                  color: _hydrationColor,
+                style: TextStyle(
+                  color: context.life.hydration,
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
@@ -1028,9 +1080,9 @@ class HealthScreen extends ConsumerWidget {
                 child: LinearProgressIndicator(
                   value: animatedProgress,
                   minHeight: 11,
-                  backgroundColor: _background,
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    _hydrationColor,
+                  backgroundColor: context.life.background,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    context.life.hydration,
                   ),
                 ),
               );
@@ -1042,8 +1094,8 @@ class HealthScreen extends ConsumerWidget {
               Expanded(
                 child: Text(
                   '${health.waterIntakeMl} ml registrados',
-                  style: const TextStyle(
-                    color: Colors.white70,
+                  style: TextStyle(
+                    color: context.life.subtle(Colors.white70),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1055,7 +1107,9 @@ class HealthScreen extends ConsumerWidget {
                   remaining > 0 ? '$remaining ml restantes' : 'Meta atingida',
                   textAlign: TextAlign.end,
                   style: TextStyle(
-                    color: remaining > 0 ? Colors.white38 : _hydrationColor,
+                    color: remaining > 0
+                        ? context.life.subtle(Colors.white38)
+                        : context.life.hydration,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1074,18 +1128,20 @@ class HealthScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _medicationColor.withValues(alpha: 0.14)),
+        border: Border.all(
+          color: context.life.medication.withValues(alpha: 0.14),
+        ),
       ),
       child: ref
           .watch(medicationsStreamProvider)
           .when(
-            loading: () => const Padding(
+            loading: () => Padding(
               padding: EdgeInsets.all(20),
               child: Center(
                 child: CircularProgressIndicator(
-                  color: _medicationColor,
+                  color: context.life.medication,
                   strokeWidth: 2,
                 ),
               ),
@@ -1093,11 +1149,11 @@ class HealthScreen extends ConsumerWidget {
             error: (error, stack) {
               AppLogger.e('Erro ao carregar medicamentos', error, stack);
 
-              return const Padding(
+              return Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
                   'Não foi possível carregar os medicamentos.',
-                  style: TextStyle(color: _danger, fontSize: 12),
+                  style: TextStyle(color: context.life.danger, fontSize: 12),
                 ),
               );
             },
@@ -1162,8 +1218,6 @@ class CycleHealthSummaryCard extends StatelessWidget {
   final HealthModel health;
   final VoidCallback onTap;
 
-  static const Color _surface = Color(0xFF11182E);
-  static const Color _surfaceSecondary = Color(0xFF17121F);
   static const Color _rose = Color(0xFFE58AAE);
 
   @override
@@ -1199,10 +1253,13 @@ class CycleHealthSummaryCard extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [_surface, _surfaceSecondary],
+                colors: [
+                  context.life.card,
+                  context.life.surface(const Color(0xFF17121F)),
+                ],
               ),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: _rose.withValues(alpha: 0.17)),
@@ -1234,10 +1291,10 @@ class CycleHealthSummaryCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Saúde do ciclo',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.life.text,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1247,8 +1304,8 @@ class CycleHealthSummaryCard extends StatelessWidget {
                         summary,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white60,
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white60),
                           fontSize: 12,
                           height: 1.35,
                         ),
@@ -1257,7 +1314,10 @@ class CycleHealthSummaryCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: context.life.subtle(Colors.white54),
+                ),
               ],
             ),
           ),
@@ -1296,9 +1356,6 @@ class CycleHealthDetails extends ConsumerWidget {
 
   final bool showDailyPillControl;
 
-  static const Color _background = Color(0xFF070B14);
-  static const Color _surface = Color(0xFF11182E);
-  static const Color _pink = Color(0xFFB026FF);
   static const Color _purple = Colors.purpleAccent;
   static const Color _rose = Color(0xFFFF6B9F);
   static const Color _softRose = Color(0xFFFF9FBA);
@@ -1319,8 +1376,13 @@ class CycleHealthDetails extends ConsumerWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
-          backgroundColor: error ? Colors.redAccent : _surface,
+          content: Text(
+            message,
+            style: TextStyle(
+              color: error ? context.life.onAction : context.life.text,
+            ),
+          ),
+          backgroundColor: error ? Colors.redAccent : context.life.card,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
           shape: RoundedRectangleBorder(
@@ -1382,7 +1444,7 @@ class CycleHealthDetails extends ConsumerWidget {
     }
   }
 
-  Widget _buildWeekTracker() {
+  Widget _buildWeekTracker(BuildContext context) {
     final now = DateTime.now();
 
     final monday = DateTime(
@@ -1412,7 +1474,9 @@ class CycleHealthDetails extends ConsumerWidget {
                   dayNames[index],
                   style: TextStyle(
                     fontSize: 9,
-                    color: isToday ? _pink : Colors.white38,
+                    color: isToday
+                        ? context.life.accent
+                        : context.life.subtle(Colors.white38),
                     fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),
@@ -1424,10 +1488,12 @@ class CycleHealthDetails extends ConsumerWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isToday
-                        ? _pink.withOpacity(0.15)
+                        ? context.life.accent.withOpacity(0.15)
                         : Colors.transparent,
                     border: Border.all(
-                      color: isToday ? _pink : Colors.white10,
+                      color: isToday
+                          ? context.life.accent
+                          : context.life.text.withValues(alpha: .10),
                       width: isToday ? 1.7 : 1,
                     ),
                   ),
@@ -1436,7 +1502,9 @@ class CycleHealthDetails extends ConsumerWidget {
                       '${date.day}',
                       style: TextStyle(
                         fontSize: 10,
-                        color: isToday ? Colors.white : Colors.white38,
+                        color: isToday
+                            ? context.life.text
+                            : context.life.subtle(Colors.white38),
                         fontWeight: isToday
                             ? FontWeight.bold
                             : FontWeight.normal,
@@ -1456,16 +1524,22 @@ class CycleHealthDetails extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (confirmationContext) => AlertDialog(
-        backgroundColor: _surface,
+        backgroundColor: context.life.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
+        title: Text(
           'Desativar acompanhamento?',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: context.life.text,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        content: const Text(
+        content: Text(
           'Suas configurações serão mantidas, mas as estimativas do ciclo '
           'deixarão de ser exibidas. Você pode ativar novamente quando quiser.',
-          style: TextStyle(color: Colors.white70, height: 1.45),
+          style: TextStyle(
+            color: context.life.subtle(Colors.white70),
+            height: 1.45,
+          ),
         ),
         actions: [
           TextButton(
@@ -1524,19 +1598,22 @@ class CycleHealthDetails extends ConsumerWidget {
         return StatefulBuilder(
           builder: (modalContext, setDialogState) {
             return AlertDialog(
-              backgroundColor: _surface,
+              backgroundColor: parentContext.life.card,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.calendar_month_rounded, color: _pink),
+                  Icon(
+                    Icons.calendar_month_rounded,
+                    color: parentContext.life.accent,
+                  ),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Configurar ciclo',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: parentContext.life.text,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
@@ -1549,9 +1626,12 @@ class CycleHealthDetails extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Início do último ciclo',
-                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                      style: TextStyle(
+                        color: parentContext.life.subtle(Colors.white54),
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     InkWell(
@@ -1579,29 +1659,33 @@ class CycleHealthDetails extends ConsumerWidget {
                           vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: _background,
+                          color: parentContext.life.background,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white10),
+                          border: Border.all(
+                            color: parentContext.life.text.withValues(
+                              alpha: .10,
+                            ),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.calendar_today_rounded,
-                              color: _pink,
+                              color: parentContext.life.accent,
                               size: 17,
                             ),
                             const SizedBox(width: 10),
                             Text(
                               DateFormat('dd/MM/yyyy').format(tempDate),
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: parentContext.life.text,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             const Spacer(),
-                            const Icon(
+                            Icon(
                               Icons.chevron_right_rounded,
-                              color: Colors.white38,
+                              color: parentContext.life.subtle(Colors.white38),
                             ),
                           ],
                         ),
@@ -1632,7 +1716,9 @@ class CycleHealthDetails extends ConsumerWidget {
                     if (allowDeactivation &&
                         currentData?['isEnabled'] == true) ...[
                       const SizedBox(height: 22),
-                      const Divider(color: Colors.white10),
+                      Divider(
+                        color: parentContext.life.text.withValues(alpha: .10),
+                      ),
                       const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
@@ -1684,15 +1770,17 @@ class CycleHealthDetails extends ConsumerWidget {
                     FocusManager.instance.primaryFocus?.unfocus();
                     Navigator.pop(dialogContext);
                   },
-                  child: const Text(
+                  child: Text(
                     'Cancelar',
-                    style: TextStyle(color: Colors.white54),
+                    style: TextStyle(
+                      color: parentContext.life.subtle(Colors.white54),
+                    ),
                   ),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _pink,
-                    foregroundColor: Colors.white,
+                    backgroundColor: parentContext.life.accent,
+                    foregroundColor: parentContext.life.text,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -1868,7 +1956,7 @@ class CycleHealthDetails extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            _surface,
+            context.life.card,
             _softViolet.withOpacity(0.10),
             _rose.withOpacity(0.06),
           ],
@@ -1903,8 +1991,8 @@ class CycleHealthDetails extends ConsumerWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.life.text,
               fontSize: 20,
               fontWeight: FontWeight.w800,
             ),
@@ -1913,8 +2001,8 @@ class CycleHealthDetails extends ConsumerWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white60,
+            style: TextStyle(
+              color: context.life.subtle(Colors.white60),
               fontSize: 13,
               height: 1.5,
             ),
@@ -1936,8 +2024,8 @@ class CycleHealthDetails extends ConsumerWidget {
                       allowDeactivation: isEnabled,
                     ),
               style: FilledButton.styleFrom(
-                backgroundColor: _pink,
-                foregroundColor: Colors.white,
+                backgroundColor: context.life.accent,
+                foregroundColor: context.life.onAction,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -1960,7 +2048,9 @@ class CycleHealthDetails extends ConsumerWidget {
                   _showCycleSettings(context, ref, expectedUid, cycleData),
               icon: const Icon(Icons.settings_rounded, size: 18),
               label: const Text('Ajustar configuração'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white60),
+              style: TextButton.styleFrom(
+                foregroundColor: context.life.subtle(Colors.white60),
+              ),
             ),
           ],
           if (showPillTracking) ...[
@@ -1995,7 +2085,7 @@ class CycleHealthDetails extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            _surface,
+            context.life.card,
             _rose.withOpacity(0.10),
             _softViolet.withOpacity(0.13),
           ],
@@ -2030,11 +2120,11 @@ class CycleHealthDetails extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 11),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'SEU CICLO HOJE',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: context.life.subtle(Colors.white70),
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.1,
@@ -2051,9 +2141,9 @@ class CycleHealthDetails extends ConsumerWidget {
                   allowDeactivation: true,
                 ),
                 tooltip: 'Configurar ciclo',
-                icon: const Icon(
+                icon: Icon(
                   Icons.settings_rounded,
-                  color: Colors.white70,
+                  color: context.life.subtle(Colors.white70),
                   size: 20,
                 ),
               ),
@@ -2071,7 +2161,7 @@ class CycleHealthDetails extends ConsumerWidget {
                     child: CircularProgressIndicator(
                       value: progress,
                       strokeWidth: 9,
-                      backgroundColor: Colors.white.withOpacity(0.07),
+                      backgroundColor: context.life.text.withOpacity(0.07),
                       valueColor: AlwaysStoppedAnimation<Color>(phaseColor),
                       strokeCap: StrokeCap.round,
                     ),
@@ -2081,8 +2171,8 @@ class CycleHealthDetails extends ConsumerWidget {
                     children: [
                       Text(
                         'Dia $currentDay',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: context.life.text,
                           fontSize: 25,
                           fontWeight: FontWeight.w900,
                         ),
@@ -2090,8 +2180,8 @@ class CycleHealthDetails extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         'de $totalDays',
-                        style: const TextStyle(
-                          color: Colors.white54,
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white54),
                           fontSize: 12,
                         ),
                       ),
@@ -2122,7 +2212,7 @@ class CycleHealthDetails extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 22),
-          _buildWeekTracker(),
+          _buildWeekTracker(context),
           const SizedBox(height: 20),
           Wrap(
             spacing: 10,
@@ -2137,7 +2227,7 @@ class CycleHealthDetails extends ConsumerWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: _background.withOpacity(0.72),
+              color: context.life.background.withOpacity(0.72),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: _lilac.withOpacity(0.16)),
             ),
@@ -2162,8 +2252,8 @@ class CycleHealthDetails extends ConsumerWidget {
                       const SizedBox(height: 5),
                       Text(
                         insight,
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 12,
                           height: 1.5,
                         ),
@@ -2217,9 +2307,9 @@ class CycleHealthDetails extends ConsumerWidget {
       return Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: _surface,
+          color: context.life.card,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _pink.withOpacity(0.12)),
+          border: Border.all(color: context.life.accent.withOpacity(0.12)),
         ),
         child: Row(
           children: [
@@ -2227,10 +2317,13 @@ class CycleHealthDetails extends ConsumerWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: _pink.withOpacity(0.09),
+                color: context.life.accent.withOpacity(0.09),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.calendar_month_rounded, color: _pink),
+              child: Icon(
+                Icons.calendar_month_rounded,
+                color: context.life.accent,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -2239,15 +2332,18 @@ class CycleHealthDetails extends ConsumerWidget {
                 children: [
                   Text(
                     statusName,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: context.life.text,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     statusMessage,
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                    style: TextStyle(
+                      color: context.life.subtle(Colors.white38),
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
@@ -2256,8 +2352,8 @@ class CycleHealthDetails extends ConsumerWidget {
               onPressed: () =>
                   _showCycleSettings(context, ref, expectedUid, cycleData),
               style: TextButton.styleFrom(
-                foregroundColor: _pink,
-                backgroundColor: _pink.withOpacity(0.08),
+                foregroundColor: context.life.accent,
+                backgroundColor: context.life.accent.withOpacity(0.08),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -2280,7 +2376,7 @@ class CycleHealthDetails extends ConsumerWidget {
 
     final phaseColor = cycleInfo['color'] is Color
         ? cycleInfo['color'] as Color
-        : _pink;
+        : context.life.accent;
 
     if (presentation == CycleHealthDetailsPresentation.dedicated) {
       return _buildDedicatedHero(
@@ -2299,7 +2395,7 @@ class CycleHealthDetails extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _surface,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: phaseColor.withOpacity(0.16)),
       ),
@@ -2322,14 +2418,14 @@ class CycleHealthDetails extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'ESTADO ATUAL',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.life.text,
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
@@ -2338,16 +2434,19 @@ class CycleHealthDetails extends ConsumerWidget {
                     SizedBox(height: 3),
                     Text(
                       'Acompanhamento do seu ciclo',
-                      style: TextStyle(color: Colors.white38, fontSize: 10),
+                      style: TextStyle(
+                        color: context.life.subtle(Colors.white38),
+                        fontSize: 10,
+                      ),
                     ),
                   ],
                 ),
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(
+                icon: Icon(
                   Icons.settings_rounded,
-                  color: Colors.white54,
+                  color: context.life.subtle(Colors.white54),
                   size: 18,
                 ),
                 onPressed: () =>
@@ -2356,9 +2455,9 @@ class CycleHealthDetails extends ConsumerWidget {
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(
+                icon: Icon(
                   Icons.power_settings_new_rounded,
-                  color: Colors.white24,
+                  color: context.life.text.withValues(alpha: .24),
                   size: 18,
                 ),
                 onPressed: () => _toggleCycle(context, ref, expectedUid, false),
@@ -2367,7 +2466,7 @@ class CycleHealthDetails extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 20),
-          _buildWeekTracker(),
+          _buildWeekTracker(context),
           const SizedBox(height: 22),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -2378,8 +2477,8 @@ class CycleHealthDetails extends ConsumerWidget {
                   children: [
                     Text(
                       'Dia $currentDay',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.life.text,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                       ),
@@ -2387,8 +2486,8 @@ class CycleHealthDetails extends ConsumerWidget {
                     const SizedBox(height: 2),
                     Text(
                       'de $totalDays dias',
-                      style: const TextStyle(
-                        color: Colors.white38,
+                      style: TextStyle(
+                        color: context.life.subtle(Colors.white38),
                         fontSize: 12,
                       ),
                     ),
@@ -2416,7 +2515,7 @@ class CycleHealthDetails extends ConsumerWidget {
                   ? (currentDay / totalDays).clamp(0.0, 1.0)
                   : 0,
               minHeight: 7,
-              backgroundColor: _background,
+              backgroundColor: context.life.background,
               valueColor: AlwaysStoppedAnimation<Color>(phaseColor),
             ),
           ),
@@ -2424,7 +2523,7 @@ class CycleHealthDetails extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: _background,
+              color: context.life.background,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: _purple.withOpacity(0.10)),
             ),
@@ -2453,8 +2552,8 @@ class CycleHealthDetails extends ConsumerWidget {
                       const SizedBox(height: 5),
                       Text(
                         aiMessage,
-                        style: const TextStyle(
-                          color: Colors.white70,
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white70),
                           fontSize: 12,
                           height: 1.45,
                         ),
@@ -2484,10 +2583,6 @@ class _MedicationCard extends StatelessWidget {
     this.onReminder,
     required this.onDelete,
   });
-
-  static const Color _background = Color(0xFF070B14);
-  static const Color _medicationColor = Color(0xFF63D6B0);
-  static const Color _danger = Color(0xFFFF5C70);
 
   String _getStatus() {
     final endDate = medication.endDate;
@@ -2531,9 +2626,9 @@ class _MedicationCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _background,
+        color: context.life.background,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: Colors.white10),
+        border: Border.all(color: context.life.text.withValues(alpha: .10)),
       ),
       child: Row(
         children: [
@@ -2542,13 +2637,13 @@ class _MedicationCard extends StatelessWidget {
             height: 42,
             decoration: BoxDecoration(
               color: isExpired
-                  ? _danger.withValues(alpha: 0.08)
-                  : _medicationColor.withValues(alpha: 0.08),
+                  ? context.life.danger.withValues(alpha: 0.08)
+                  : context.life.medication.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
             child: Icon(
               Icons.medication_rounded,
-              color: isExpired ? _danger : _medicationColor,
+              color: isExpired ? context.life.danger : context.life.medication,
               size: 20,
             ),
           ),
@@ -2561,8 +2656,8 @@ class _MedicationCard extends StatelessWidget {
                   medication.name.toString(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.life.text,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2571,7 +2666,9 @@ class _MedicationCard extends StatelessWidget {
                 Text(
                   status,
                   style: TextStyle(
-                    color: isExpired ? _danger : Colors.white54,
+                    color: isExpired
+                        ? context.life.danger
+                        : context.life.subtle(Colors.white54),
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
@@ -2580,9 +2677,9 @@ class _MedicationCard extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.schedule_rounded,
-                      color: _medicationColor,
+                      color: context.life.medication,
                       size: 13,
                     ),
                     const SizedBox(width: 5),
@@ -2591,8 +2688,8 @@ class _MedicationCard extends StatelessWidget {
                         DateFormat('HH:mm').format(medication.startDate),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white54,
+                        style: TextStyle(
+                          color: context.life.subtle(Colors.white54),
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2604,7 +2701,10 @@ class _MedicationCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Até ${DateFormat('dd/MM/yyyy').format(endDate)}',
-                    style: const TextStyle(color: Colors.white30, fontSize: 10),
+                    style: TextStyle(
+                      color: context.life.subtle(Colors.white30),
+                      fontSize: 10,
+                    ),
                   ),
                 ],
               ],
@@ -2618,18 +2718,18 @@ class _MedicationCard extends StatelessWidget {
             ),
           if (onReminder != null)
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.notifications_outlined,
-                color: _medicationColor,
+                color: context.life.medication,
                 size: 20,
               ),
               onPressed: onReminder,
               tooltip: 'Lembrete de medicamento',
             ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.delete_outline_rounded,
-              color: _danger,
+              color: context.life.danger,
               size: 20,
             ),
             onPressed: onDelete,
@@ -2659,7 +2759,7 @@ class _SnapshotItem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.025),
+        color: context.life.text.withOpacity(0.025),
         borderRadius: BorderRadius.circular(15),
       ),
       child: Row(
@@ -2672,15 +2772,18 @@ class _SnapshotItem extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(color: Colors.white38, fontSize: 10),
+                  style: TextStyle(
+                    color: context.life.subtle(Colors.white38),
+                    fontSize: 10,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: context.life.text,
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -2716,18 +2819,24 @@ class _DialogField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(color: Colors.white54, fontSize: 11),
+          style: TextStyle(
+            color: context.life.subtle(Colors.white54),
+            fontSize: 11,
+          ),
         ),
         const SizedBox(height: 7),
         TextField(
           controller: controller,
           keyboardType: keyboardType,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: context.life.text),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(color: Colors.white24, fontSize: 12),
+            hintStyle: TextStyle(
+              color: context.life.text.withValues(alpha: .24),
+              fontSize: 12,
+            ),
             filled: true,
-            fillColor: const Color(0xFF070B14),
+            fillColor: context.life.background,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 13,
@@ -2738,7 +2847,9 @@ class _DialogField extends StatelessWidget {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
-              borderSide: const BorderSide(color: Colors.white10),
+              borderSide: BorderSide(
+                color: context.life.text.withValues(alpha: .10),
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(13),
@@ -2756,7 +2867,7 @@ class _EmptyMedicationState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: 22),
       child: Column(
         children: [
@@ -2765,7 +2876,7 @@ class _EmptyMedicationState extends StatelessWidget {
           Text(
             'Nenhum medicamento cadastrado',
             style: TextStyle(
-              color: Colors.white54,
+              color: context.life.subtle(Colors.white54),
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -2774,7 +2885,10 @@ class _EmptyMedicationState extends StatelessWidget {
           Text(
             'Adicione um tratamento para acompanhá-lo aqui.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white30, fontSize: 10),
+            style: TextStyle(
+              color: context.life.subtle(Colors.white30),
+              fontSize: 10,
+            ),
           ),
         ],
       ),
@@ -2787,9 +2901,9 @@ class _HealthLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: CircularProgressIndicator(
-        color: Color(0xFFB026FF),
+        color: context.life.accent,
         strokeWidth: 2.5,
       ),
     );
@@ -2813,37 +2927,40 @@ class _HealthError extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFFFF5C70).withValues(alpha: 0.08),
+                color: context.life.danger.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.cloud_off_rounded,
-                color: Color(0xFFFF5C70),
+                color: context.life.danger,
                 size: 30,
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Não foi possível carregar sua saúde',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white,
+                color: context.life.text,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Verifique sua conexão e tente novamente.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white54, fontSize: 12),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white54),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: onRetry,
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFB026FF),
-                side: const BorderSide(color: Color(0xFFB026FF)),
+                foregroundColor: context.life.accent,
+                side: BorderSide(color: context.life.accent),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(13),
                 ),
@@ -2972,7 +3089,10 @@ class _WaterActionsState extends ConsumerState<_WaterActions> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               message,
-              style: const TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white60),
+                fontSize: 12,
+              ),
             ),
           ),
         if (error != null)

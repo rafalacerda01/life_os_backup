@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 
 /// The same entry for every profile. The destination owns access to private data.
@@ -24,7 +25,7 @@ class PrivateCycleCard extends StatelessWidget {
           colors: [
             surface,
             Color.lerp(surface, lilac, 0.12)!,
-            dark ? const Color(0xFF070B14) : const Color(0xFFF9EDF8),
+            dark ? context.life.background : const Color(0xFFF9EDF8),
           ],
         ),
       ),
@@ -103,7 +104,7 @@ class PrivateCycleCard extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: dark
                       ? const Color(0xFF472637)
-                      : Colors.white,
+                      : context.life.text,
                   foregroundColor: highlight,
                   side: BorderSide(color: edge),
                   minimumSize: const Size(48, 48),

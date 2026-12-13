@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:life_os/features/health/presentation/cycle/cycle_date_picker.dart';
 import 'package:life_os/core/services/local_system_handoff.dart';
@@ -17,9 +18,8 @@ import 'package:life_os/features/settings/data/local_profile_settings.dart';
 const _notice =
     'As previsões do ciclo menstrual, ovulação e janela fértil são estimativas. Não devem ser utilizadas como método contraceptivo, diagnóstico médico ou substituição de orientação profissional.';
 const _cycleBackground = Color(0xFF070B14);
-const _rose = Color(0xFFF08BB3);
+
 const _surface = Color(0xFF11182E);
-const _lilac = Color(0xFFBDA2ED);
 
 enum _CycleArea {
   overview('Meu ciclo', Icons.spa_outlined),
@@ -159,14 +159,16 @@ class _LocalCycleScreenState extends ConsumerState<LocalCycleScreen>
     final repository = ref.watch(_cycleRepository);
     final access = _access;
     return Theme(
-      data: localAppTheme(
-        background: _cycleBackground,
-        fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-        surface: _surface,
-        accent: _rose,
-        readableAccent: const Color(0xFFFBC1D8),
-        text: const Color(0xFFF8E7F1),
-      ),
+      data: context.life != LifeTheme.original
+          ? Theme.of(context)
+          : localAppTheme(
+              background: _cycleBackground,
+              fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+              surface: _surface,
+              accent: context.life.cycle,
+              readableAccent: const Color(0xFFFBC1D8),
+              text: const Color(0xFFF8E7F1),
+            ),
       child: Scaffold(
         appBar: AppBar(title: const Text('Ciclo menstrual')),
         body: !_prompting && access != null
@@ -1067,7 +1069,7 @@ class _CycleCalendar extends StatelessWidget {
     final count = DateTime.utc(month.year, month.month + 1, 0).day;
     final loggedDays = {for (final row in days) row.day};
     return Card(
-      color: _surface,
+      color: context.life.card,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -1143,20 +1145,34 @@ class _CycleCalendar extends StatelessWidget {
                     );
                 final logged = loggedDays.contains(key);
                 final markers = [
-                  if (event) (label: 'menstruação registrada', color: _rose),
+                  if (event)
+                    (
+                      label: 'menstruação registrada',
+                      color: context.life.cycle,
+                    ),
                   if (predicted)
                     (
                       label: 'menstruação prevista',
-                      color: Colors.pinkAccent.shade100,
+                      color: context.life.tone(
+                        Colors.pinkAccent.shade100,
+                        const Color(0xff952854),
+                      ),
                     ),
                   if (ovulation)
-                    (label: 'ovulação estimada', color: Colors.amberAccent),
+                    (label: 'ovulação estimada', color: context.life.attention),
                   if (fertile)
                     (
                       label: 'janela fértil estimada',
                       color: Colors.purpleAccent,
                     ),
-                  if (logged) (label: 'registro diário', color: _lilac),
+                  if (logged)
+                    (
+                      label: 'registro diário',
+                      color: context.life.tone(
+                        const Color(0xffbda2ed),
+                        const Color(0xff64349c),
+                      ),
+                    ),
                 ];
                 final label = [
                   DateFormat('dd/MM/yyyy').format(day),
@@ -1175,14 +1191,23 @@ class _CycleCalendar extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         border: selected == day
-                            ? Border.all(color: _rose, width: 2)
+                            ? Border.all(color: context.life.cycle, width: 2)
                             : day == today
-                            ? Border.all(color: _lilac)
+                            ? Border.all(
+                                color: context.life.tone(
+                                  const Color(0xffbda2ed),
+                                  const Color(0xff64349c),
+                                ),
+                              )
                             : predicted
-                            ? Border.all(color: _rose.withValues(alpha: .5))
+                            ? Border.all(
+                                color: context.life.cycle.withValues(alpha: .5),
+                              )
                             : null,
                         borderRadius: BorderRadius.circular(8),
-                        color: event ? _rose.withValues(alpha: 0.24) : null,
+                        color: event
+                            ? context.life.cycle.withValues(alpha: 0.24)
+                            : null,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1210,13 +1235,34 @@ class _CycleCalendar extends StatelessWidget {
               spacing: 10,
               runSpacing: 4,
               children: [
-                _legend(_rose, 'Menstruação registrada'),
-                _legend(Colors.pinkAccent.shade100, 'Menstruação prevista'),
-                _legend(Colors.amberAccent, 'Ovulação estimada'),
+                _legend(context.life.cycle, 'Menstruação registrada'),
+                _legend(
+                  context.life.tone(
+                    Colors.pinkAccent.shade100,
+                    const Color(0xff952854),
+                  ),
+                  'Menstruação prevista',
+                ),
+                _legend(context.life.attention, 'Ovulação estimada'),
                 _legend(Colors.purpleAccent, 'Janela fértil estimada'),
-                _legend(_lilac, 'Registro diário'),
-                _legend(_lilac, 'Contorno lilás · Hoje'),
-                _legend(_rose, 'Contorno rosa forte · Selecionado'),
+                _legend(
+                  context.life.tone(
+                    const Color(0xffbda2ed),
+                    const Color(0xff64349c),
+                  ),
+                  'Registro diário',
+                ),
+                _legend(
+                  context.life.tone(
+                    const Color(0xffbda2ed),
+                    const Color(0xff64349c),
+                  ),
+                  'Contorno lilás · Hoje',
+                ),
+                _legend(
+                  context.life.cycle,
+                  'Contorno rosa forte · Selecionado',
+                ),
               ],
             ),
           ],

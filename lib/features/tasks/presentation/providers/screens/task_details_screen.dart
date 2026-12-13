@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,7 +36,7 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF070B14),
+      backgroundColor: context.life.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -69,17 +70,20 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               "Título",
-              style: TextStyle(color: Colors.white54, fontSize: 14),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white54),
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _titleController,
-              style: const TextStyle(color: Colors.white, fontSize: 18),
+              style: TextStyle(color: context.life.text, fontSize: 18),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: const Color(0xFF11182E),
+                fillColor: context.life.card,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -87,18 +91,21 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               "Prioridade",
-              style: TextStyle(color: Colors.white54, fontSize: 14),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white54),
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _priority,
-              dropdownColor: const Color(0xFF11182E),
-              style: const TextStyle(color: Colors.white),
+              dropdownColor: context.life.card,
+              style: TextStyle(color: context.life.text),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: const Color(0xFF11182E),
+                fillColor: context.life.card,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
@@ -117,18 +124,21 @@ class _TaskDetailsScreenState extends ConsumerState<TaskDetailsScreen> {
               },
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               "Descrição",
-              style: TextStyle(color: Colors.white54, fontSize: 14),
+              style: TextStyle(
+                color: context.life.subtle(Colors.white54),
+                fontSize: 14,
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _descController,
               maxLines: 4,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: context.life.text),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: const Color(0xFF11182E),
+                fillColor: context.life.card,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,

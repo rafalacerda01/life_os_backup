@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'dart:async';
 import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
@@ -15,13 +16,6 @@ import 'package:life_os/features/habits/presentation/providers/habits_provider.d
 import 'package:life_os/features/premium/domain/services/plan_limits.dart';
 import 'package:life_os/features/premium/domain/services/quota_service.dart';
 import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
-
-const _backgroundColor = Color(0xFF070B14);
-const _cardColor = Color(0xFF11182E);
-const _cardSecondaryColor = Color(0xFF0D1326);
-const _primaryColor = Color(0xFFB026FF);
-const _successColor = Color(0xFF45E6A3);
-const _dangerColor = Color(0xFFFF5C70);
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -162,16 +156,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: _cardColor,
+        backgroundColor: context.life.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.delete_outline_rounded, color: _dangerColor),
+            Icon(Icons.delete_outline_rounded, color: context.life.danger),
             SizedBox(width: 10),
             Text(
               'Excluir hábito',
               style: TextStyle(
-                color: Colors.white,
+                color: context.life.text,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -179,20 +173,23 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         ),
         content: Text(
           "Deseja realmente excluir o hábito \"$habitTitle\"? Todo o histórico de progresso será perdido.",
-          style: const TextStyle(color: Colors.white70, height: 1.4),
+          style: TextStyle(
+            color: context.life.subtle(Colors.white70),
+            height: 1.4,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text(
+            child: Text(
               "Cancelar",
-              style: TextStyle(color: Colors.white54),
+              style: TextStyle(color: context.life.subtle(Colors.white54)),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: _dangerColor,
-              foregroundColor: Colors.white,
+              backgroundColor: context.life.danger,
+              foregroundColor: context.life.text,
               elevation: 0,
             ),
             onPressed: () async {
@@ -228,20 +225,20 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
-      backgroundColor: _backgroundColor,
+      backgroundColor: context.life.background,
       floatingActionButton: FloatingActionButton(
-        backgroundColor: _primaryColor,
-        foregroundColor: Colors.white,
+        backgroundColor: context.life.accent,
+        foregroundColor: context.life.onAction,
         elevation: 8,
         onPressed: () => _showAddHabitDialog(context, ref),
         child: const Icon(Icons.add_rounded, size: 28),
       ),
       body: SafeArea(
         child: habitsAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: _primaryColor),
+          loading: () => Center(
+            child: CircularProgressIndicator(color: context.life.accent),
           ),
-          error: (_, _) => const Center(
+          error: (_, _) => Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Column(
@@ -249,7 +246,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                 children: [
                   Icon(
                     Icons.error_outline_rounded,
-                    color: _dangerColor,
+                    color: context.life.danger,
                     size: 42,
                   ),
                   SizedBox(height: 14),
@@ -257,7 +254,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     'Não foi possível carregar seus hábitos.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.life.text,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -266,7 +263,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                   Text(
                     'Tente novamente em instantes.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(
+                      color: context.life.subtle(Colors.white54),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
@@ -287,19 +287,22 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Hábitos',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.life.text,
                       fontSize: 29,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Construa consistência um dia de cada vez.',
-                    style: TextStyle(color: Colors.white54, fontSize: 13),
+                    style: TextStyle(
+                      color: context.life.subtle(Colors.white54),
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 20),
 
@@ -307,14 +310,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: _cardColor,
+                        color: context.life.card,
                         borderRadius: BorderRadius.circular(22),
                         border: Border.all(
-                          color: _primaryColor.withValues(alpha: 0.16),
+                          color: context.life.accent.withValues(alpha: 0.16),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: _primaryColor.withValues(alpha: 0.05),
+                            color: context.life.accent.withValues(alpha: 0.05),
                             blurRadius: 22,
                             offset: const Offset(0, 8),
                           ),
@@ -326,10 +329,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'HOJE',
                                   style: TextStyle(
-                                    color: Colors.white54,
+                                    color: context.life.subtle(Colors.white54),
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 1,
@@ -338,8 +341,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                 const SizedBox(height: 5),
                                 Text(
                                   '$completedTodayCount de $totalHabits ${totalHabits == 1 ? 'hábito concluído' : 'hábitos concluídos'}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: context.life.text,
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -361,14 +364,15 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                 children: [
                                   CircularProgressIndicator(
                                     value: value,
-                                    backgroundColor: Colors.white10,
-                                    color: _primaryColor,
+                                    backgroundColor: context.life.text
+                                        .withValues(alpha: .10),
+                                    color: context.life.accent,
                                     strokeWidth: 5,
                                   ),
                                   Text(
                                     '${(progressPercent * 100).toInt()}%',
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: context.life.text,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -395,25 +399,27 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                     width: 76,
                                     height: 76,
                                     decoration: BoxDecoration(
-                                      color: _primaryColor.withValues(
+                                      color: context.life.accent.withValues(
                                         alpha: 0.10,
                                       ),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(
+                                    child: Icon(
                                       Icons.repeat_rounded,
-                                      color: _primaryColor,
+                                      color: context.life.accent,
                                       size: 34,
                                     ),
                                   ),
                                   const SizedBox(height: 20),
                                   const LifeSectionTitle('Nenhum hábito ativo'),
                                   const SizedBox(height: 8),
-                                  const Text(
+                                  Text(
                                     'Crie um hábito simples e acompanhe sua consistência diária.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: Colors.white54,
+                                      color: context.life.subtle(
+                                        Colors.white54,
+                                      ),
                                       fontSize: 13,
                                       height: 1.4,
                                     ),
@@ -423,8 +429,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                     onPressed: () =>
                                         _showAddHabitDialog(context, ref),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: _primaryColor,
-                                      foregroundColor: Colors.white,
+                                      backgroundColor: context.life.accent,
+                                      foregroundColor: context.life.onAction,
                                       elevation: 0,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 20,
@@ -461,12 +467,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                 margin: const EdgeInsets.only(bottom: 16),
                                 padding: const EdgeInsets.all(16),
                                 decoration: BoxDecoration(
-                                  color: _cardColor,
+                                  color: context.life.card,
                                   borderRadius: BorderRadius.circular(22),
                                   border: Border.all(
                                     color: isDoneToday
-                                        ? _successColor.withValues(alpha: 0.20)
-                                        : Colors.white.withValues(alpha: 0.05),
+                                        ? context.life.success.withValues(
+                                            alpha: 0.20,
+                                          )
+                                        : context.life.text.withValues(
+                                            alpha: 0.05,
+                                          ),
                                   ),
                                   boxShadow: [
                                     BoxShadow(
@@ -491,8 +501,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                             children: [
                                               Text(
                                                 habit.title,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
+                                                style: TextStyle(
+                                                  color: context.life.text,
                                                   fontSize: 17,
                                                   fontWeight: FontWeight.w700,
                                                   height: 1.25,
@@ -513,11 +523,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                         ),
                                                     decoration: BoxDecoration(
                                                       color: isDoneToday
-                                                          ? _successColor
+                                                          ? context.life.success
                                                                 .withValues(
                                                                   alpha: 0.12,
                                                                 )
-                                                          : _cardSecondaryColor,
+                                                          : context.life
+                                                                .surface(
+                                                                  const Color(
+                                                                    0xFF0D1326,
+                                                                  ),
+                                                                ),
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                             20,
@@ -529,26 +544,37 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                           : 'Pendente hoje',
                                                       style: TextStyle(
                                                         color: isDoneToday
-                                                            ? _successColor
-                                                            : Colors.white54,
+                                                            ? context
+                                                                  .life
+                                                                  .success
+                                                            : context.life
+                                                                  .subtle(
+                                                                    Colors
+                                                                        .white54,
+                                                                  ),
                                                         fontSize: 10,
                                                         fontWeight:
                                                             FontWeight.w700,
                                                       ),
                                                     ),
                                                   ),
-                                                  const Icon(
+                                                  Icon(
                                                     Icons
                                                         .calendar_month_outlined,
-                                                    color: Colors.white38,
+                                                    color: context.life.subtle(
+                                                      Colors.white38,
+                                                    ),
                                                     size: 14,
                                                   ),
                                                   Text(
                                                     localFirst
                                                         ? '$weekCount de 7 dias na semana'
                                                         : '${habit.completedDates.length} ${habit.completedDates.length == 1 ? 'dia registrado' : 'dias registrados'}',
-                                                    style: const TextStyle(
-                                                      color: Colors.white38,
+                                                    style: TextStyle(
+                                                      color: context.life
+                                                          .subtle(
+                                                            Colors.white38,
+                                                          ),
                                                       fontSize: 11,
                                                     ),
                                                   ),
@@ -562,12 +588,12 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                           children: [
                                             Material(
                                               color: isDoneToday
-                                                  ? _primaryColor.withValues(
-                                                      alpha: 0.16,
-                                                    )
-                                                  : _primaryColor.withValues(
-                                                      alpha: 0.08,
-                                                    ),
+                                                  ? context.life.accent
+                                                        .withValues(alpha: 0.16)
+                                                  : context.life.accent
+                                                        .withValues(
+                                                          alpha: 0.08,
+                                                        ),
                                               borderRadius:
                                                   BorderRadius.circular(13),
                                               child: Semantics(
@@ -599,7 +625,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                       isDoneToday
                                                           ? Icons.check_rounded
                                                           : Icons.add_rounded,
-                                                      color: _primaryColor,
+                                                      color:
+                                                          context.life.accent,
                                                       size: 20,
                                                     ),
                                                   ),
@@ -628,9 +655,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                 'habit-delete-${habit.id}',
                                               ),
                                               tooltip: 'Excluir hábito',
-                                              icon: const Icon(
+                                              icon: Icon(
                                                 Icons.delete_outline_rounded,
-                                                color: _dangerColor,
+                                                color: context.life.danger,
                                                 size: 20,
                                               ),
                                               onPressed: () =>
@@ -645,8 +672,10 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                         ),
                                       ],
                                     ),
-                                    const Divider(
-                                      color: Colors.white10,
+                                    Divider(
+                                      color: context.life.text.withValues(
+                                        alpha: .10,
+                                      ),
                                       height: 24,
                                     ),
 
@@ -700,8 +729,14 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                       dayLetter,
                                                       style: TextStyle(
                                                         color: isDayToday
-                                                            ? _primaryColor
-                                                            : Colors.white38,
+                                                            ? context
+                                                                  .life
+                                                                  .accent
+                                                            : context.life
+                                                                  .subtle(
+                                                                    Colors
+                                                                        .white38,
+                                                                  ),
                                                         fontSize: 11,
                                                         fontWeight: isDayToday
                                                             ? FontWeight.w700
@@ -720,16 +755,20 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                     height: 28,
                                                     decoration: BoxDecoration(
                                                       color: isCompleted
-                                                          ? _primaryColor
-                                                          : _backgroundColor,
+                                                          ? context.life.accent
+                                                          : context
+                                                                .life
+                                                                .background,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                             8,
                                                           ),
                                                       border: Border.all(
                                                         color: isDayToday
-                                                            ? _primaryColor
-                                                            : Colors.white
+                                                            ? context
+                                                                  .life
+                                                                  .accent
+                                                            : context.life.text
                                                                   .withValues(
                                                                     alpha: 0.08,
                                                                   ),
@@ -739,9 +778,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                       ),
                                                     ),
                                                     child: isCompleted
-                                                        ? const Icon(
+                                                        ? Icon(
                                                             Icons.check_rounded,
-                                                            color: Colors.white,
+                                                            color: context
+                                                                .life
+                                                                .text,
                                                             size: 16,
                                                           )
                                                         : null,
@@ -793,8 +834,8 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFF0A0F1E),
+      decoration: BoxDecoration(
+        color: context.life.surface(const Color(0xFF0A0F1E)),
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
       child: SafeArea(
@@ -816,7 +857,7 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                     width: 42,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.white24,
+                      color: context.life.text.withValues(alpha: .24),
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
@@ -828,12 +869,12 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: _primaryColor.withValues(alpha: 0.12),
+                        color: context.life.accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(15),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.repeat_rounded,
-                        color: _primaryColor,
+                        color: context.life.accent,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -845,17 +886,17 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                             widget.initialTitle == null
                                 ? 'Novo hábito'
                                 : 'Editar hábito',
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: context.life.text,
                               fontSize: 21,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 3),
-                          const Text(
+                          Text(
                             'Escolha um ritual simples para repetir.',
                             style: TextStyle(
-                              color: Colors.white54,
+                              color: context.life.subtle(Colors.white54),
                               fontSize: 12,
                             ),
                           ),
@@ -865,10 +906,10 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Nome do hábito',
                   style: TextStyle(
-                    color: Colors.white70,
+                    color: context.life.subtle(Colors.white70),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -878,16 +919,18 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   controller: _controller,
                   autofocus: true,
                   textInputAction: TextInputAction.done,
-                  style: const TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.life.text),
                   decoration: InputDecoration(
                     labelText: 'Nome do hábito',
                     hintText: 'Ex.: Meditar 10 minutos',
                     error: _error == null
                         ? null
                         : Semantics(liveRegion: true, child: Text(_error!)),
-                    hintStyle: const TextStyle(color: Colors.white38),
+                    hintStyle: TextStyle(
+                      color: context.life.subtle(Colors.white38),
+                    ),
                     filled: true,
-                    fillColor: _backgroundColor,
+                    fillColor: context.life.background,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide.none,
@@ -895,12 +938,12 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.06),
+                        color: context.life.text.withValues(alpha: 0.06),
                       ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: _primaryColor),
+                      borderSide: BorderSide(color: context.life.accent),
                     ),
                   ),
                   onSubmitted: (_) => _submit(),
@@ -912,8 +955,8 @@ class _AddHabitSheetState extends State<_AddHabitSheet> {
                   child: ElevatedButton(
                     onPressed: _saving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _primaryColor,
-                      foregroundColor: Colors.white,
+                      backgroundColor: context.life.accent,
+                      foregroundColor: context.life.onAction,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),

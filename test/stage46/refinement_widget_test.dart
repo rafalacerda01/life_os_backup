@@ -193,6 +193,13 @@ void main() {
       viewport(tester, const Size(320, 760), 2);
       await tester.pumpAndSettle();
       final switcher = find.text('Trocar lista');
+      if (switcher.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          switcher,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       await tester.ensureVisible(switcher);
       await tester.pumpAndSettle();
       await tester.tap(switcher);
@@ -299,9 +306,8 @@ void main() {
         );
         expect(tester.takeException(), isNull, reason: name);
         if (screen is HomeScreen) {
-          await tester.ensureVisible(find.byType(DailyScorePanel));
-          await tester.pumpAndSettle();
-          expect(find.text('Produtividade de hoje'), findsOneWidget);
+          expect(find.byType(DailyScorePanel), findsNothing);
+          expect(find.text('Planejar meu dia'), findsOneWidget);
         }
         await capture(tester, name);
         if (screen is CheckInScreen) {

@@ -1,6 +1,6 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'dart:async';
 
-import 'daily_score_panel.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 
@@ -256,7 +256,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           );
 
     return Container(
-      color: AppColors.scaffoldBackground,
+      color: context.life.background,
       child: SafeArea(child: content),
     );
   }
@@ -324,10 +324,6 @@ class _HomeReadyContent extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           stage(0.28, 0.8, _MetricsRow(dashboard: dashboard, offline: offline)),
-          if (offline) ...[
-            const SizedBox(height: 8),
-            stage(.30, .85, const DailyScorePanel(showProgress: false)),
-          ],
           const SizedBox(height: 18),
           stage(
             0.34,
@@ -432,8 +428,8 @@ class _HomeHeader extends ConsumerWidget {
             children: [
               Text(
                 formattedDate.toUpperCase(),
-                style: const TextStyle(
-                  color: AppColors.textHint,
+                style: TextStyle(
+                  color: context.life.subtle(Colors.white54),
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 1.1,
@@ -447,8 +443,8 @@ class _HomeHeader extends ConsumerWidget {
                       '$greeting, $userName',
                       maxLines: onOpenMenu == null ? 1 : 3,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textMain,
+                      style: TextStyle(
+                        color: context.life.text,
                         fontSize: 23,
                         height: 1.1,
                         fontWeight: FontWeight.w700,
@@ -463,16 +459,16 @@ class _HomeHeader extends ConsumerWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.12),
+                        color: context.life.accent.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(
-                          color: AppColors.primary.withOpacity(0.45),
+                          color: context.life.accent.withOpacity(0.45),
                         ),
                       ),
-                      child: const Text(
+                      child: Text(
                         'PREMIUM',
                         style: TextStyle(
-                          color: AppColors.primary,
+                          color: context.life.accent,
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.8,
@@ -488,9 +484,9 @@ class _HomeHeader extends ConsumerWidget {
         ...[
           const SizedBox(width: 8),
           Material(
-            color: AppColors.cardBackground,
+            color: context.life.card,
             shape: CircleBorder(
-              side: BorderSide(color: Colors.white.withOpacity(0.07)),
+              side: BorderSide(color: context.life.text.withOpacity(0.07)),
             ),
             child: Semantics(
               container: true,
@@ -505,12 +501,13 @@ class _HomeHeader extends ConsumerWidget {
                 tooltip: 'Notificações',
                 onPressed: openNotifications,
                 icon: Badge(
+                  textColor: context.life.onAction,
                   isLabelVisible: unreadCount > 0,
                   label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
-                  backgroundColor: AppColors.primary,
-                  child: const Icon(
+                  backgroundColor: context.life.accent,
+                  child: Icon(
                     Icons.notifications_none_rounded,
-                    color: AppColors.textSecondary,
+                    color: context.life.subtitle,
                   ),
                 ),
               ),
@@ -536,17 +533,17 @@ class _HomeUnavailableState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.cloud_off_outlined,
-              color: AppColors.textSecondary,
+              color: context.life.subtitle,
               size: 36,
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Não foi possível carregar seus dados.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.textMain,
+                color: context.life.text,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -556,7 +553,7 @@ class _HomeUnavailableState extends StatelessWidget {
                   ? 'Tente abrir os dados locais novamente.'
                   : 'Verifique sua conexão e tente novamente.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(color: context.life.subtitle),
             ),
             const SizedBox(height: 20),
             ElevatedButton(
@@ -588,19 +585,21 @@ class _MainScoreCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.primary.withOpacity(0.22)),
+        border: Border.all(color: context.life.accent.withOpacity(0.22)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.cardBackground,
-            AppColors.secondary.withOpacity(0.13),
-            AppColors.primary.withOpacity(0.08),
+            context.life.card,
+            context.life.glow.withOpacity(
+              context.life == LifeTheme.aurora ? .25 : .13,
+            ),
+            context.life.accent.withOpacity(0.08),
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.08),
+            color: context.life.accent.withOpacity(0.08),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -624,7 +623,7 @@ class _MainScoreCard extends StatelessWidget {
                     child: CircularProgressIndicator(
                       value: 1,
                       strokeWidth: 8,
-                      color: Colors.white.withOpacity(0.06),
+                      color: context.life.text.withOpacity(0.06),
                     ),
                   ),
                   TweenAnimationBuilder<double>(
@@ -641,15 +640,15 @@ class _MainScoreCard extends StatelessWidget {
                         strokeCap: StrokeCap.round,
                         color: score == null
                             ? Colors.transparent
-                            : AppColors.primary,
+                            : context.life.accent,
                       ),
                     ),
                   ),
                   Text(
                     score == null ? '—' : '${score.toInt()}%',
                     key: const Key('home-overall-score-value'),
-                    style: const TextStyle(
-                      color: AppColors.textMain,
+                    style: TextStyle(
+                      color: context.life.text,
                       fontSize: 25,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.8,
@@ -664,19 +663,19 @@ class _MainScoreCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Pontuação geral',
                   style: TextStyle(
-                    color: AppColors.textMain,
+                    color: context.life.text,
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 7),
-                const Text(
+                Text(
                   'Visão atual de produtividade, saúde e finanças',
                   style: TextStyle(
-                    color: AppColors.textSecondary,
+                    color: context.life.subtitle,
                     fontSize: 12,
                     height: 1.35,
                   ),
@@ -688,13 +687,13 @@ class _MainScoreCard extends StatelessWidget {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.04),
+                    color: context.life.text.withOpacity(0.04),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Pequenas ações, grandes resultados.',
                     style: TextStyle(
-                      color: AppColors.textHint,
+                      color: context.life.subtle(Colors.white54),
                       fontSize: 10.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -728,7 +727,7 @@ class _MetricsRow extends StatelessWidget {
                 ? dashboard.productivityScore.roundToDouble()
                 : dashboard.productivityScore,
             hasData: dashboard.hasProductivityData,
-            color: AppColors.primary,
+            color: context.life.accent,
             onTap: () => _openHomeRoute(context, '/tasks'),
           ),
         ),
@@ -739,7 +738,7 @@ class _MetricsRow extends StatelessWidget {
             icon: Icons.favorite_rounded,
             score: dashboard.healthScore,
             hasData: dashboard.hasHealthData,
-            color: AppColors.health,
+            color: context.life.health,
             onTap: () => _openHomeRoute(context, '/health'),
           ),
         ),
@@ -750,7 +749,10 @@ class _MetricsRow extends StatelessWidget {
             icon: Icons.account_balance_wallet_rounded,
             score: dashboard.financialScore,
             hasData: dashboard.hasFinancialData,
-            color: AppColors.finance,
+            color: context.life.tone(
+              AppColors.finance,
+              const Color(0xff1b55ac),
+            ),
             onTap: () => _openHomeRoute(context, '/finance'),
           ),
         ),
@@ -781,7 +783,7 @@ class _MetricCard extends StatelessWidget {
     final progress = hasData ? (score / 100).clamp(0.0, 1.0).toDouble() : 0.0;
 
     return Material(
-      color: AppColors.cardBackground,
+      color: context.life.card,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -811,8 +813,8 @@ class _MetricCard extends StatelessWidget {
                 child: Text(
                   label,
                   maxLines: 1,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    color: context.life.subtitle,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -822,7 +824,9 @@ class _MetricCard extends StatelessWidget {
               Text(
                 hasData ? '${score.toInt()}%' : '—',
                 style: TextStyle(
-                  color: hasData ? AppColors.textMain : AppColors.textHint,
+                  color: hasData
+                      ? context.life.text
+                      : context.life.subtle(Colors.white54),
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
@@ -839,7 +843,7 @@ class _MetricCard extends StatelessWidget {
                   builder: (context, value, _) => LinearProgressIndicator(
                     value: value,
                     minHeight: 4,
-                    backgroundColor: Colors.white.withOpacity(0.06),
+                    backgroundColor: context.life.text.withOpacity(0.06),
                     color: color,
                   ),
                 ),
@@ -865,12 +869,12 @@ class _PlanDayButton extends StatelessWidget {
       child: Ink(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            colors: [AppColors.secondary, AppColors.primary],
+          gradient: LinearGradient(
+            colors: [context.life.gradient, context.life.accent],
           ),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primary.withOpacity(0.18),
+              color: context.life.accent.withOpacity(0.18),
               blurRadius: 18,
               offset: const Offset(0, 8),
             ),
@@ -879,17 +883,21 @@ class _PlanDayButton extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 17),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 21),
+                Icon(
+                  Icons.auto_awesome_rounded,
+                  color: context.life.onAction,
+                  size: 21,
+                ),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     'Planejar meu dia',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: context.life.onAction,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -897,7 +905,7 @@ class _PlanDayButton extends StatelessWidget {
                 ),
                 Icon(
                   Icons.arrow_forward_rounded,
-                  color: Colors.white70,
+                  color: context.life.onAction.withValues(alpha: .7),
                   size: 20,
                 ),
               ],
@@ -916,7 +924,7 @@ void _showDayPlanner(BuildContext context, HomeStateData homeState) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: const Color(0xFF0A0F1E),
+    backgroundColor: context.life.surface(const Color(0xFF0A0F1E)),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
     ),
@@ -936,36 +944,36 @@ void _showDayPlanner(BuildContext context, HomeStateData homeState) {
               width: 42,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: context.life.text.withValues(alpha: .24),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
           ),
           const SizedBox(height: 22),
-          const Text(
+          Text(
             'Planejar meu dia',
             style: TextStyle(
-              color: AppColors.textMain,
+              color: context.life.text,
               fontSize: 24,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 7),
-          const Text(
+          Text(
             'Organize seu próximo passo com o que já está no Life OS.',
-            style: TextStyle(color: AppColors.textSecondary, height: 1.4),
+            style: TextStyle(color: context.life.subtitle, height: 1.4),
           ),
           const SizedBox(height: 22),
           _PlannerStat(
             icon: Icons.local_fire_department_rounded,
-            color: AppColors.habits,
+            color: context.life.tone(AppColors.habits, const Color(0xff874700)),
             label: 'Hábitos',
             value:
                 '${homeState.completedHabitsToday}/${homeState.totalHabits} concluídos',
           ),
           _PlannerStat(
             icon: Icons.school_rounded,
-            color: AppColors.study,
+            color: context.life.tone(AppColors.study, const Color(0xff6630ac)),
             label: 'Revisões',
             value:
                 '${dashboard.studyReviewQueue} '
@@ -973,7 +981,7 @@ void _showDayPlanner(BuildContext context, HomeStateData homeState) {
           ),
           _PlannerStat(
             icon: Icons.medication_rounded,
-            color: AppColors.health,
+            color: context.life.health,
             label: 'Medicamentos',
             value:
                 '${homeState.medicationCount} '
@@ -981,7 +989,10 @@ void _showDayPlanner(BuildContext context, HomeStateData homeState) {
           ),
           _PlannerStat(
             icon: Icons.account_balance_wallet_rounded,
-            color: AppColors.finance,
+            color: context.life.tone(
+              AppColors.finance,
+              const Color(0xff1b55ac),
+            ),
             label: 'Saldo',
             value: _formatBrl(dashboard.financeBalance),
           ),
@@ -990,8 +1001,8 @@ void _showDayPlanner(BuildContext context, HomeStateData homeState) {
             width: double.infinity,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                backgroundColor: context.life.accent,
+                foregroundColor: context.life.onAction,
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -1058,9 +1069,9 @@ class _PlannerStat extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.cardBackground,
+          color: context.life.card,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: context.life.text.withOpacity(0.05)),
         ),
         child: Row(
           children: [
@@ -1069,15 +1080,15 @@ class _PlannerStat extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: TextStyle(color: context.life.subtitle),
               ),
             ),
             Flexible(
               child: Text(
                 value,
                 textAlign: TextAlign.end,
-                style: const TextStyle(
-                  color: AppColors.textMain,
+                style: TextStyle(
+                  color: context.life.text,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1102,8 +1113,8 @@ class _HomeSectionHeader extends StatelessWidget {
       children: [
         Text(
           eyebrow,
-          style: const TextStyle(
-            color: AppColors.primary,
+          style: TextStyle(
+            color: context.life.accent,
             fontSize: 10,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.3,
@@ -1112,8 +1123,8 @@ class _HomeSectionHeader extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           title,
-          style: const TextStyle(
-            color: AppColors.textMain,
+          style: TextStyle(
+            color: context.life.text,
             fontSize: 19,
             fontWeight: FontWeight.w700,
           ),
@@ -1142,7 +1153,10 @@ class _QuickSummaryGrid extends StatelessWidget {
             _QuickSummaryCard(
               width: itemWidth,
               icon: Icons.local_fire_department_rounded,
-              color: AppColors.habits,
+              color: context.life.tone(
+                AppColors.habits,
+                const Color(0xff874700),
+              ),
               label: 'Hábitos',
               value:
                   '${homeState.completedHabitsToday}/${homeState.totalHabits}',
@@ -1152,7 +1166,10 @@ class _QuickSummaryGrid extends StatelessWidget {
             _QuickSummaryCard(
               width: itemWidth,
               icon: Icons.school_rounded,
-              color: AppColors.study,
+              color: context.life.tone(
+                AppColors.study,
+                const Color(0xff6630ac),
+              ),
               label: 'Revisões',
               value: '${dashboard.studyReviewQueue}',
               detail: _pendingLabel(dashboard.studyReviewQueue),
@@ -1161,7 +1178,7 @@ class _QuickSummaryGrid extends StatelessWidget {
             _QuickSummaryCard(
               width: itemWidth,
               icon: Icons.medication_rounded,
-              color: AppColors.health,
+              color: context.life.health,
               label: 'Medicamentos',
               value: '${homeState.medicationCount}',
               detail: _activeLabel(homeState.medicationCount),
@@ -1171,7 +1188,10 @@ class _QuickSummaryGrid extends StatelessWidget {
               key: const Key('home-summary-balance'),
               width: itemWidth,
               icon: Icons.account_balance_wallet_rounded,
-              color: AppColors.finance,
+              color: context.life.tone(
+                AppColors.finance,
+                const Color(0xff1b55ac),
+              ),
               label: 'Saldo',
               value: _formatBrl(dashboard.financeBalance),
               detail: 'saldo atual',
@@ -1209,7 +1229,7 @@ class _QuickSummaryCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: Material(
-        color: AppColors.cardBackground,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
@@ -1218,7 +1238,7 @@ class _QuickSummaryCard extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white.withOpacity(0.05)),
+              border: Border.all(color: context.life.text.withOpacity(0.05)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1239,8 +1259,8 @@ class _QuickSummaryCard extends StatelessWidget {
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
+                        style: TextStyle(
+                          color: context.life.subtitle,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1255,8 +1275,8 @@ class _QuickSummaryCard extends StatelessWidget {
                   child: Text(
                     value,
                     maxLines: 1,
-                    style: const TextStyle(
-                      color: AppColors.textMain,
+                    style: TextStyle(
+                      color: context.life.text,
                       fontSize: 19,
                       fontWeight: FontWeight.w800,
                     ),
@@ -1265,8 +1285,8 @@ class _QuickSummaryCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   detail,
-                  style: const TextStyle(
-                    color: AppColors.textHint,
+                  style: TextStyle(
+                    color: context.life.subtle(Colors.white54),
                     fontSize: 10.5,
                   ),
                 ),
@@ -1323,7 +1343,7 @@ class _InsightCardContent extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: context.life.card,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: primaryColor.withOpacity(0.15), width: 1.5),
       ),
@@ -1347,7 +1367,11 @@ class _InsightCardContent extends StatelessWidget {
                 ),
               ],
             ),
-            child: Icon(insight.category.icon, color: Colors.white, size: 24),
+            child: Icon(
+              insight.category.icon,
+              color: context.life.text,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -1361,7 +1385,7 @@ class _InsightCardContent extends StatelessWidget {
                       child: Text(
                         insight.title,
                         style: textTheme.titleMedium?.copyWith(
-                          color: AppColors.textMain,
+                          color: context.life.text,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.2,
                         ),
@@ -1375,7 +1399,7 @@ class _InsightCardContent extends StatelessWidget {
                 Text(
                   insight.message,
                   style: textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.life.subtitle,
                     height: 1.4,
                   ),
                 ),

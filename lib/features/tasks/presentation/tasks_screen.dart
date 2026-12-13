@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'dart:async';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
@@ -106,8 +107,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
             return SingleChildScrollView(
               child: Container(
-                decoration: const BoxDecoration(
-                  color: Color(0xFF11182E),
+                decoration: BoxDecoration(
+                  color: context.life.card,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
                 ),
                 padding: EdgeInsets.only(
@@ -125,7 +126,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: Colors.white24,
+                          color: context.life.text.withValues(alpha: .24),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -133,8 +134,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                     const SizedBox(height: 24),
                     Text(
                       task == null ? 'Nova Tarefa Focada' : 'Editar tarefa',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: context.life.text,
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                         letterSpacing: -0.5,
@@ -144,13 +145,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                     TextFormField(
                       initialValue: inputTitle,
                       onChanged: (value) => inputTitle = value,
-                      style: const TextStyle(color: Colors.white, fontSize: 16),
+                      style: TextStyle(color: context.life.text, fontSize: 16),
                       autofocus: task == null,
                       decoration: InputDecoration(
                         hintText: 'O que você vai executar?',
-                        hintStyle: const TextStyle(color: Colors.white38),
+                        hintStyle: TextStyle(
+                          color: context.life.subtle(Colors.white38),
+                        ),
                         filled: true,
-                        fillColor: const Color(0xFF070B14),
+                        fillColor: context.life.background,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 20,
                           vertical: 18,
@@ -161,18 +164,20 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: const BorderSide(
-                            color: Colors.purpleAccent,
+                          borderSide: BorderSide(
+                            color: context.life.originalAccent(
+                              Colors.purpleAccent,
+                            ),
                             width: 1.5,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 24),
-                    const Text(
+                    Text(
                       "Nível de Prioridade",
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: context.life.subtle(Colors.white70),
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -183,7 +188,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         _buildPriorityChip(
                           label: 'Baixa',
                           value: 'low',
-                          color: Colors.blueAccent,
+                          color: context.life.information,
                           selectedValue: selectedPriority,
                           onSelected: (val) =>
                               setModalState(() => selectedPriority = val),
@@ -192,7 +197,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         _buildPriorityChip(
                           label: 'Média',
                           value: 'medium',
-                          color: Colors.amberAccent,
+                          color: context.life.attention,
                           selectedValue: selectedPriority,
                           onSelected: (val) =>
                               setModalState(() => selectedPriority = val),
@@ -201,7 +206,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         _buildPriorityChip(
                           label: 'Alta',
                           value: 'high',
-                          color: Colors.redAccent,
+                          color: context.life.warning,
                           selectedValue: selectedPriority,
                           onSelected: (val) =>
                               setModalState(() => selectedPriority = val),
@@ -245,7 +250,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                           liveRegion: true,
                           child: Text(
                             message,
-                            style: const TextStyle(color: Colors.redAccent),
+                            style: TextStyle(color: context.life.warning),
                           ),
                         ),
                       ),
@@ -254,7 +259,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                       height: 56,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.purpleAccent,
+                          backgroundColor: context.life.originalAccent(
+                            Colors.purpleAccent,
+                          ),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -363,8 +370,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                           task == null
                               ? 'Adicionar à Rotina'
                               : 'Salvar alterações',
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: context.life.text,
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 0.5,
@@ -399,7 +406,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           decoration: BoxDecoration(
             color: isSelected
                 ? color.withOpacity(0.15)
-                : const Color(0xFF070B14),
+                : context.life.background,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSelected ? color : Colors.transparent,
@@ -410,7 +417,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? color : Colors.white54,
+              color: isSelected ? color : context.life.subtle(Colors.white54),
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
             ),
           ),
@@ -429,37 +436,40 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF11182E),
+        backgroundColor: context.life.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
+        title: Text(
           "Excluir Tarefa",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: context.life.text,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        content: const Text(
+        content: Text(
           "Deseja remover esta tarefa permanentemente?",
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: context.life.subtle(Colors.white70)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text(
+            child: Text(
               "Cancelar",
-              style: TextStyle(color: Colors.white54),
+              style: TextStyle(color: context.life.subtle(Colors.white54)),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent.withOpacity(0.2),
+              backgroundColor: context.life.warning.withOpacity(0.2),
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
+            child: Text(
               "Excluir",
               style: TextStyle(
-                color: Colors.redAccent,
+                color: context.life.warning,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -475,7 +485,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text("Tarefa removida com sucesso."),
-            backgroundColor: const Color(0xFF11182E),
+            backgroundColor: context.life.card,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
@@ -487,9 +497,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   Color _priorityColor(String priority) => switch (priority) {
-    'high' => Colors.redAccent,
-    'low' => Colors.blueAccent,
-    _ => Colors.amberAccent,
+    'high' => context.life.warning,
+    'low' => context.life.information,
+    _ => context.life.attention,
   };
 
   String _priorityLabel(String priority) => switch (priority) {
@@ -514,12 +524,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
                 color: task.isCompleted
-                    ? AppColors.cardBackground.withOpacity(0.72)
-                    : AppColors.cardBackground,
+                    ? context.life.card.withOpacity(0.72)
+                    : context.life.card,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: task.isCompleted
-                      ? Colors.white.withOpacity(0.04)
+                      ? context.life.text.withOpacity(0.04)
                       : priorityColor.withOpacity(0.16),
                 ),
               ),
@@ -549,7 +559,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                 : Icons.radio_button_unchecked_rounded,
                             key: ValueKey(task.isCompleted),
                             color: task.isCompleted
-                                ? AppColors.primary
+                                ? context.life.accent
                                 : priorityColor,
                             size: 25,
                           ),
@@ -564,7 +574,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: AppColors.textMain,
+                                  color: context.life.text,
                                   fontSize: 15,
                                   height: 1.25,
                                   fontWeight: task.isCompleted
@@ -573,7 +583,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                   decoration: task.isCompleted
                                       ? TextDecoration.lineThrough
                                       : null,
-                                  decorationColor: AppColors.textSecondary,
+                                  decorationColor: context.life.subtitle,
                                 ),
                               ),
                               if (ref.read(appRuntimeModeProvider) ==
@@ -582,8 +592,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                   MaterialLocalizations.of(
                                     context,
                                   ).formatCompactDate(task.date),
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: context.life.subtitle,
                                     fontSize: 11,
                                   ),
                                 ),
@@ -617,18 +627,18 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             AppRuntimeMode.localFirst)
                           IconButton(
                             tooltip: 'Editar tarefa: ${task.title}',
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.edit_outlined,
-                              color: AppColors.textHint,
+                              color: context.life.subtle(Colors.white54),
                               size: 21,
                             ),
                             onPressed: () => _showTaskDialog(task: task),
                           ),
                         IconButton(
                           tooltip: 'Excluir tarefa',
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline_rounded,
-                            color: AppColors.textHint,
+                            color: context.life.subtle(Colors.white54),
                             size: 21,
                           ),
                           onPressed: () =>
@@ -653,11 +663,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF070B14),
+      backgroundColor: context.life.background,
       floatingActionButton: FloatingActionButton(
         tooltip: 'Nova tarefa',
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: context.life.accent,
+        foregroundColor: context.life.onAction,
         elevation: 6,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
         onPressed: _showTaskDialog,
@@ -665,17 +675,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       ),
       body: SafeArea(
         child: tasksAsync.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: Colors.purpleAccent),
+          loading: () => Center(
+            child: CircularProgressIndicator(
+              color: context.life.originalAccent(Colors.purpleAccent),
+            ),
           ),
           error: (_, _) => Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Não foi possível carregar suas tarefas.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.redAccent),
+                  style: TextStyle(color: context.life.warning),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
@@ -808,13 +820,13 @@ class _TasksHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Produtividade',
           style: TextStyle(
-            color: AppColors.textMain,
+            color: context.life.text,
             fontSize: 30,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.9,
@@ -823,7 +835,7 @@ class _TasksHeader extends StatelessWidget {
         SizedBox(height: 5),
         Text(
           'Execute o que importa.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+          style: TextStyle(color: context.life.subtitle, fontSize: 15),
         ),
       ],
     );
@@ -850,19 +862,19 @@ class _ProductivityHero extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        border: Border.all(color: context.life.accent.withOpacity(0.2)),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.cardBackground,
-            AppColors.secondary.withOpacity(0.14),
-            AppColors.primary.withOpacity(0.07),
+            context.life.card,
+            context.life.gradient.withOpacity(0.14),
+            context.life.accent.withOpacity(0.07),
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.07),
+            color: context.life.accent.withOpacity(0.07),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -871,10 +883,10 @@ class _ProductivityHero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'SEU RITMO',
             style: TextStyle(
-              color: AppColors.primary,
+              color: context.life.accent,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.4,
@@ -883,8 +895,8 @@ class _ProductivityHero extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             '${(progress * 100).round()}%',
-            style: const TextStyle(
-              color: AppColors.textMain,
+            style: TextStyle(
+              color: context.life.text,
               fontSize: 42,
               height: 1,
               fontWeight: FontWeight.w800,
@@ -917,8 +929,8 @@ class _ProductivityHero extends StatelessWidget {
               builder: (context, value, _) => LinearProgressIndicator(
                 value: value,
                 minHeight: 7,
-                backgroundColor: Colors.white.withOpacity(0.06),
-                color: AppColors.primary,
+                backgroundColor: context.life.text.withOpacity(0.06),
+                color: context.life.accent,
               ),
             ),
           ),
@@ -939,7 +951,7 @@ class _RhythmStat extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.035),
+        color: context.life.text.withOpacity(0.035),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -947,8 +959,8 @@ class _RhythmStat extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: const TextStyle(
-              color: AppColors.textMain,
+            style: TextStyle(
+              color: context.life.text,
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
@@ -960,8 +972,8 @@ class _RhythmStat extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: const TextStyle(
-                color: AppColors.textHint,
+              style: TextStyle(
+                color: context.life.subtle(Colors.white54),
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -982,7 +994,7 @@ class _FocusCta extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       key: const ValueKey('productivity-focus-cta'),
-      color: AppColors.cardBackground,
+      color: context.life.card,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -991,7 +1003,7 @@ class _FocusCta extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.primary.withOpacity(0.16)),
+            border: Border.all(color: context.life.accent.withOpacity(0.16)),
           ),
           child: Row(
             children: [
@@ -999,26 +1011,26 @@ class _FocusCta extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.secondary, AppColors.primary],
+                  gradient: LinearGradient(
+                    colors: [context.life.gradient, context.life.accent],
                   ),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.track_changes_rounded,
-                  color: Colors.white,
+                  color: context.life.onAction,
                   size: 21,
                 ),
               ),
               const SizedBox(width: 13),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Entrar em foco',
                       style: TextStyle(
-                        color: AppColors.textMain,
+                        color: context.life.text,
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1027,7 +1039,7 @@ class _FocusCta extends StatelessWidget {
                     Text(
                       'Escolha uma tarefa e concentre-se nela.',
                       style: TextStyle(
-                        color: AppColors.textSecondary,
+                        color: context.life.subtitle,
                         fontSize: 11.5,
                       ),
                     ),
@@ -1035,9 +1047,9 @@ class _FocusCta extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(
+              Icon(
                 Icons.chevron_right_rounded,
-                color: AppColors.textHint,
+                color: context.life.subtle(Colors.white54),
               ),
             ],
           ),
@@ -1067,8 +1079,8 @@ class _TaskSectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
+              style: TextStyle(
+                color: context.life.subtitle,
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.2,
@@ -1078,13 +1090,13 @@ class _TaskSectionHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
+              color: context.life.accent.withOpacity(0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               '$count',
-              style: const TextStyle(
-                color: AppColors.primary,
+              style: TextStyle(
+                color: context.life.accent,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
               ),
@@ -1111,32 +1123,34 @@ class _TasksEmptyState extends StatelessWidget {
               width: 68,
               height: 68,
               decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.08),
+                color: context.life.accent.withOpacity(0.08),
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.primary.withOpacity(0.16)),
+                border: Border.all(
+                  color: context.life.accent.withOpacity(0.16),
+                ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.fact_check_outlined,
-                color: AppColors.primary,
+                color: context.life.accent,
                 size: 30,
               ),
             ),
             const SizedBox(height: 18),
-            const Text(
+            Text(
               'Nenhuma tarefa cadastrada.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.textMain,
+                color: context.life.text,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 7),
-            const Text(
+            Text(
               'Adicione uma nova tarefa focada\npara começar.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: AppColors.textSecondary,
+                color: context.life.subtitle,
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -1153,7 +1167,7 @@ class _NoPendingTasksState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
+    return Padding(
       padding: EdgeInsets.fromLTRB(20, 2, 20, 4),
       child: Row(
         children: [
@@ -1162,7 +1176,7 @@ class _NoPendingTasksState extends StatelessWidget {
           Expanded(
             child: Text(
               'Todas as próximas ações foram concluídas.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(color: context.life.subtitle, fontSize: 13),
             ),
           ),
         ],

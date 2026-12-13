@@ -8,11 +8,12 @@ ThemeData localAppTheme({
   Color readableAccent = const Color(0xFFD9A7FF),
   Color text = AppColors.textMain,
   String? fontFamily,
+  bool lightMode = false,
 }) {
   final colors =
       ColorScheme.fromSeed(
         seedColor: accent,
-        brightness: Brightness.dark,
+        brightness: lightMode ? Brightness.light : Brightness.dark,
       ).copyWith(
         primary: accent,
         onPrimary: Colors.black,

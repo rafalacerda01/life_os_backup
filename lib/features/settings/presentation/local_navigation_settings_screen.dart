@@ -70,6 +70,17 @@ class _ShortcutEditorState extends ConsumerState<_ShortcutEditor> {
         'Início fica fixo. Escolha até quatro módulos para a barra inferior.',
       ),
       const SizedBox(height: 16),
+      LifePanel(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: const LifeIcon(Icons.palette_outlined),
+          title: const Text('Temas'),
+          subtitle: const Text('Life OS Theme Studio'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.pushNamed(context, '/profile/themes'),
+        ),
+      ),
+      const SizedBox(height: 20),
       const LifeSectionTitle('Ordem dos atalhos'),
       const SizedBox(height: 8),
       LifePanel(

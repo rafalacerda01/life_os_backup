@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/features/focus/presentation/providers/providers/focus_provider.dart';
@@ -13,20 +14,20 @@ class TargetSelectionScreen extends ConsumerWidget {
     final subjects = ref.watch(subjectsStreamProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF070B14),
+      backgroundColor: context.life.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF11182E),
-        title: const Text(
+        backgroundColor: context.life.card,
+        title: Text(
           "O que vamos focar?",
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: context.life.text),
         ),
-        iconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: context.life.text),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           // --- SEÇÃO DE TAREFAS ---
-          _buildSectionTitle("Minhas Tarefas"),
+          _buildSectionTitle(context, "Minhas Tarefas"),
           tasks.when(
             data: (list) => Column(
               children: list
@@ -52,7 +53,7 @@ class TargetSelectionScreen extends ConsumerWidget {
           const SizedBox(height: 30),
 
           // --- SEÇÃO DE MATÉRIAS DE ESTUDO ---
-          _buildSectionTitle("Matérias de Estudo"),
+          _buildSectionTitle(context, "Matérias de Estudo"),
           subjects.when(
             data: (list) => Column(
               children: list
@@ -76,13 +77,13 @@ class TargetSelectionScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 8, bottom: 10),
       child: Text(
         title,
-        style: const TextStyle(
-          color: Colors.white54,
+        style: TextStyle(
+          color: context.life.subtle(Colors.white54),
           fontWeight: FontWeight.bold,
           fontSize: 14,
         ),
@@ -99,12 +100,15 @@ class TargetSelectionScreen extends ConsumerWidget {
     IconData icon,
   ) {
     return Card(
-      color: const Color(0xFF11182E),
+      color: context.life.card,
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: Icon(icon, color: Colors.purpleAccent),
-        title: Text(title, style: const TextStyle(color: Colors.white)),
-        trailing: const Icon(Icons.chevron_right, color: Colors.white24),
+        title: Text(title, style: TextStyle(color: context.life.text)),
+        trailing: Icon(
+          Icons.chevron_right,
+          color: context.life.text.withValues(alpha: .24),
+        ),
         onTap: () {
           ref.read(focusProvider.notifier).selectTarget(id, title, targetType);
           Navigator.pop(context); // Retorna ao timer

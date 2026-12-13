@@ -1,5 +1,8 @@
 import 'package:life_os/core/theme/life_motion.dart';
 import 'dart:async';
+import 'core/theme/theme_preference.dart';
+import 'features/settings/presentation/theme_studio.dart';
+
 import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'dart:io';
 
@@ -196,49 +199,63 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
         widget.taskReminder ?? _taskReminder,
       ),
     ],
-    child: MaterialApp(
-      routes: {
-        for (final module in LocalModule.valuesForShortcuts)
-          module.route: (context) => _modulePage(context, module),
-        '/modules': (context) => const LocalModuleCatalog(),
-        '/health/cycle': (context) => const LocalCycleScreen(),
-        '/analytics': (context) => const AnalyticsScreen(),
-        '/profile': (context) => const LocalProfileScreen(),
-        '/profile/privacy': (context) => const LocalPrivacyScreen(),
-        '/profile/navigation': (context) =>
-            const LocalNavigationSettingsScreen(),
-        '/premium': (context) => Consumer(
-          builder: (context, ref, _) => LocalPremiumScreen(
-            plan: ref.watch(planLimitsProvider),
-            checkout: ref.watch(localCommercialCheckoutProvider),
+    child: Consumer(
+      builder: (context, ref, _) {
+        final active = ref.watch(themePreferenceProvider);
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: active.overlay,
+          child: MaterialApp(
+            themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : lifeTransitionDuration,
+            routes: {
+              '/profile/themes': (_) => const ThemeStudio(),
+              for (final module in LocalModule.valuesForShortcuts)
+                module.route: (context) => _modulePage(context, module),
+              '/modules': (context) => const LocalModuleCatalog(),
+              '/health/cycle': (context) => const LocalCycleScreen(),
+              '/analytics': (context) => const AnalyticsScreen(),
+              '/profile': (context) => const LocalProfileScreen(),
+              '/profile/privacy': (context) => const LocalPrivacyScreen(),
+              '/profile/navigation': (context) =>
+                  const LocalNavigationSettingsScreen(),
+              '/premium': (context) => Consumer(
+                builder: (context, ref, _) => LocalPremiumScreen(
+                  plan: ref.watch(planLimitsProvider),
+                  checkout: ref.watch(localCommercialCheckoutProvider),
+                ),
+              ),
+              '/support': (context) => const LocalSupportScreen(),
+              '/notifications': (context) =>
+                  const LocalNotificationCenterScreen(),
+              '/profile/task-reminder': (context) =>
+                  const LocalTaskReminderScreen(),
+            },
+            title: 'Life OS Local',
+            builder: (context, child) => LocalProfileAppLock(child: child!),
+            debugShowCheckedModeBanner: false,
+            theme: active.build().copyWith(
+              pageTransitionsTheme: const PageTransitionsTheme(
+                builders: {
+                  TargetPlatform.android: LifePageTransitions(),
+                  TargetPlatform.windows: LifePageTransitions(),
+                },
+              ),
+            ),
+            locale: const Locale('pt', 'BR'),
+            supportedLocales: const [Locale('pt', 'BR')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: LocalNavigationShell(
+              page: _modulePage,
+              startOnDashboard: widget.startOnDashboard,
+            ),
           ),
-        ),
-        '/support': (context) => const LocalSupportScreen(),
-        '/notifications': (context) => const LocalNotificationCenterScreen(),
-        '/profile/task-reminder': (context) => const LocalTaskReminderScreen(),
+        );
       },
-      title: 'Life OS Local',
-      builder: (context, child) => LocalProfileAppLock(child: child!),
-      debugShowCheckedModeBanner: false,
-      theme: localAppTheme().copyWith(
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: LifePageTransitions(),
-            TargetPlatform.windows: LifePageTransitions(),
-          },
-        ),
-      ),
-      locale: const Locale('pt', 'BR'),
-      supportedLocales: const [Locale('pt', 'BR')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: LocalNavigationShell(
-        page: _modulePage,
-        startOnDashboard: widget.startOnDashboard,
-      ),
     ),
   );
 
