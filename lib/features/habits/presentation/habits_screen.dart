@@ -3,6 +3,8 @@ import 'package:life_os/core/database/database_provider.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/life_panel.dart';
+import 'package:life_os/features/home/presentation/providers/local_daily_score.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:intl/intl.dart';
@@ -212,15 +214,18 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final habitsAsync = ref.watch(habitsStreamProvider);
     final localFirst =
         ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst;
-    final todayStr = DateFormat('yyyy-MM-dd').format(DateTime.now());
-
-    // Algoritmo para descobrir as datas da semana atual (Segunda a Domingo)
-    final now = DateTime.now();
-    final monday = now.subtract(Duration(days: now.weekday - 1));
+    final now = localFirst
+        ? ref.watch(localActivityDayProvider)
+        : DateTime.now();
+    final dateFormat = DateFormat('yyyy-MM-dd');
+    final todayStr = dateFormat.format(now);
     final weekDays = List.generate(
       7,
-      (index) => monday.add(Duration(days: index)),
+      (index) =>
+          DateTime(now.year, now.month, now.day - now.weekday + 1 + index),
     );
+    final weekKeys = weekDays.map(dateFormat.format).toSet();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
       backgroundColor: _backgroundColor,
@@ -344,7 +349,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                           ),
                           TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: progressPercent),
-                            duration: const Duration(milliseconds: 600),
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 220),
                             curve: Curves.easeOutCubic,
                             builder: (context, value, _) => SizedBox(
                               width: 52,
@@ -400,14 +407,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 20),
-                                  const Text(
-                                    'Nenhum hábito ativo',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
+                                  const LifeSectionTitle('Nenhum hábito ativo'),
                                   const SizedBox(height: 8),
                                   const Text(
                                     'Crie um hábito simples e acompanhe sua consistência diária.',
@@ -449,7 +449,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                             itemCount: habits.length,
                             itemBuilder: (context, index) {
                               final habit = habits[index];
-                              bool isDoneToday = habit.completedDates.contains(
+                              final weekCount = habit.completedDates
+                                  .toSet()
+                                  .intersection(weekKeys)
+                                  .length;
+                              final isDoneToday = habit.completedDates.contains(
                                 todayStr,
                               );
 
@@ -495,7 +499,11 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                 ),
                                               ),
                                               const SizedBox(height: 8),
-                                              Row(
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 4,
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
                                                 children: [
                                                   Container(
                                                     padding:
@@ -529,16 +537,16 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                       ),
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
                                                   const Icon(
                                                     Icons
                                                         .calendar_month_outlined,
                                                     color: Colors.white38,
                                                     size: 14,
                                                   ),
-                                                  const SizedBox(width: 4),
                                                   Text(
-                                                    '${habit.completedDates.length} ${habit.completedDates.length == 1 ? 'dia registrado' : 'dias registrados'}',
+                                                    localFirst
+                                                        ? '$weekCount de 7 dias na semana'
+                                                        : '${habit.completedDates.length} ${habit.completedDates.length == 1 ? 'dia registrado' : 'dias registrados'}',
                                                     style: const TextStyle(
                                                       color: Colors.white38,
                                                       fontSize: 11,
@@ -549,7 +557,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                             ],
                                           ),
                                         ),
-                                        Row(
+                                        Wrap(
+                                          alignment: WrapAlignment.end,
                                           children: [
                                             Material(
                                               color: isDoneToday
@@ -584,8 +593,8 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                     _schedulePendingHabitSync();
                                                   },
                                                   child: SizedBox(
-                                                    width: 38,
-                                                    height: 38,
+                                                    width: 48,
+                                                    height: 48,
                                                     child: Icon(
                                                       isDoneToday
                                                           ? Icons.check_rounded
@@ -641,9 +650,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                       height: 24,
                                     ),
 
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
+                                    Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      runSpacing: 5,
                                       children: weekDays.map((day) {
                                         final dayStr = DateFormat(
                                           'yyyy-MM-dd',
@@ -657,66 +666,89 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                                                 .substring(0, 1)
                                                 .toUpperCase();
 
-                                        return GestureDetector(
-                                          key: ValueKey(
-                                            'habit-day-${habit.id}-$dayStr',
-                                          ),
-                                          onTap: () async {
-                                            await ref
-                                                .read(habitsRepositoryProvider)
-                                                .toggleHabitDate(
-                                                  habit.id,
-                                                  dayStr,
-                                                  habit.completedDates,
-                                                );
-                                            _schedulePendingHabitSync();
-                                          },
-                                          child: Column(
-                                            children: [
-                                              Text(
-                                                dayLetter,
-                                                style: TextStyle(
-                                                  color: isDayToday
-                                                      ? _primaryColor
-                                                      : Colors.white38,
-                                                  fontSize: 11,
-                                                  fontWeight: isDayToday
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                ),
+                                        return Semantics(
+                                          toggled: isCompleted,
+                                          label: DateFormat(
+                                            'EEEE, d MMMM',
+                                            'pt_BR',
+                                          ).format(day),
+                                          child: InkWell(
+                                            key: ValueKey(
+                                              'habit-day-${habit.id}-$dayStr',
+                                            ),
+                                            onTap: () async {
+                                              await ref
+                                                  .read(
+                                                    habitsRepositoryProvider,
+                                                  )
+                                                  .toggleHabitDate(
+                                                    habit.id,
+                                                    dayStr,
+                                                    habit.completedDates,
+                                                  );
+                                              _schedulePendingHabitSync();
+                                            },
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                minWidth: 48,
+                                                minHeight: 48,
                                               ),
-                                              const SizedBox(height: 6),
-                                              AnimatedContainer(
-                                                duration: const Duration(
-                                                  milliseconds: 200,
-                                                ),
-                                                width: 28,
-                                                height: 28,
-                                                decoration: BoxDecoration(
-                                                  color: isCompleted
-                                                      ? _primaryColor
-                                                      : _backgroundColor,
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                    color: isDayToday
-                                                        ? _primaryColor
-                                                        : Colors.white
-                                                              .withValues(
-                                                                alpha: 0.08,
-                                                              ),
-                                                    width: isDayToday ? 1.5 : 1,
+                                              child: Column(
+                                                children: [
+                                                  ExcludeSemantics(
+                                                    child: Text(
+                                                      dayLetter,
+                                                      style: TextStyle(
+                                                        color: isDayToday
+                                                            ? _primaryColor
+                                                            : Colors.white38,
+                                                        fontSize: 11,
+                                                        fontWeight: isDayToday
+                                                            ? FontWeight.w700
+                                                            : FontWeight.w500,
+                                                      ),
+                                                    ),
                                                   ),
-                                                ),
-                                                child: isCompleted
-                                                    ? const Icon(
-                                                        Icons.check_rounded,
-                                                        color: Colors.white,
-                                                        size: 16,
-                                                      )
-                                                    : null,
+                                                  const SizedBox(height: 6),
+                                                  AnimatedContainer(
+                                                    duration: reduceMotion
+                                                        ? Duration.zero
+                                                        : const Duration(
+                                                            milliseconds: 200,
+                                                          ),
+                                                    width: 28,
+                                                    height: 28,
+                                                    decoration: BoxDecoration(
+                                                      color: isCompleted
+                                                          ? _primaryColor
+                                                          : _backgroundColor,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            8,
+                                                          ),
+                                                      border: Border.all(
+                                                        color: isDayToday
+                                                            ? _primaryColor
+                                                            : Colors.white
+                                                                  .withValues(
+                                                                    alpha: 0.08,
+                                                                  ),
+                                                        width: isDayToday
+                                                            ? 1.5
+                                                            : 1,
+                                                      ),
+                                                    ),
+                                                    child: isCompleted
+                                                        ? const Icon(
+                                                            Icons.check_rounded,
+                                                            color: Colors.white,
+                                                            size: 16,
+                                                          )
+                                                        : null,
+                                                  ),
+                                                ],
                                               ),
-                                            ],
+                                            ),
                                           ),
                                         );
                                       }).toList(),

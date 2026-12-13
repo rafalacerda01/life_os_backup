@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'daily_score_panel.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/core/services/emulator_account_runtime.dart';
 
@@ -322,6 +324,10 @@ class _HomeReadyContent extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           stage(0.28, 0.8, _MetricsRow(dashboard: dashboard)),
+          if (offline) ...[
+            const SizedBox(height: 8),
+            stage(.30, .85, const DailyScorePanel(showProgress: false)),
+          ],
           const SizedBox(height: 18),
           stage(
             0.34,
@@ -810,7 +816,7 @@ class _MetricCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                hasData ? '${score.toInt()}%' : '—',
+                hasData ? '${score.round()}%' : '—',
                 style: TextStyle(
                   color: hasData ? AppColors.textMain : AppColors.textHint,
                   fontSize: 20,

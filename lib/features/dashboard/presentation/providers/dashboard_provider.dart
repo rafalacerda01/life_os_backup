@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:life_os/features/home/presentation/providers/local_daily_score.dart';
 import 'package:life_os/core/runtime/app_runtime_mode.dart';
 import 'package:life_os/features/dashboard/data/models/dashboard_model.dart';
 import 'package:life_os/features/dashboard/data/repositories/dashboard_repository.dart';
@@ -71,5 +72,10 @@ final dashboardStateProvider = Provider<DashboardModel>((ref) {
         taskList: taskList,
         medicationsList: medicationsList,
         waterGoalMl: waterGoal ?? 3000,
+        dailyScore:
+            ref.watch(appRuntimeModeProvider) == AppRuntimeMode.localFirst
+            ? ref.watch(localDailyScoreProvider).value ??
+                  (tasks: 0, completedTasks: 0, habits: 0, completedHabits: 0)
+            : null,
       );
 });

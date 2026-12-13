@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:life_os/features/home/domain/daily_score.dart';
 
 import 'package:life_os/features/finance/domain/transaction_amount.dart';
 import 'package:life_os/features/dashboard/data/models/dashboard_model.dart';
@@ -11,6 +12,7 @@ class DashboardRepository {
     required List<dynamic> taskList,
     required List<dynamic> medicationsList,
     int waterGoalMl = 3000,
+    DailyScore? dailyScore,
   }) {
     final totals = totalTransactionsInCents(
       transactions.map(
@@ -75,8 +77,12 @@ class DashboardRepository {
         : 0.0;
 
     return DashboardModel(
-      productivityScore: productivityScore,
-      hasProductivityData: hasProductivityData,
+      productivityScore: dailyScore == null
+          ? productivityScore
+          : (dailyScore.fraction ?? 0) * 100,
+      hasProductivityData: dailyScore == null
+          ? hasProductivityData
+          : dailyScore.fraction != null,
       healthScore: healthScore.clamp(0.0, 100.0),
       hasHealthData: hasHealthData,
       financialScore: financialScore,
