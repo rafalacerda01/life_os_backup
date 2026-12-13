@@ -1,3 +1,4 @@
+import 'package:life_os/core/theme/life_motion.dart';
 import 'dart:async';
 import 'package:life_os/features/health/services/local_medication_reminder.dart';
 import 'dart:io';
@@ -219,7 +220,14 @@ class _LocalFirstDevelopmentAppState extends State<LocalFirstDevelopmentApp> {
       title: 'Life OS Local',
       builder: (context, child) => LocalProfileAppLock(child: child!),
       debugShowCheckedModeBanner: false,
-      theme: localAppTheme(),
+      theme: localAppTheme().copyWith(
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: LifePageTransitions(),
+            TargetPlatform.windows: LifePageTransitions(),
+          },
+        ),
+      ),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: const [

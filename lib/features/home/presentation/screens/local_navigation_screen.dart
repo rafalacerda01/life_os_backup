@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/core/theme/life_motion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:life_os/core/theme/life_panel.dart';
 import 'package:life_os/features/onboarding/presentation/official_entry_presentation.dart';
@@ -28,9 +29,11 @@ class LocalNavigationShell extends ConsumerStatefulWidget {
 }
 
 class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _scaffold = GlobalKey<ScaffoldState>();
   late final AnimationController _orbital;
+  late final AnimationController _moduleMotion;
+  final _visited = <LocalModule>{};
   int? _handledReveal;
   bool _playing = false;
   bool _drawerOpen = false;
@@ -65,6 +68,11 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
       vsync: this,
       duration: OrbitalAssembly.duration,
     );
+    _moduleMotion = AnimationController(
+      vsync: this,
+      duration: lifeTransitionDuration,
+      value: 1,
+    );
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -81,6 +89,7 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _moduleMotion.dispose();
     _orbital.dispose();
     super.dispose();
   }
@@ -102,7 +111,17 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
             MediaQuery.textScalerOf(context).scale(1) <
         350;
 
-    void select(LocalModule module) => setState(() => _selected = module);
+    _visited.add(current);
+
+    void select(LocalModule module) {
+      if (module == current) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _moduleMotion.value = 1;
+      } else {
+        _moduleMotion.forward(from: 0);
+      }
+      setState(() => _selected = module);
+    }
 
     void open(String route) {
       final navigator = Navigator.of(context);
@@ -132,12 +151,33 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
         key: _scaffold,
         drawer: _LocalDrawer(onOpen: open),
         onDrawerChanged: (opened) => setState(() => _drawerOpen = opened),
-        body: current == LocalModule.home
-            ? HomeScreen(
-                onOpenMenu: () => _scaffold.currentState?.openDrawer(),
-                orbitalProgress: homeMotion,
-              )
-            : Builder(builder: (context) => widget.page(context, current)),
+        body: LifeEntrance(
+          progress: _moduleMotion,
+          child: IndexedStack(
+            index: tabs.indexOf(current),
+            children: [
+              for (final tab in tabs)
+                TickerMode(
+                  key: ValueKey(tab),
+                  enabled: tab == current,
+                  child: ExcludeFocus(
+                    excluding: tab != current,
+                    child: !_visited.contains(tab)
+                        ? const SizedBox.shrink()
+                        : tab == LocalModule.home
+                        ? HomeScreen(
+                            onOpenMenu: () =>
+                                _scaffold.currentState?.openDrawer(),
+                            orbitalProgress: homeMotion,
+                          )
+                        : Builder(
+                            builder: (context) => widget.page(context, tab),
+                          ),
+                  ),
+                ),
+            ],
+          ),
+        ),
         bottomNavigationBar: tabs.length == 1
             ? SafeArea(
                 top: false,
