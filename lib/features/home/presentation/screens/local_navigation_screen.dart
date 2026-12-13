@@ -5,6 +5,7 @@ import 'package:life_os/core/theme/life_panel.dart';
 import 'package:life_os/features/onboarding/presentation/official_entry_presentation.dart';
 import 'package:life_os/features/settings/presentation/local_profile_screen.dart';
 
+import '../providers/local_daily_score.dart';
 import 'home_screen.dart';
 import 'local_module.dart';
 import 'local_navigation_preferences.dart';
@@ -78,6 +79,9 @@ class _LocalNavigationShellState extends ConsumerState<LocalNavigationShell>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(localActivityDayProvider);
+    }
     if (_playing &&
         (state == AppLifecycleState.hidden ||
             state == AppLifecycleState.paused)) {

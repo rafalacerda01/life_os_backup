@@ -323,7 +323,7 @@ class _HomeReadyContent extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          stage(0.28, 0.8, _MetricsRow(dashboard: dashboard)),
+          stage(0.28, 0.8, _MetricsRow(dashboard: dashboard, offline: offline)),
           if (offline) ...[
             const SizedBox(height: 8),
             stage(.30, .85, const DailyScorePanel(showProgress: false)),
@@ -712,7 +712,9 @@ class _MainScoreCard extends StatelessWidget {
 class _MetricsRow extends StatelessWidget {
   final DashboardModel dashboard;
 
-  const _MetricsRow({required this.dashboard});
+  final bool offline;
+
+  const _MetricsRow({required this.dashboard, required this.offline});
 
   @override
   Widget build(BuildContext context) {
@@ -722,7 +724,9 @@ class _MetricsRow extends StatelessWidget {
           child: _MetricCard(
             label: 'Produtividade',
             icon: Icons.bolt_rounded,
-            score: dashboard.productivityScore,
+            score: offline
+                ? dashboard.productivityScore.roundToDouble()
+                : dashboard.productivityScore,
             hasData: dashboard.hasProductivityData,
             color: AppColors.primary,
             onTap: () => _openHomeRoute(context, '/tasks'),
@@ -816,7 +820,7 @@ class _MetricCard extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                hasData ? '${score.round()}%' : '—',
+                hasData ? '${score.toInt()}%' : '—',
                 style: TextStyle(
                   color: hasData ? AppColors.textMain : AppColors.textHint,
                   fontSize: 20,

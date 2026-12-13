@@ -192,12 +192,15 @@ class _HabitWeek extends StatelessWidget {
                     ),
                     Expanded(
                       flex: 4,
-                      child: LinearProgressIndicator(
-                        value: day.value / peak,
-                        borderRadius: BorderRadius.circular(4),
-                        semanticsLabel:
+                      child: Semantics(
+                        label:
                             '${l10n.formatFullDate(day.key)}: ${day.value} conclusões',
-                        semanticsValue: '',
+                        child: ExcludeSemantics(
+                          child: LinearProgressIndicator(
+                            value: day.value / peak,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

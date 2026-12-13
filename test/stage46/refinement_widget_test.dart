@@ -337,9 +337,10 @@ void main() {
     );
     await tester.tap(find.text('Abrir Mercado'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
     final entrance = find.ancestor(
-      of: find.byType(MarketScreen),
-      matching: find.byType(LifeEntrance),
+      of: find.byType(MarketScreen, skipOffstage: false),
+      matching: find.byType(LifeEntrance, skipOffstage: false),
     );
     expect(entrance, findsOneWidget);
     expect(tester.widget<LifeEntrance>(entrance).progress.value, lessThan(1));
@@ -351,12 +352,13 @@ void main() {
         const FakeAccessibilityFeatures(disableAnimations: true);
     await tester.tap(find.text('Abrir Mercado'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    expect(entrance, findsOneWidget);
     expect(
       find.descendant(of: entrance, matching: find.byType(SlideTransition)),
       findsNothing,
     );
     await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
+    await unmount(tester);
   });
 }
