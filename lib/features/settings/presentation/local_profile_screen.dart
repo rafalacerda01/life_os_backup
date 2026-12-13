@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:life_os/features/premium/presentation/plan_limits_provider.dart';
 import 'package:life_os/core/services/local_system_handoff.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -62,7 +63,24 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
               LifePanel(
                 child: Row(
                   children: [
-                    const LifeIcon(Icons.person_outline_rounded),
+                    CircleAvatar(
+                      radius: 27,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      foregroundColor: Theme.of(
+                        context,
+                      ).colorScheme.onPrimaryContainer,
+                      child: settings.displayName.trim().isEmpty
+                          ? const Icon(Icons.person_outline_rounded)
+                          : Text(
+                              settings.displayName
+                                  .trim()
+                                  .characters
+                                  .first
+                                  .toUpperCase(),
+                            ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -74,7 +92,13 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
                                 : settings.displayName,
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
-                          const Text('Plano atual: Free'),
+                          const SizedBox(height: 4),
+                          Text(
+                            ref.watch(planLimitsProvider).marketInsights
+                                ? 'Plano atual: Premium'
+                                : 'Plano atual: Free',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
                         ],
                       ),
                     ),
@@ -82,7 +106,7 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const LifeSectionTitle('Perfil e navegação'),
+              const LifeSectionTitle('Perfil e aparência'),
               const SizedBox(height: 8),
               LifePanel(
                 padding: EdgeInsets.zero,
@@ -141,14 +165,35 @@ class _LocalProfileScreenState extends ConsumerState<LocalProfileScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const LifeSectionTitle('Lembretes'),
+              const LifeSectionTitle('Notificações'),
+              const SizedBox(height: 8),
+              LifePanel(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    _destination(
+                      'Lembrete de tarefas',
+                      Icons.alarm_outlined,
+                      '/profile/task-reminder',
+                    ),
+                    const Divider(height: 1),
+                    _destination(
+                      'Central de Notificações',
+                      Icons.notifications_outlined,
+                      '/notifications',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const LifeSectionTitle('Suporte'),
               const SizedBox(height: 8),
               LifePanel(
                 padding: EdgeInsets.zero,
                 child: _destination(
-                  'Lembrete de tarefas',
-                  Icons.notifications_outlined,
-                  '/profile/task-reminder',
+                  'Ajuda e suporte',
+                  Icons.support_agent,
+                  '/support',
                 ),
               ),
             ],
