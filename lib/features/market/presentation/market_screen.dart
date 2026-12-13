@@ -467,20 +467,33 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
               catalog.lists.where((entry) => entry.id == _listId).firstOrNull ??
               catalog.lists.firstOrNull;
           if (list == null) {
-            return ListView(
-              children: [
-                const _MarketOverview(
-                  total: 0,
-                  hasPrice: false,
-                  partial: false,
-                ),
-                Center(
-                  child: FilledButton(
-                    onPressed: _busy ? null : () => _editList(catalog),
-                    child: const Text('Nova lista'),
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: LifePanel(
+                    child: Column(
+                      children: [
+                        const LifeIcon(Icons.shopping_basket_outlined),
+                        const SizedBox(height: 16),
+                        const LifeSectionTitle('Suas compras em um só lugar'),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Crie uma lista para organizar os itens, marcar o que já pegou e acompanhar o total.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          onPressed: _busy ? null : () => _editList(catalog),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Criar minha primeira lista'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             );
           }
           return ref
@@ -627,6 +640,54 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     );
   }
 
+  Future<void> _switchList(MarketCatalog catalog, MarketList current) async {
+    final id = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: .7,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: LifeSectionTitle('Selecione uma lista'),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: catalog.lists.length,
+                  itemBuilder: (context, index) {
+                    final entry = catalog.lists[index];
+                    final selected = current.id == entry.id;
+                    return ListTile(
+                      selected: selected,
+                      leading: Icon(
+                        selected
+                            ? Icons.check_circle_outline
+                            : Icons.list_alt_outlined,
+                      ),
+                      title: Text(entry.name),
+                      subtitle: catalog.usableIds.contains(entry.id)
+                          ? null
+                          : const Text('Somente leitura'),
+                      onTap: () => Navigator.pop(context, entry.id),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || id == null || id == current.id) return;
+    setState(() => _listId = id);
+  }
+
   Widget _list(MarketCatalog catalog, MarketList list, List<MarketItem> items) {
     final usable = catalog.usableIds.contains(list.id);
     final listLimit = catalog.limits.marketLists.maximum!;
@@ -655,92 +716,85 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final selector = DropdownButton<int>(
-                  isExpanded: true,
-                  itemHeight: null,
-                  value: list.id,
-                  onChanged: _busy
-                      ? null
-                      : (id) {
-                          if (id != null) setState(() => _listId = id);
-                        },
-                  items: [
-                    for (final entry in catalog.lists)
-                      DropdownMenuItem(
-                        value: entry.id,
-                        child: Text(
-                          catalog.usableIds.contains(entry.id)
-                              ? entry.name
-                              : '${entry.name} · Somente leitura',
-                          softWrap: true,
+            child: LifePanel(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextButton(
+                    onPressed: _busy ? null : () => _switchList(catalog, list),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.list_alt_outlined),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Trocar lista'),
+                              Text(
+                                list.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                );
-                final actions = [
-                  IconButton(
-                    tooltip: 'Nova lista',
-                    onPressed: _busy ? null : () => _editList(catalog),
-                    icon: const Icon(Icons.playlist_add),
+                        const Icon(Icons.expand_more),
+                      ],
+                    ),
                   ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Opções da lista',
-                    enabled: !_busy,
-                    onSelected: (action) {
-                      switch (action) {
-                        case 'edit':
-                          _editList(catalog, list);
-                        case 'delete':
-                          _deleteList(list);
-                        case 'choose':
-                          _chooseLists(catalog);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (usable)
-                        const PopupMenuItem(
-                          value: 'edit',
-                          child: Text('Editar lista'),
-                        ),
-                      if (catalog.canChoose)
-                        const PopupMenuItem(
-                          value: 'choose',
-                          child: Text('Escolher listas utilizáveis'),
-                        ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Excluir lista'),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _editList(catalog),
+                        icon: const Icon(Icons.playlist_add),
+                        label: const Text('Nova lista'),
+                      ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Opções da lista',
+                        enabled: !_busy,
+                        onSelected: (action) {
+                          switch (action) {
+                            case 'edit':
+                              _editList(catalog, list);
+                            case 'delete':
+                              _deleteList(list);
+                            case 'choose':
+                              _chooseLists(catalog);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (usable)
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Editar lista'),
+                            ),
+                          if (catalog.canChoose)
+                            const PopupMenuItem(
+                              value: 'choose',
+                              child: Text('Escolher listas utilizáveis'),
+                            ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Excluir lista'),
+                          ),
+                        ],
+                      ),
+                      IconButton(
+                        tooltip: 'Compartilhar lista',
+                        onPressed: _busy || !usable || items.isEmpty
+                            ? null
+                            : () => _share(list.id),
+                        icon: const Icon(Icons.share_outlined),
                       ),
                     ],
                   ),
-                  IconButton(
-                    tooltip: 'Compartilhar lista',
-                    onPressed: _busy || !usable || items.isEmpty
-                        ? null
-                        : () => _share(list.id),
-                    icon: const Icon(Icons.share_outlined),
-                  ),
-                ];
-                final compact =
-                    constraints.maxWidth < 320 ||
-                    MediaQuery.textScalerOf(context).scale(14) > 17.5;
-                return compact
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          selector,
-                          Wrap(alignment: WrapAlignment.end, children: actions),
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Expanded(child: selector),
-                          ...actions,
-                        ],
-                      );
-              },
+                ],
+              ),
             ),
           ),
         ),

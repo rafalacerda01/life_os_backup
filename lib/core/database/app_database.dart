@@ -238,21 +238,23 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  Future<void> _initializeMarketLists() async {
-    await into(marketLists).insert(
-      MarketListsCompanion.insert(
-        id: const Value(0),
-        name: 'Minha lista',
-        usableOnFree: const Value(true),
-      ),
-    );
-    await customStatement(
-      'UPDATE market_items SET list_id = 0 WHERE list_id IS NULL AND purchase_id IS NULL',
-    );
-    await customStatement(
-      'UPDATE market_lists SET usable_on_free = 1 WHERE id IN '
-      '(SELECT id FROM market_lists ORDER BY id LIMIT ${PlanLimits.free.marketLists.maximum})',
-    );
+  Future<void> _initializeMarketLists({bool carryLegacyLists = true}) async {
+    if (carryLegacyLists) {
+      await into(marketLists).insert(
+        MarketListsCompanion.insert(
+          id: const Value(0),
+          name: 'Minha lista',
+          usableOnFree: const Value(true),
+        ),
+      );
+      await customStatement(
+        'UPDATE market_items SET list_id = 0 WHERE list_id IS NULL AND purchase_id IS NULL',
+      );
+      await customStatement(
+        'UPDATE market_lists SET usable_on_free = 1 WHERE id IN '
+        '(SELECT id FROM market_lists ORDER BY id LIMIT ${PlanLimits.free.marketLists.maximum})',
+      );
+    }
     await customStatement(
       'CREATE INDEX market_active_order ON market_items (list_id, position, id) WHERE purchase_id IS NULL',
     );
@@ -270,7 +272,7 @@ class AppDatabase extends _$AppDatabase {
       if (isLocalOnly) {
         await _commitLocalSchema(() async {
           await migrator.createAll();
-          await _initializeMarketLists();
+          await _initializeMarketLists(carryLegacyLists: false);
         });
       } else {
         await migrator.createAll();

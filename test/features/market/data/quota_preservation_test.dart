@@ -1,3 +1,5 @@
+import '../../../helpers/legacy_market_fixture.dart';
+
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -30,6 +32,7 @@ void main() {
 
         var db = open();
         addTearDown(() => db.close());
+        await seedLegacyMarketList(db);
         var market = MarketRepository(db);
         await market.addItem(
           name: 'Compra sintética',

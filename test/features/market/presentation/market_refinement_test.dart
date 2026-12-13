@@ -1,3 +1,5 @@
+import '../../../helpers/legacy_market_fixture.dart';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,11 +25,12 @@ void main() {
         readSyntheticPlan: () => PlanLimits.free,
       );
       addTearDown(() => db.close().timeout(const Duration(seconds: 10)));
-      await tester.runAsync(
-        () => MarketRepository(
+      await tester.runAsync(() async {
+        await seedLegacyMarketList(db);
+        await MarketRepository(
           db,
-        ).addItem(name: 'Arroz', quantity: 1, unitPriceCents: 199),
-      );
+        ).addItem(name: 'Arroz', quantity: 1, unitPriceCents: 199);
+      });
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(412, 900);
       addTearDown(tester.view.resetPhysicalSize);
@@ -125,6 +128,7 @@ void main() {
       );
       addTearDown(() => db.close().timeout(const Duration(seconds: 10)));
       await tester.runAsync(() async {
+        await seedLegacyMarketList(db);
         final market = MarketRepository(db);
         await market.addItem(
           name: 'Arroz de teste',

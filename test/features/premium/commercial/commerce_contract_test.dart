@@ -1,3 +1,5 @@
+import '../../../helpers/legacy_market_fixture.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -536,6 +538,7 @@ void main() {
         readSyntheticPlan: () => authority.limits,
       );
       addTearDown(database.close);
+      await seedLegacyMarketList(database);
       final market = MarketRepository(database);
       final tasks = TasksRepository.local(database);
       final finance = FinanceRepository.local(database);

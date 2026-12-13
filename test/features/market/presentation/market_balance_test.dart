@@ -1,3 +1,5 @@
+import '../../../helpers/legacy_market_fixture.dart';
+
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -39,6 +41,7 @@ void main() {
         container.dispose();
         await db.close();
       });
+      await seedLegacyMarketList(db);
       final market = MarketRepository(db);
 
       Future<FinanceLedger> balance(double expected, int count) async {

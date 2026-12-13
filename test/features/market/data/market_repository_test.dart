@@ -1,3 +1,5 @@
+import '../../../helpers/legacy_market_fixture.dart';
+
 import 'dart:io';
 
 import 'package:drift/drift.dart' show OrderingTerm, Value;
@@ -24,7 +26,7 @@ void main() {
   late AppDatabase database;
   late MarketRepository repository;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase.forUser(
       identity: LocalDatabaseIdentity(
         'local-v1-123e4567-e89b-42d3-a456-426614174000',
@@ -34,6 +36,7 @@ void main() {
       ),
       syncPolicy: DatabaseSyncPolicy.localOnly,
     );
+    await seedLegacyMarketList(database);
     repository = MarketRepository(database);
     addTearDown(database.closeDatabase);
   });
@@ -97,6 +100,7 @@ void main() {
         readSyntheticPlan: () => PlanLimits.premium,
       );
       addTearDown(premiumDb.closeDatabase);
+      await seedLegacyMarketList(premiumDb);
       final market = MarketRepository(premiumDb);
       final first = await market.createList('Feira');
       final second = await market.createList('Farmácia');
@@ -288,6 +292,7 @@ void main() {
         readSyntheticPlan: () => plan,
       );
       addTearDown(paidDb.closeDatabase);
+      await seedLegacyMarketList(paidDb);
       final market = MarketRepository(paidDb);
       for (var index = 0; index < 11; index++) {
         await market.createList('Premium $index');
@@ -366,6 +371,7 @@ void main() {
         readSyntheticPlan: () => PlanLimits.premium,
       );
       addTearDown(paidDb.closeDatabase);
+      await seedLegacyMarketList(paidDb);
       final market = MarketRepository(paidDb);
       final empty = await market
           .watchMonthlyReport(DateTime(2026, 11), 3)
@@ -429,6 +435,7 @@ void main() {
         readSyntheticPlan: () => PlanLimits.premium,
       );
       addTearDown(paidDb.closeDatabase);
+      await seedLegacyMarketList(paidDb);
       final market = MarketRepository(paidDb);
       final fixture = Stopwatch()..start();
       final rssStart = ProcessInfo.currentRss;

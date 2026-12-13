@@ -1,3 +1,5 @@
+import '../test/helpers/legacy_market_fixture.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -106,6 +108,7 @@ void main() {
         executor: _openEncryptedFixture(file, key),
         readSyntheticPlan: () => PlanLimits.premium,
       );
+      await seedLegacyMarketList(db);
       final market = MarketRepository(db);
       final observer = _MarketQueryObserver();
       final repeatedScrolls = <int>[];
