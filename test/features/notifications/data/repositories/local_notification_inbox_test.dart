@@ -75,6 +75,69 @@ void main() {
     },
   );
 
+  test(
+    'bulk dismissal keeps unread, changed occurrences and later reads',
+    () async {
+      final db = AppDatabase.forUser(
+        identity: identity,
+        executor: NativeDatabase.memory(),
+        syncPolicy: DatabaseSyncPolicy.localOnly,
+      );
+      addTearDown(db.close);
+      final day = DateTime(2026, 12, 13);
+      final inbox = LocalNotificationInbox(db);
+      NotificationModel notice(String name, DateTime due) => NotificationModel(
+        id: 'task_due_$name',
+        title: 'Tarefa sintética',
+        description: '',
+        priority: 'normal',
+        moduleType: 'tasks',
+        route: '/tasks',
+        isRead: false,
+        isCompleted: false,
+        createdAt: day,
+        dueDate: due,
+      );
+      final read = notice('read', day);
+      final changed = notice('changed', day);
+      final unread = notice('unread', day);
+      final later = notice('later', day);
+      for (final card in [read, changed, unread, later]) {
+        await inbox.saveLocalNotification(card);
+      }
+      await inbox.markAsRead(read);
+      await inbox.markAsRead(changed);
+      final snapshot = await inbox.getLocalNotifications();
+      await inbox.markAsRead(later);
+      await inbox.saveLocalNotification(
+        notice('changed', DateTime(2026, 12, 14)),
+      );
+
+      expect(await inbox.dismissRead(snapshot), 1);
+      expect(await inbox.dismissRead(snapshot), 0);
+      final retained = await inbox.getLocalNotifications();
+      expect(
+        retained.map((card) => card.id),
+        unorderedEquals([changed.id, unread.id, later.id]),
+      );
+      expect(
+        retained.singleWhere((card) => card.id == unread.id).isRead,
+        false,
+      );
+      expect(retained.singleWhere((card) => card.id == later.id).isRead, true);
+      expect(
+        retained.singleWhere((card) => card.id == changed.id).dueDate,
+        DateTime(2026, 12, 14),
+      );
+      await inbox.saveLocalNotification(read);
+      expect(
+        (await inbox.getLocalNotifications()).any((card) => card.id == read.id),
+        false,
+      );
+      expect(await db.select(db.syncQueueTable).get(), isEmpty);
+    },
+  );
+
   test('refuses databases with remote sync policy', () {
     final db = AppDatabase.forUser(
       identity: LocalDatabaseIdentity('synthetic-uid'),

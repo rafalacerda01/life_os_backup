@@ -70,6 +70,34 @@ class LocalNotificationInbox implements NotificationDerivationStore {
     () => _db.notificationDao.dismissNotification(card.id, _db.identity!.uid),
   );
 
+  /// Dismisses only the read occurrences shown at confirmation.
+  Future<int> dismissRead(Iterable<NotificationModel> snapshot) {
+    final read = snapshot.where((card) => card.isRead).toList(growable: false);
+    return _db.transaction(() async {
+      var dismissed = 0;
+      for (final card in read) {
+        final key = NotificationOccurrence.key(
+          id: card.id,
+          moduleType: card.moduleType,
+          dueDate: card.dueDate,
+        );
+        final current = await _db.notificationDao.getNotificationById(card.id);
+        if (key == null ||
+            current == null ||
+            !current.isRead ||
+            current.occurrenceKey != key) {
+          continue;
+        }
+        await _db.notificationDao.dismissNotification(
+          card.id,
+          _db.identity!.uid,
+        );
+        dismissed++;
+      }
+      return dismissed;
+    }, admission: _db.localMutations.capture(expectedUid: _db.identity!.uid));
+  }
+
   Future<void> _actOnCurrent(
     NotificationModel card,
     Future<void> Function() action,

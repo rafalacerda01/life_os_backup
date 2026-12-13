@@ -16,6 +16,48 @@ class LocalNotificationCenterScreen extends ConsumerStatefulWidget {
 class _LocalNotificationCenterState
     extends ConsumerState<LocalNotificationCenterScreen> {
   bool _commitments = false;
+  bool _clearing = false;
+
+  Future<void> _clearRead(List<NotificationModel> cards) async {
+    setState(() => _clearing = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Limpar lidas?'),
+          content: const Text(
+            'Dispensar os avisos lidos da central. Seus compromissos e lembretes continuam ativos.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Limpar lidas'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final count = await ref.read(localInboxProvider).dismissRead(cards);
+      if (mounted)
+        _notify(switch (count) {
+          0 => 'Nenhum aviso lido para limpar.',
+          1 => 'Um aviso lido foi dispensado.',
+          _ => '$count avisos lidos foram dispensados.',
+        });
+    } catch (_) {
+      if (mounted) _notify('Não foi possível limpar os avisos lidos.');
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
+
+  void _notify(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +164,27 @@ class _LocalNotificationCenterState
                         if (group.value.isNotEmpty) ...[
                           Padding(
                             padding: const EdgeInsets.only(top: 10, bottom: 8),
-                            child: LifeSectionTitle(group.key),
+                            child: group.key == 'Lidos'
+                                ? Wrap(
+                                    spacing: 12,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      LifeSectionTitle(
+                                        'Lidos (${group.value.length})',
+                                      ),
+                                      TextButton.icon(
+                                        onPressed: _clearing
+                                            ? null
+                                            : () => _clearRead(group.value),
+                                        icon: const Icon(
+                                          Icons.done_all_rounded,
+                                        ),
+                                        label: const Text('Limpar lidas'),
+                                      ),
+                                    ],
+                                  )
+                                : LifeSectionTitle(group.key),
                           ),
                           for (final card in group.value)
                             Padding(
